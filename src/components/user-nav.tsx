@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { type User } from "firebase/auth";
+import { type User } from "@/components/auth-provider";
 import Link from "next/link";
 import { LogOut, User as UserIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -32,6 +32,13 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
       .toUpperCase();
   };
 
+  const capitalize = (s: string | undefined) => {
+    if (!s) return "";
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  const displayName = [capitalize(user.job), user.displayName].filter(Boolean).join(" ");
+
   return (
     <div className={cn("w-full", className)}>
       <DropdownMenu>
@@ -46,7 +53,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
             </Avatar>
             <div className="flex flex-col items-start truncate group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm font-medium">
-                {user.displayName || "User"}
+                {displayName || "User"}
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {user.email}
@@ -58,7 +65,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-sm font-medium leading-none">
-                {user.displayName || "User"}
+                {displayName || "User"}
               </p>
               <p className="text-xs leading-none text-muted-foreground">
                 {user.email}

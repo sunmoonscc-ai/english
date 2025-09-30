@@ -1,9 +1,15 @@
 "use client";
 
 import { useContext } from "react";
-import { AuthContext } from "@/components/auth-provider";
+import { AuthContext, User } from "@/components/auth-provider";
 
-export const useAuth = () => {
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  signOut: () => Promise<void>;
+}
+
+export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (context === undefined) {
     throw new Error("useAuth must be used within an AuthProvider");

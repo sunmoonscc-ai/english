@@ -24,9 +24,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { doc, setDoc } from "firebase/firestore";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -58,12 +59,15 @@ export default function SignupPage() {
         values.email,
         values.password
       );
-      await updateProfile(userCredential.user, {
+      const user = userCredential.user;
+      await updateProfile(user, {
         displayName: values.name,
       });
-      // Here you would typically store the 'job' information in your database (e.g., Firestore)
-      // For now, we'll just show a success message.
-      console.log("User role:", values.job);
+      
+      await setDoc(doc(db, "users", user.uid), {
+        job: values.job,
+      });
+
       toast({
         title: "Account Created",
         description: "You have been successfully signed up.",
