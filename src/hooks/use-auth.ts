@@ -7,6 +7,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   signOut: () => Promise<void>;
+  reloadUser: () => Promise<void>;
 }
 
 export const useAuth = (): AuthContextType => {

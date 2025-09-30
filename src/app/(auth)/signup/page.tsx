@@ -66,11 +66,11 @@ export default function SignupPage() {
         displayName: values.name,
       });
 
-      // Firestore 저장 시 name(혹은 displayName)과 job을 모두 저장
       await setDoc(doc(db, "users", user.uid), {
         displayName: values.name,
         job: values.job,
         email: values.email,
+        level: null,
       });
 
       toast({
