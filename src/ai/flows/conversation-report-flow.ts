@@ -52,10 +52,10 @@ The scenario was: {{{scenarioTitle}}}
 
 Here is the conversation history:
 {{#each history}}
-  {{#if (eq role 'user')}}
-User: {{{content}}}
+  {{#if (this.role === 'user')}}
+User: {{{this.content}}}
   {{else}}
-AI: {{{content}}}
+AI: {{{this.content}}}
   {{/if}}
 {{/each}}
 
