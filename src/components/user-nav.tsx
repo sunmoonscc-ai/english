@@ -28,14 +28,17 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
-  const job = capitalize(user.job);
+  const job = user.job ? capitalize(user.job) : "ETC";
 
-  const jobColorClass =
-    job === "Teacher"
-      ? "text-red-500"
-      : job === "Student"
-      ? "text-blue-500"
-      : "";
+  const jobElement = () => {
+    if (job === "Teacher") {
+      return <span className="mr-1 text-red-500">{job}</span>;
+    } else if (job === "Student") {
+      return <span className="mr-1 text-blue-500">{job}</span>;
+    } else {
+      return <span className="mr-1 rounded bg-black px-1.5 py-0.5 text-xs font-semibold text-yellow-300">{job}</span>;
+    }
+  }
 
   const displayName = user.displayName || "User";
 
@@ -51,9 +54,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
               <UserIcon className="hidden group-data-[collapsible=icon]:block" />
               <div className="flex flex-col truncate text-left group-data-[collapsible=icon]:hidden">
                 <div className="truncate text-sm font-medium">
-                  {job && (
-                    <span className={cn("mr-1", jobColorClass)}>{job}</span>
-                  )}
+                  {jobElement()}
                   <span className="font-bold text-black">{displayName}</span>
                 </div>
                 <span className="truncate text-xs text-muted-foreground">
@@ -68,9 +69,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-sm font-medium leading-none">
-                 {job && (
-                    <span className={cn("mr-1", jobColorClass)}>{job}</span>
-                  )}
+                 {jobElement()}
                   <span className="font-bold text-black">{displayName}</span>
               </p>
               <p className="text-xs leading-none text-muted-foreground">
