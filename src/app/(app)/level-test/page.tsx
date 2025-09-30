@@ -336,11 +336,8 @@ const StudentLevelTestView = () => {
     const { toast } = useToast();
 
     useEffect(() => {
-        if (user?.level && user?.levelTest?.answers) {
+        if (user?.levelTest?.answers) {
             setLastAnswers(user.levelTest.answers);
-            setTestState('results');
-        } else {
-            setTestState('menu');
         }
     }, [user]);
 
@@ -416,24 +413,45 @@ const StudentLevelTestView = () => {
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             {testCategories.map((category) => {
-            const Icon = category.icon;
-            return (
-            <div key={category.id} onClick={() => handleCategoryClick(category)} className={cn("cursor-pointer", category.disabled && "cursor-not-allowed opacity-50")}>
-                <Card className="h-full overflow-hidden transition-shadow duration-300 hover:shadow-xl flex flex-col">
-                <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
-                    <Icon className="h-16 w-16 text-primary" />
-                </CardHeader>
-                <CardContent className="pt-6 flex-grow">
-                    <CardTitle className="text-xl">
-                        <Translatable>{category.title}</Translatable>
-                    </CardTitle>
-                    <CardDescription className="mt-2 text-muted-foreground">
-                        <Translatable>{category.description}</Translatable>
-                    </CardDescription>
-                </CardContent>
-                </Card>
-            </div>
-            )})}
+                const Icon = category.icon;
+                const isReadingTest = category.id === 'reading';
+                const testTaken = isReadingTest && user?.levelTest;
+                const testDate = testTaken && user?.levelTest?.date 
+                    ? user.levelTest.date instanceof Timestamp 
+                        ? user.levelTest.date.toDate() 
+                        : new Date(user.levelTest.date)
+                    : null;
+                const formattedDate = testDate ? format(testDate, "yyyy.MM.dd") : null;
+                const level = testTaken ? user.level : null;
+
+                return (
+                    <div key={category.id} onClick={() => handleCategoryClick(category)} className={cn("cursor-pointer", category.disabled && "cursor-not-allowed opacity-50")}>
+                        <Card className="h-full overflow-hidden transition-shadow duration-300 hover:shadow-xl flex flex-col">
+                            <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
+                                <Icon className="h-16 w-16 text-primary" />
+                                {testTaken && (
+                                    <div className="absolute top-2 right-2 bg-primary text-primary-foreground text-xs font-bold px-2 py-1 rounded">
+                                        LV. {level}
+                                    </div>
+                                )}
+                            </CardHeader>
+                            <CardContent className="pt-6 flex-grow flex flex-col">
+                                <CardTitle className="text-xl">
+                                    <Translatable>{category.title}</Translatable>
+                                </CardTitle>
+                                <CardDescription className="mt-2 text-muted-foreground flex-grow">
+                                    <Translatable>{category.description}</Translatable>
+                                </CardDescription>
+                                {testTaken && formattedDate && (
+                                    <p className="text-xs text-muted-foreground mt-4 pt-4 border-t">
+                                        <Translatable>Taken on</Translatable>: {formattedDate}
+                                    </p>
+                                )}
+                            </CardContent>
+                        </Card>
+                    </div>
+                )
+            })}
         </div>
       </div>
     );
