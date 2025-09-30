@@ -28,16 +28,16 @@ export default function RolePlayingPage() {
     const [timeLeft, setTimeLeft] = useState(60);
     const [isStarted, setIsStarted] = useState(false);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
+    const scenarioId = Number(params.id);
 
     useEffect(() => {
-        const scenarioId = Number(params.id);
         const currentScenario = scenarios.find(s => s.id === scenarioId);
         if (currentScenario) {
             setScenario(currentScenario);
         } else {
             router.replace('/learning');
         }
-    }, [params.id, router]);
+    }, [scenarioId, router]);
 
     useEffect(() => {
         if (isStarted && timeLeft > 0) {
@@ -46,8 +46,9 @@ export default function RolePlayingPage() {
         } else if (isStarted && timeLeft === 0) {
             // TODO: Handle conversation end and navigate to report page
             console.log("Time's up!");
+            // router.push(`/learning/report/${scenarioId}`);
         }
-    }, [timeLeft, isStarted]);
+    }, [timeLeft, isStarted, router, scenarioId]);
 
     const formatTime = (seconds: number) => {
         const minutes = Math.floor(seconds / 60);
