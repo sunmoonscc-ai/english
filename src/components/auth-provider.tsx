@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { createContext, useState, useEffect, ReactNode } from "react";
+import React, { createContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { User as FirebaseUser, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { useRouter } from "next/navigation";
@@ -26,43 +26,62 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  const fetchUserData = async (firebaseUser: FirebaseUser) => {
-    const userDocRef = doc(db, "users", firebaseUser.uid);
-    const userDoc = await getDoc(userDocRef);
-    if (userDoc.exists()) {
-      const userData = userDoc.data();
-      setUser({ ...firebaseUser, job: userData?.job, level: userData?.level });
-    } else {
-      setUser(firebaseUser);
+  const fetchUserData = useCallback(async (firebaseUser: FirebaseUser) => {
+    if (!firebaseUser) {
+      setUser(null);
+      setLoading(false);
+      return;
     }
-  };
+    
+    try {
+      const userDocRef = doc(db, "users", firebaseUser.uid);
+      const userDoc = await getDoc(userDocRef);
+      
+      let userData: Partial<User> = {};
+      if (userDoc.exists()) {
+        const data = userDoc.data();
+        userData.job = data?.job;
+        userData.level = data?.level;
+      }
+      
+      setUser({ ...firebaseUser, ...userData });
+    } catch (error) {
+      console.error("Error fetching user data:", error);
+      setUser(firebaseUser); // Fallback to firebaseUser
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      setLoading(true);
       if (firebaseUser) {
-        await fetchUserData(firebaseUser);
+        fetchUserData(firebaseUser);
       } else {
         setUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [fetchUserData]);
 
   const signOut = async () => {
     await firebaseSignOut(auth);
     router.push('/login');
   };
 
-  const reloadUser = async () => {
+  const reloadUser = useCallback(async () => {
     const currentUser = auth.currentUser;
     if (currentUser) {
       setLoading(true);
+      await currentUser.reload();
       await fetchUserData(currentUser);
-      setLoading(false);
     }
-  }
+  }, [fetchUserData]);
+
 
   const value = { user, loading, signOut, reloadUser };
 

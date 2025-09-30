@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -72,6 +73,10 @@ export default function SignupPage() {
         email: values.email,
         level: null,
       });
+
+      // Reload the user to ensure the custom claims and profile data are available.
+      // This helps in reflecting the user's role (job) immediately after signup.
+      await user.reload();
 
       toast({
         title: "Account Created",
