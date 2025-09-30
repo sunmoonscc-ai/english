@@ -52,7 +52,7 @@ The scenario was: {{{scenarioTitle}}}
 
 Here is the conversation history:
 {{#each history}}
-  {{#if (this.role === 'user')}}
+  {{#if (this.role == 'user')}}
 User: {{{this.content}}}
   {{else}}
 AI: {{{this.content}}}
