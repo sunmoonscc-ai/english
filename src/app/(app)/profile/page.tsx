@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -15,40 +16,60 @@ import {
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { updateProfile } from "firebase/auth";
+import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 
-const formSchema = z.object({
+const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
   email: z.string().email(),
 });
+
+const passwordFormSchema = z.object({
+  currentPassword: z.string().min(6, "Password must be at least 6 characters."),
+  newPassword: z.string().min(6, "Password must be at least 6 characters."),
+  confirmPassword: z.string().min(6, "Password must be at least 6 characters."),
+}).refine((data) => data.newPassword === data.confirmPassword, {
+  message: "New passwords don't match.",
+  path: ["confirmPassword"],
+});
+
 
 export default function ProfilePage() {
   const { user, loading } = useAuth();
   const { toast } = useToast();
   
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+  const profileForm = useForm<z.infer<typeof profileFormSchema>>({
+    resolver: zodResolver(profileFormSchema),
     defaultValues: {
       name: "",
       email: "",
     },
   });
 
+  const passwordForm = useForm<z.infer<typeof passwordFormSchema>>({
+    resolver: zodResolver(passwordFormSchema),
+    defaultValues: {
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
+  });
+
   useEffect(() => {
     if (user) {
-      form.reset({
+      profileForm.reset({
         name: user.displayName || "",
         email: user.email || "",
       });
     }
-  }, [user, form]);
+  }, [user, profileForm]);
 
-  const { isSubmitting } = form.formState;
+  const { isSubmitting: isProfileSubmitting } = profileForm.formState;
+  const { isSubmitting: isPasswordSubmitting } = passwordForm.formState;
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
+  async function onProfileSubmit(values: z.infer<typeof profileFormSchema>) {
     if (!user) {
       toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
       return;
@@ -69,6 +90,31 @@ export default function ProfilePage() {
     }
   }
 
+  async function onPasswordSubmit(values: z.infer<typeof passwordFormSchema>) {
+    if (!user || !user.email) {
+      toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
+      return;
+    }
+
+    try {
+      const credential = EmailAuthProvider.credential(user.email, values.currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, values.newPassword);
+      toast({
+        title: "Password Updated",
+        description: "Your password has been changed successfully.",
+        className: "bg-green-500 text-white",
+      });
+      passwordForm.reset();
+    } catch (error) {
+       toast({
+        variant: "destructive",
+        title: "Password Change Failed",
+        description: "Could not change your password. Please check your current password and try again.",
+      });
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center">
@@ -79,8 +125,8 @@ export default function ProfilePage() {
 
   return (
     <div className="container mx-auto p-4 md:p-8">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-3xl font-bold tracking-tight mb-8">Profile</h1>
+      <div className="max-w-2xl mx-auto space-y-8">
+        <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
         <Card>
           <CardHeader>
             <CardTitle>Personal Information</CardTitle>
@@ -89,10 +135,10 @@ export default function ProfilePage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <Form {...profileForm}>
+              <form onSubmit={profileForm.handleSubmit(onProfileSubmit)} className="space-y-4">
                 <FormField
-                  control={form.control}
+                  control={profileForm.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
@@ -105,7 +151,7 @@ export default function ProfilePage() {
                   )}
                 />
                 <FormField
-                  control={form.control}
+                  control={profileForm.control}
                   name="email"
                   render={({ field }) => (
                     <FormItem>
@@ -117,9 +163,67 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={isProfileSubmitting}>
+                  {isProfileSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Save Changes
+                </Button>
+              </form>
+            </Form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Password</CardTitle>
+            <CardDescription>
+              Change your password here.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Form {...passwordForm}>
+              <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="space-y-4">
+                <FormField
+                  control={passwordForm.control}
+                  name="currentPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Current Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="••••••••" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={passwordForm.control}
+                  name="newPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>New Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="••••••••" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={passwordForm.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirm New Password</FormLabel>
+                      <FormControl>
+                        <Input type="password" placeholder="••••••••" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" disabled={isPasswordSubmitting}>
+                  {isPasswordSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Change Password
                 </Button>
               </form>
             </Form>
