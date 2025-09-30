@@ -10,7 +10,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { type User } from "@/components/auth-provider";
 import Link from "next/link";
 import { LogOut, User as UserIcon } from "lucide-react";
@@ -23,15 +22,6 @@ interface UserNavProps {
 }
 
 export function UserNav({ user, onSignOut, className }: UserNavProps) {
-  const getInitials = (name: string | null) => {
-    if (!name) return "U";
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase();
-  };
-
   const capitalize = (s: string | undefined) => {
     if (!s) return "";
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -47,10 +37,6 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
             variant="ghost"
             className="h-12 w-full justify-start gap-2 rounded-md px-2 group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
           >
-            <Avatar className="h-8 w-8">
-              <AvatarImage src={user.photoURL ?? ""} alt={displayName} />
-              <AvatarFallback>{getInitials(displayName)}</AvatarFallback>
-            </Avatar>
             <div className="flex flex-col items-start truncate group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm font-medium">
                 {displayName || "User"}
