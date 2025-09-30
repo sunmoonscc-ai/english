@@ -17,7 +17,7 @@ const MessageSchema = z.object({
   content: z.string(),
 });
 
-export const ConversationReportInputSchema = z.object({
+const ConversationReportInputSchema = z.object({
   scenarioTitle: z.string().describe("The title of the role-playing scenario."),
   history: z.array(MessageSchema).describe("The full conversation history between the user and the model."),
 });
@@ -29,7 +29,7 @@ const FeedbackItemSchema = z.object({
     suggestion: z.string().describe("A better or alternative way to phrase the sentence."),
 });
 
-export const ConversationReportOutputSchema = z.object({
+const ConversationReportOutputSchema = z.object({
   overallFeedback: z.string().describe("Overall feedback on the user's performance in the conversation, written in a friendly and encouraging tone, like a good teacher."),
   feedbackItems: z.array(FeedbackItemSchema).describe("An array of specific feedback for each of the user's sentences."),
 });
