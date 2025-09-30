@@ -179,67 +179,52 @@ export default function RolePlayingPage() {
         scrollToBottom();
     }, [messages]);
 
-    const runAiTurn = async (currentHistory: Message[], role: 'user' | 'model', promptOverride?: string) => {
-        if (!scenario) return null;
-        
-        let turnPrompt = scenario.prompt;
-        if(role === 'user') {
-            turnPrompt = `You are a student learning English. Based on the scenario, ask a question or make a statement. Scenario: ${scenario.instruction}`;
-        }
-        if(promptOverride) {
-            turnPrompt = promptOverride;
-        }
-
+    const runAiTurn = async (currentHistory: Message[], characterPrompt: string) => {
         try {
             const result = await continueConversation({
-                scenarioPrompt: turnPrompt,
+                scenarioPrompt: characterPrompt,
                 history: currentHistory,
-                role,
             });
-            return result.response || `Sorry, I encountered an error during a ${role} turn. Please try again.`;
+            return result.response;
         } catch (error) {
-            console.error(`Error during ${role} turn:`, error);
-            return `Sorry, I encountered a critical error during a ${role} turn.`;
+            console.error(`Error during AI turn:`, error);
+            return `Sorry, I encountered a critical error.`;
         }
     };
 
     useEffect(() => {
-        if (IS_TEST_MODE && isStarted && scenario) {
+        if (IS_TEST_MODE && isStarted && scenario && messages.length === 1) { // Run only once at the start
             const runTestConversation = async () => {
-                let currentHistory: Message[] = [{ role: 'model', content: scenario.welcomeMessage }];
+                let currentHistory: Message[] = [...messages];
 
                 for (let i = 0; i < 3; i++) { // 3 turns of conversation
                     // AI plays the user
-                    const userPrompt = `You are an English learner. Based on the conversation so far, what would you say next? The original scenario was: "${scenario.instruction}". Keep your response as a user would.`;
-                    const userResponse = await runAiTurn(currentHistory, 'user', userPrompt);
+                    const userPrompt = `You are a student learning English. Based on the scenario ("${scenario.instruction}") and the conversation so far, ask a question or make a statement. Keep your response as a user would.`;
+                    const userResponse = await runAiTurn(currentHistory, userPrompt);
                     if(!userResponse) break;
 
                     const userMessage: Message = { role: 'user', content: userResponse };
                     dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: userMessage });
                     currentHistory.push(userMessage);
                     
-                    // Wait a bit to simulate user typing and for state to update
-                    await new Promise(resolve => setTimeout(resolve, 1000));
-
+                    // Wait a bit for state to update
+                    await new Promise(resolve => setTimeout(resolve, 50)); 
+                    
                     // AI plays the model
-                    const modelResponse = await runAiTurn(currentHistory, 'model');
+                    const modelResponse = await runAiTurn(currentHistory, scenario.prompt);
                     if(!modelResponse) break;
-
+                    
                     const modelMessage: Message = { role: 'model', content: modelResponse };
                     dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
                     currentHistory.push(modelMessage);
-
-                    // Wait a bit to simulate model typing and for state to update
-                    await new Promise(resolve => setTimeout(resolve, 1000));
+                     
+                    await new Promise(resolve => setTimeout(resolve, 50));
                 }
-                
-                // After the loop, explicitly set loading to false.
-                dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: {role: 'model', content: 'Test finished.'} });
             };
 
             runTestConversation();
         }
-    }, [isStarted, scenario]);
+    }, [isStarted, scenario, messages]);
 
 
     const handleSendMessage = async (e: FormEvent) => {
@@ -247,12 +232,12 @@ export default function RolePlayingPage() {
         if (IS_TEST_MODE || !userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
+        
+        const newHistory = [...messages, newUserMessage];
+        dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: newUserMessage });
         setUserInput('');
         
-        dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: newUserMessage });
-        const newHistory = [...messages, newUserMessage];
-
-        const modelResponse = await runAiTurn(newHistory, 'model');
+        const modelResponse = await runAiTurn(newHistory, scenario.prompt);
         if (modelResponse) {
             const modelMessage: Message = { role: 'model', content: modelResponse };
             dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });

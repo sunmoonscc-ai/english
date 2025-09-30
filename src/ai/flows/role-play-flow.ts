@@ -34,7 +34,7 @@ const rolePlayFlow = ai.defineFlow(
     inputSchema: RolePlayInputSchema,
     outputSchema: RolePlayOutputSchema,
   },
-  async ({ scenarioPrompt, history, role }) => {
+  async ({ scenarioPrompt, history }) => {
     
     const systemMessage: Message = {
         role: 'system',
@@ -47,17 +47,16 @@ You are having a conversation. Keep your responses concise and natural. Your res
       role: msg.role,
       content: [{ text: msg.content }],
     }));
-    
-    // The prompt for the generate call should be the context, not a new message.
-    // The history itself contains the full conversation.
+
     const { output } = await ai.generate({
-      prompt: `Based on the system instructions and the conversation history, generate the next response for the '${role || 'model'}' role.`,
+      model: 'googleai/gemini-2.5-flash',
       history: [
           systemMessage,
           ...genkitHistory
       ],
+      prompt: "Based on the conversation history, generate the next natural response for your character.",
     });
 
-    return { response: output?.text ?? "" };
+    return { response: output?.text ?? "Sorry, I had trouble thinking of a response." };
   }
 );
