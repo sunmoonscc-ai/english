@@ -9,7 +9,7 @@ type TranslatableProps = {
   className?: string;
 };
 
-export const Translatable: React.FC<TranslatableProps> = ({ children, as: Component = "div", ...props }) => {
+export const Translatable: React.FC<TranslatableProps> = ({ children, as: Component = "span", ...props }) => {
   const { language, getTranslation } = useLanguage();
   const [translatedText, setTranslatedText] = useState("");
 

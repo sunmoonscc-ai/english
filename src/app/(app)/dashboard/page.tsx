@@ -16,16 +16,16 @@ export default function DashboardPage() {
             <CardTitle><Translatable>Welcome to EduSim 영어!</Translatable></CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-muted-foreground">
+            <div className="text-muted-foreground">
               <Translatable>
                 {user?.displayName ? `Hello, ${user.displayName}!` : "Hello!"} We're glad to have you here.
               </Translatable>
-            </p>
-            <p className="mt-2 text-muted-foreground">
+            </div>
+            <div className="mt-2 text-muted-foreground">
               <Translatable>
                 Use the navigation on the left to explore the features.
               </Translatable>
-            </p>
+            </div>
           </CardContent>
         </Card>
       </div>
