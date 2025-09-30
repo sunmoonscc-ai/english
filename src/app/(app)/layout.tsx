@@ -71,20 +71,28 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
            <UserNav user={user} onSignOut={signOut} />
            <SidebarSeparator />
           <SidebarMenu>
-            {navItems.map((item) => (
-              <SidebarMenuItem key={item.href}>
-                <SidebarMenuButton
-                  asChild
-                  isActive={pathname.startsWith(item.href)}
-                  tooltip={{ children: item.label, side: "right" }}
-                >
-                  <Link href={item.href}>
-                    <item.icon />
-                    <Translatable as="span">{item.label}</Translatable>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+            {navItems.map((item) => {
+              const isActive = item.href === '/dashboard' 
+                ? pathname === item.href 
+                : pathname.startsWith(item.href) && (pathname.length === item.href.length || pathname[item.href.length] === '/');
+              
+              const isExactlyActive = pathname === item.href;
+
+              return (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={item.href.length > 1 ? isExactlyActive : pathname === item.href}
+                    tooltip={{ children: item.label, side: "right" }}
+                  >
+                    <Link href={item.href}>
+                      <item.icon />
+                      <Translatable as="span">{item.label}</Translatable>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              );
+            })}
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
