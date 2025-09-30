@@ -56,8 +56,14 @@ You are having a conversation with a user who is learning English. Keep your res
       role: msg.role,
       content: [{ text: msg.content }],
     }));
+
+    const lastUserMessage = genkitHistory.pop();
+    if (!lastUserMessage || lastUserMessage.role !== 'user') {
+      throw new Error("The last message in the history must be from the user.");
+    }
     
     const { output } = await ai.generate({
+      prompt: lastUserMessage.content,
       history: [
           {role: 'system', content: [{text: systemPrompt}]},
           ...genkitHistory
