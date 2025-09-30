@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { doc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
@@ -32,6 +32,7 @@ const questions = [
       { id: "d", text: "they" },
     ],
     answer: "b",
+    explanation: "The correct answer is 'its'. 'Its' is a possessive pronoun used to show that something belongs to 'it' (the marketing department). 'It's' is a contraction of 'it is'. 'Their' is a plural possessive pronoun.",
   },
   {
     id: 2,
@@ -43,6 +44,7 @@ const questions = [
       { id: "d", text: "discipline" },
     ],
     answer: "a",
+    explanation: "The correct answer is 'disciplinary'. The adjective 'disciplinary' is needed to describe the noun 'procedures'. 'Discipline' is a noun or verb. 'Disciplined' is a past participle or adjective meaning well-behaved. 'Disciplining' is a present participle.",
   },
   {
     id: 3,
@@ -54,6 +56,7 @@ const questions = [
       { id: "d", text: "upturned" },
     ],
     answer: "c",
+    explanation: "The correct answer is 'subdued', which means quiet, controlled, or less intense. In this context, it means inflation has been kept at a low level. 'Enhanced' means increased. 'Overturned' and 'upturned' do not fit the context.",
   },
 ];
 
@@ -65,7 +68,7 @@ const getLevelFromScore = (score: number) => {
     return 'B2';
 };
 
-const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
+const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number, string>) => void }) => {
     const [answers, setAnswers] = useState<Record<number, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
@@ -94,7 +97,7 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
                 description: `Your score is ${score}/${questions.length}. Your estimated level is ${level}.`,
             });
             await reloadUser();
-            onTestComplete();
+            onTestComplete(answers);
         } catch (error) {
             console.error("Level test submission failed:", error);
             toast({
@@ -141,7 +144,7 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
                             {q.options.map(opt => (
                                 <div key={opt.id} className="flex items-center space-x-2">
                                     <RadioGroupItem value={opt.id} id={`q${q.id}-${opt.id}`} />
-                                    <Label htmlFor={`q${q.id}-${opt.id}`}>{opt.text}</Label>
+                                    <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) {opt.text}</Label>
                                 </div>
                             ))}
                         </RadioGroup>
@@ -159,33 +162,77 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
 
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
-    const [testState, setTestState] = useState<'idle' | 'instructions' | 'taking'>('idle');
+    const [testState, setTestState] = useState<'idle' | 'instructions' | 'taking' | 'results'>('idle');
+    const [lastAnswers, setLastAnswers] = useState<Record<number, string> | null>(null);
 
     useEffect(() => {
         if (user?.level) {
-            setTestState('idle');
+            setTestState('results');
         }
     }, [user]);
 
-    const handleTestComplete = async () => {
+    const handleTestComplete = async (answers: Record<number, string>) => {
+        setLastAnswers(answers);
         await reloadUser();
-        setTestState('idle');
+        setTestState('results');
     };
-
-    if (user?.level) {
+    
+    if (testState === 'results') {
+        const answers = lastAnswers || {};
+        const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
+        
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle><Translatable>Your Level Test Result</Translatable></CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-lg"><Translatable>Your estimated English proficiency level is:</Translatable></p>
-                    <p className="text-4xl font-bold text-primary mt-2">{user.level}</p>
-                    <p className="text-muted-foreground mt-4">
-                        <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
-                    </p>
-                </CardContent>
-            </Card>
+            <div className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle><Translatable>Your Level Test Result</Translatable></CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-lg"><Translatable>Your estimated English proficiency level is:</Translatable></p>
+                        <p className="text-4xl font-bold text-primary mt-2">{user?.level || getLevelFromScore(score)}</p>
+                        <p className="text-muted-foreground mt-4">
+                            <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle><Translatable>Test Review</Translatable></CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-8">
+                        {questions.map((q, index) => {
+                            const userAnswer = answers[q.id];
+                            const isCorrect = userAnswer === q.answer;
+                            return (
+                                <div key={q.id}>
+                                    <p className="font-semibold mb-2">{index + 1}. {q.text}</p>
+                                    <div className="space-y-2">
+                                        {q.options.map(opt => {
+                                            const isUserChoice = userAnswer === opt.id;
+                                            const isAnswer = q.answer === opt.id;
+                                            let stateClass = "";
+                                            if(isUserChoice && !isCorrect) stateClass = "text-red-600";
+                                            if(isAnswer) stateClass = "text-green-600";
+                                            
+                                            return (
+                                                <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
+                                                    {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" /> }
+                                                    <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) {opt.text}</span>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                    <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                                        <p className="font-bold"><Translatable>Explanation</Translatable></p>
+                                        <p className="text-sm text-muted-foreground">{q.explanation}</p>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </CardContent>
+                </Card>
+            </div>
         );
     }
     
