@@ -189,64 +189,67 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
   const userLevel = userForResults.level || getLevelFromScore(score);
 
   return (
-    <div className="space-y-6">
-       {onBack && (
-        <Button variant="ghost" onClick={onBack} className="mb-4">
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          <Translatable>Back to Student List</Translatable>
-        </Button>
-      )}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {onBack 
-              ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
-              : <Translatable>Your Level Test Result</Translatable></CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
-          <p className="text-4xl font-bold text-primary mt-2">{userLevel}</p>
-          <p className="text-muted-foreground mt-4">
-            <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
-          </p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle><Translatable>Test Review</Translatable></CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-8">
-          {questions.map((q, index) => {
-            const userAnswer = answers[q.id];
-            const isCorrect = userAnswer === q.answer;
-            return (
-              <div key={q.id}>
-                <p className="font-semibold mb-2">{index + 1}. <Translatable>{q.text}</Translatable></p>
-                <div className="space-y-2">
-                  {q.options.map(opt => {
-                    const isUserChoice = userAnswer === opt.id;
-                    const isAnswer = q.answer === opt.id;
-                    let stateClass = "";
-                    if (isUserChoice && !isCorrect) stateClass = "text-red-600";
-                    if (isAnswer) stateClass = "text-green-600";
-                    return (
-                      <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
-                        {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
-                        <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) <Translatable>{opt.text}</Translatable></span>
-                      </div>
-                    )
-                  })}
+    <>
+      <div className="space-y-6">
+         {onBack && (
+          <Button variant="ghost" onClick={onBack} className="mb-4">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            <Translatable>Back to Student List</Translatable>
+          </Button>
+        )}
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              {onBack 
+                ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
+                : <Translatable>Your Level Test Result</Translatable>}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
+            <p className="text-4xl font-bold text-primary mt-2">{userLevel}</p>
+            <p className="text-muted-foreground mt-4">
+              <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle><Translatable>Test Review</Translatable></CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-8">
+            {questions.map((q, index) => {
+              const userAnswer = answers[q.id];
+              const isCorrect = userAnswer === q.answer;
+              return (
+                <div key={q.id}>
+                  <p className="font-semibold mb-2">{index + 1}. <Translatable>{q.text}</Translatable></p>
+                  <div className="space-y-2">
+                    {q.options.map(opt => {
+                      const isUserChoice = userAnswer === opt.id;
+                      const isAnswer = q.answer === opt.id;
+                      let stateClass = "";
+                      if (isUserChoice && !isCorrect) stateClass = "text-red-600";
+                      if (isAnswer) stateClass = "text-green-600";
+                      return (
+                        <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
+                          {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
+                          <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) <Translatable>{opt.text}</Translatable></span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                    <p className="font-bold"><Translatable>Explanation</Translatable></p>
+                    <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
+                  </div>
                 </div>
-                <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-                  <p className="font-bold"><Translatable>Explanation</Translatable></p>
-                  <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
-                </div>
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
-    </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      </div>
+    </>
   )
 }
 
@@ -473,4 +476,5 @@ export default function LevelTestPage() {
   );
 }
 
+    
     
