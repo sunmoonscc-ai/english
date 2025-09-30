@@ -21,6 +21,41 @@ type Message = {
     content: string;
 };
 
+// Custom hook for typing effect
+const useTypingEffect = (fullText: string, speed = 50) => {
+    const [typedText, setTypedText] = useState('');
+  
+    useEffect(() => {
+        if (!fullText) {
+            setTypedText('');
+            return;
+        }
+
+      setTypedText(''); // Reset when fullText changes
+      let i = 0;
+      const timer = setInterval(() => {
+        setTypedText(prev => prev + fullText.charAt(i));
+        i++;
+        if (i >= fullText.length) {
+          clearInterval(timer);
+        }
+      }, speed);
+  
+      return () => {
+        clearInterval(timer);
+      };
+    }, [fullText, speed]);
+  
+    return typedText;
+};
+
+const ModelMessage = ({ content, isTyping }: { content: string, isTyping: boolean }) => {
+    const typedContent = useTypingEffect(isTyping ? '' : content);
+    const textToDisplay = isTyping ? content : typedContent;
+    
+    return <p className="text-base">{textToDisplay}</p>;
+}
+
 export default function RolePlayingPage() {
     const router = useRouter();
     const params = useParams();
@@ -146,15 +181,14 @@ export default function RolePlayingPage() {
         if (!userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
-        const newMessages = [...messages, newUserMessage];
-        setMessages(newMessages);
+        setMessages(prev => [...prev, newUserMessage]);
         setUserInput('');
         setIsLoading(true);
 
         try {
             const result = await continueConversation({
                 scenarioPrompt: scenario.prompt,
-                history: newMessages,
+                history: [...messages, newUserMessage],
             });
 
             if (result.response) {
@@ -164,7 +198,7 @@ export default function RolePlayingPage() {
         } catch (error) {
             console.error("Error continuing conversation:", error);
             const errorMessage: Message = { role: 'model', content: "Sorry, I encountered an error. Please try again." };
-            setMessages(prev => [...prev, errorMessage]);
+             setMessages(prev => [...prev, errorMessage]);
         } finally {
             setIsLoading(false);
         }
@@ -231,7 +265,11 @@ export default function RolePlayingPage() {
                                     <p className="text-sm font-semibold mb-1">
                                         {message.role === 'user' ? user.displayName : scenario.agentName}
                                     </p>
-                                    <p className="text-base">{message.content}</p>
+                                    {message.role === 'model' ? (
+                                        <ModelMessage content={message.content} isTyping={isLoading && index === messages.length - 1} />
+                                    ) : (
+                                        <p className="text-base">{message.content}</p>
+                                    )}
                                 </div>
                             </div>
                         ))}
