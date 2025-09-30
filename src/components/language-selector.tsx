@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/hooks/use-language";
+import { cn } from "@/lib/utils";
 
 const languages = [
   { code: "en", name: "English", flag: "US" },
@@ -25,7 +26,7 @@ export function LanguageSelector() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="font-bold">
+        <Button variant="outline" className="font-bold border-primary hover:bg-secondary">
           {selectedLanguage.flag}
         </Button>
       </DropdownMenuTrigger>
