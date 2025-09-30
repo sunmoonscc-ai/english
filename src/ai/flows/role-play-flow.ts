@@ -1,3 +1,4 @@
+
 'use server';
 
 /**
@@ -55,21 +56,24 @@ IMPORTANT INSTRUCTIONS:
 - You must stay in character as defined in the prompt.
 - Your responses should be concise and natural, typically 1-3 sentences.
 - Your goal is to continue the conversation based on the user's last message.
-- Do not break character or add any commentary outside of the role-play.`;
+- Do not break character or add any commentary outside of the role-play.
+- Respond in the same language the user is using.`;
 
     try {
-      // Generate the next message in the conversation
-      const { output } = await ai.generate({
-        model: 'googleai/gemini-pro',
+      const generateConfig: any = {
+        model: 'googleai/gemini-1.5-flash',
         system: systemInstruction,
         history: genkitHistory,
         config: {
           temperature: 0.9,
           maxOutputTokens: 150,
         }
-      });
+      };
 
-      const response = output?.text?.trim();
+      // Generate the next message in the conversation
+      const { text } = await ai.generate(generateConfig);
+
+      const response = text?.trim();
       
       // If the model returns an empty response, use a fallback.
       if (!response) {
@@ -80,7 +84,13 @@ IMPORTANT INSTRUCTIONS:
       return { response };
     } catch (error) {
       console.error('Error in rolePlayFlow:', error);
-      // Provide a generic error message to the user
+      console.error('Input data:', { scenarioPrompt, historyLength: history.length });
+      
+      // Provide a more specific error message based on the error type
+      if (error instanceof Error) {
+        console.error('Error message:', error.message);
+      }
+      
       return { response: "I'm having trouble responding right now. Please try again." };
     }
   }

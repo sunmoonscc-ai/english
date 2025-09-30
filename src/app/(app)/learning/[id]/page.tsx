@@ -16,7 +16,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
 
-const IS_TEST_MODE = false; // Set to true to enable AI self-chat test mode
+const IS_TEST_MODE = false;
 
 type Message = {
     role: 'user' | 'model';
@@ -179,37 +179,32 @@ export default function RolePlayingPage() {
         scrollToBottom();
     }, [messages]);
 
-    const runAiTurn = async (currentHistory: Message[], characterPrompt: string) => {
-        try {
-            const result = await continueConversation({
-                scenarioPrompt: characterPrompt,
-                history: currentHistory,
-            });
-            return result.response;
-        } catch (error) {
-            console.error(`Error during AI turn:`, error);
-            return `Sorry, I encountered a critical error.`;
-        }
-    };
-
-
     const handleSendMessage = async (e: FormEvent) => {
         e.preventDefault();
-        if (IS_TEST_MODE || !userInput.trim() || isLoading || !scenario) return;
+        if (!userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
-        
-        const newHistory = [...messages, newUserMessage];
+        const newHistory: Message[] = [...messages, newUserMessage];
+
         dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: newUserMessage });
         setUserInput('');
         
-        const modelResponse = await runAiTurn(newHistory, scenario.prompt);
-        if (modelResponse) {
-            const modelMessage: Message = { role: 'model', content: modelResponse };
-            dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
+        try {
+            const result = await continueConversation({
+                scenarioPrompt: scenario.prompt,
+                history: newHistory,
+            });
+
+            if (result.response) {
+                const modelMessage: Message = { role: 'model', content: result.response };
+                dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
+            }
+        } catch (error) {
+            console.error('Error during AI turn:', error);
+            const errorMessage: Message = { role: 'model', content: 'Sorry, I encountered an error and cannot respond.' };
+            dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: errorMessage });
         }
     };
-
 
     if (!scenario || !user) {
         return (
@@ -233,14 +228,6 @@ export default function RolePlayingPage() {
                     </CardHeader>
                     <CardContent>
                         <p className="text-muted-foreground"><Translatable>{scenario.instruction}</Translatable></p>
-                        {IS_TEST_MODE && (
-                            <div className="mt-4 p-3 rounded-md bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm">
-                                <div className="flex items-center gap-2">
-                                    <Bot className="h-5 w-5" />
-                                    <p><span className="font-bold">Test Mode Active:</span> AI will chat with itself.</p>
-                                </div>
-                            </div>
-                        )}
                     </CardContent>
                     <CardFooter className="flex-col gap-4">
                         <Button onClick={handleStart} size="lg"><Translatable>Start Conversation</Translatable></Button>
@@ -311,12 +298,12 @@ export default function RolePlayingPage() {
                     <Input
                         value={userInput}
                         onChange={(e) => setUserInput(e.target.value)}
-                        placeholder={IS_TEST_MODE ? "AI is in control..." : "Type your message in English..."}
+                        placeholder="Type your message in English..."
                         className="flex-1"
-                        disabled={isLoading || IS_TEST_MODE}
+                        disabled={isLoading}
                         autoComplete="off"
                     />
-                    <Button type="submit" size="icon" disabled={isLoading || !userInput.trim() || IS_TEST_MODE}>
+                    <Button type="submit" size="icon" disabled={isLoading || !userInput.trim()}>
                         <Send className="h-4 w-4" />
                     </Button>
                 </form>
