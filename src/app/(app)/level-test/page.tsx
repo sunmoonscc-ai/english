@@ -3,7 +3,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { levelTest } from "@/ai/flows/level-test-flow";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -13,45 +12,88 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { doc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
 import { User } from "@/components/auth-provider";
 
+const questions = [
+  {
+    id: 1,
+    text: "The marketing department will launch ________ new social media campaign next week.",
+    options: [
+      { id: "a", text: "it" },
+      { id: "b", text: "its" },
+      { id: "c", text: "their" },
+      { id: "d", text: "they" },
+    ],
+    answer: "b",
+  },
+  {
+    id: 2,
+    text: "The company's CEO has implemented the company's ________ procedures for employees in accordance with the Law.",
+    options: [
+      { id: "a", text: "disciplinary" },
+      { id: "b", text: "disciplined" },
+      { id: "c", text: "disciplining" },
+      { id: "d", text: "discipline" },
+    ],
+    answer: "a",
+  },
+  {
+    id: 3,
+    text: "Scandinavian inflation has been ________ in the last couple of months and its governments are taking further measures to keep inflation numbers down.",
+    options: [
+      { id: "a", text: "enhanced" },
+      { id: "b", text: "overturned" },
+      { id: "c", text: "subdued" },
+      { id: "d", text: "upturned" },
+    ],
+    answer: "c",
+  },
+];
+
+const getLevelFromScore = (score: number) => {
+    const percentage = (score / questions.length) * 100;
+    if (percentage < 40) return 'A1';
+    if (percentage < 60) return 'A2';
+    if (percentage < 80) return 'B1';
+    return 'B2';
+};
+
 const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
-    const [writing, setWriting] = useState("");
+    const [answers, setAnswers] = useState<Record<number, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
+    const { user, reloadUser } = useAuth();
     const [timeLeft, setTimeLeft] = useState(60);
 
     const handleSubmit = useCallback(async () => {
-        if (!writing.trim()) {
-            toast({
-                variant: "destructive",
-                title: "Incomplete Submission",
-                description: "Please write something before submitting.",
-            });
-            return;
-        }
         setIsSubmitting(true);
         try {
-            const result = await levelTest({ writing });
+            let score = 0;
+            questions.forEach(q => {
+                if (answers[q.id] === q.answer) {
+                    score++;
+                }
+            });
 
-            const currentUser = auth.currentUser;
-            if (currentUser) {
-                const userDocRef = doc(db, "users", currentUser.uid);
-                await updateDoc(userDocRef, {
-                    level: result.level,
-                });
+            const level = getLevelFromScore(score);
+
+            if (user) {
+                const userDocRef = doc(db, "users", user.uid);
+                await updateDoc(userDocRef, { level });
             }
 
             toast({
                 title: "Level Test Completed!",
-                description: `Your estimated level is ${result.level}.`,
+                description: `Your score is ${score}/${questions.length}. Your estimated level is ${level}.`,
             });
+            await reloadUser();
             onTestComplete();
         } catch (error) {
             console.error("Level test submission failed:", error);
@@ -60,24 +102,27 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
                 title: "An error occurred",
                 description: "Failed to submit your test. Please try again.",
             });
-        } finally {
             setIsSubmitting(false);
         }
-    }, [writing, onTestComplete, toast]);
+    }, [answers, onTestComplete, toast, user, reloadUser]);
 
     useEffect(() => {
         if (timeLeft > 0) {
             const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
             return () => clearTimeout(timer);
-        } else {
+        } else if (!isSubmitting) {
             handleSubmit();
         }
-    }, [timeLeft, handleSubmit]);
+    }, [timeLeft, handleSubmit, isSubmitting]);
 
     const formatTime = (seconds: number) => {
         const minutes = Math.floor(seconds / 60);
         const remainingSeconds = seconds % 60;
         return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
+    };
+
+    const handleAnswerChange = (questionId: number, value: string) => {
+        setAnswers(prev => ({ ...prev, [questionId]: value }));
     };
 
     return (
@@ -88,29 +133,29 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
                     <div className="text-2xl font-bold text-primary">{formatTime(timeLeft)}</div>
                 </div>
             </CardHeader>
-            <CardContent>
-                <Textarea
-                    placeholder="Write your response here..."
-                    value={writing}
-                    onChange={(e) => setWriting(e.target.value)}
-                    rows={10}
-                    disabled={isSubmitting || timeLeft === 0}
-                    className="resize-none"
-                />
+            <CardContent className="space-y-8">
+                {questions.map((q, index) => (
+                    <div key={q.id}>
+                        <p className="font-semibold mb-4">{index + 1}. {q.text}</p>
+                        <RadioGroup onValueChange={(value) => handleAnswerChange(q.id, value)} value={answers[q.id]} className="space-y-2">
+                            {q.options.map(opt => (
+                                <div key={opt.id} className="flex items-center space-x-2">
+                                    <RadioGroupItem value={opt.id} id={`q${q.id}-${opt.id}`} />
+                                    <Label htmlFor={`q${q.id}-${opt.id}`}>{opt.text}</Label>
+                                </div>
+                            ))}
+                        </RadioGroup>
+                    </div>
+                ))}
             </CardContent>
             <CardFooter>
-                <Button onClick={handleSubmit} disabled={isSubmitting || timeLeft === 0 || !writing.trim()}>
-                    {isSubmitting ? (
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                        <Translatable>Submit</Translatable>
-                    )}
+                <Button onClick={handleSubmit} disabled={isSubmitting || timeLeft === 0}>
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Translatable>Submit</Translatable>}
                 </Button>
             </CardFooter>
         </Card>
     );
 };
-
 
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
@@ -244,8 +289,6 @@ const TeacherView = () => {
 
 export default function LevelTestPage() {
   const { user, loading } = useAuth();
-  const { auth } = require("@/lib/firebase");
-
 
   if (loading) {
     return (
