@@ -153,16 +153,15 @@ const StudentView = ({ user }: { user: User }) => {
             const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
             const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-            let fullHistory: any[] = [...rolePlays];
+            let fullHistory: any[] = [];
+            
+            // Add level test first if it exists
             if (user.levelTest?.date) {
                 fullHistory.push({ type: 'levelTest', ...user.levelTest });
             }
-
-            fullHistory.sort((a, b) => {
-                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                return dateB - dateA;
-            });
+            
+            // Then add role plays
+            fullHistory = [...fullHistory, ...rolePlays];
             
             setHistory(fullHistory);
 
