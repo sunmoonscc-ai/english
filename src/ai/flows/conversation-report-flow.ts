@@ -52,14 +52,10 @@ The scenario was: {{{scenarioTitle}}}
 
 Here is the conversation history:
 {{#each history}}
-  {{#if (this.role == 'user')}}
-User: {{{this.content}}}
-  {{else}}
-AI: {{{this.content}}}
-  {{/if}}
+[{{this.role}}]: {{{this.content}}}
 {{/each}}
 
-Please analyze the user's messages and provide a report.
+Please analyze the user's messages (marked with '[user]:') and provide a report.
 For each of the user's sentences, provide:
 1.  **Feedback**: Be specific. If it was good, explain why (e.g., "Good use of a specific vocabulary word," "Polite and natural phrasing."). If it was awkward or incorrect, explain the issue.
 2.  **Suggestion**: Offer a corrected or more natural-sounding version of the user's sentence. If the original was already perfect, you can say so.
