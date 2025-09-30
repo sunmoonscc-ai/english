@@ -20,6 +20,8 @@ import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updateP
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -37,7 +39,7 @@ const passwordFormSchema = z.object({
 
 
 export default function ProfilePage() {
-  const { user, loading } = useAuth();
+  const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
   
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
@@ -75,13 +77,24 @@ export default function ProfilePage() {
       return;
     }
     try {
+      // Update Firebase Auth profile
       await updateProfile(user, { displayName: values.name });
+      
+      // Update Firestore document
+      const userDocRef = doc(db, "users", user.uid);
+      await updateDoc(userDocRef, {
+        displayName: values.name,
+      });
+
+      // Reload user data in the app
+      await reloadUser();
+
       toast({
         title: "Profile Updated",
         description: "Your profile has been updated successfully.",
-        className: "bg-green-500 text-white",
       });
     } catch (error) {
+      console.error("Profile update failed:", error);
       toast({
         variant: "destructive",
         title: "Update Failed",
@@ -103,7 +116,6 @@ export default function ProfilePage() {
       toast({
         title: "Password Updated",
         description: "Your password has been changed successfully.",
-        className: "bg-green-500 text-white",
       });
       passwordForm.reset();
     } catch (error) {

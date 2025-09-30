@@ -29,7 +29,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchUserData = useCallback(async (firebaseUser: FirebaseUser | null) => {
+  const fetchUserData = useCallback(async (firebaseUser: FirebaseUser | null, forceReload: boolean = false) => {
     if (!firebaseUser) {
       setUser(null);
       setLoading(false);
@@ -38,6 +38,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     
     setLoading(true);
     try {
+      if (forceReload) {
+        await firebaseUser.reload();
+      }
       const userDocRef = doc(db, "users", firebaseUser.uid);
       const userDoc = await getDoc(userDocRef);
       
@@ -50,7 +53,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         userData.rolePlays = data?.rolePlays;
       }
       
-      setUser({ ...firebaseUser, ...userData });
+      // We create a new user object to ensure React detects the change
+      const updatedUser = { ...firebaseUser, ...userData };
+      
+      setUser(updatedUser);
     } catch (error) {
       console.error("Error fetching user data:", error);
       setUser(firebaseUser); // Fallback to firebaseUser
@@ -74,8 +80,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const reloadUser = useCallback(async () => {
-    await auth.currentUser?.reload();
-    fetchUserData(auth.currentUser);
+    if (auth.currentUser) {
+      await fetchUserData(auth.currentUser, true);
+    }
   }, [fetchUserData]);
 
 
@@ -87,5 +94,3 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     </AuthContext.Provider>
   );
 };
-
-    
