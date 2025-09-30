@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { type User } from "@/components/auth-provider";
 import Link from "next/link";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, User as UserIcon, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface UserNavProps {
@@ -36,16 +36,20 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="h-12 w-full justify-end gap-2 rounded-md px-2 group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            className="h-12 w-full justify-between gap-2 rounded-md px-2 group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
           >
-            <div className="flex flex-col truncate text-right group-data-[collapsible=icon]:hidden">
-              <span className="truncate text-sm font-medium">
-                {displayName || "User"}
-              </span>
-              <span className="truncate text-xs text-muted-foreground">
-                {user.email}
-              </span>
+            <div className="flex items-center gap-2 truncate">
+              <UserIcon className="hidden group-data-[collapsible=icon]:block" />
+              <div className="flex flex-col truncate text-left group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-sm font-medium">
+                  {displayName || "User"}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {user.email}
+                </span>
+              </div>
             </div>
+             <MoreHorizontal className="shrink-0 group-data-[collapsible=icon]:hidden" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="end" forceMount>

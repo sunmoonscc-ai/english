@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, User, History, Loader2 } from "lucide-react";
+import { Home, History, Loader2, User } from "lucide-react";
 import { Translatable } from "@/components/translatable";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -43,7 +43,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
     { href: "/learning-history", icon: History, label: "Learning History" },
-    { href: "/profile", icon: User, label: "Profile" },
   ];
 
   return (
