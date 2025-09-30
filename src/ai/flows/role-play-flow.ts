@@ -70,6 +70,6 @@ You are having a conversation with a user who is learning English. Keep your res
       ],
     });
 
-    return { response: output!.text! };
+    return { response: output?.text ?? "" };
   }
 );
