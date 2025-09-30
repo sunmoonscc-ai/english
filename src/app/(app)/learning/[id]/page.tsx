@@ -22,30 +22,51 @@ type Message = {
 };
 
 // Custom hook for typing effect
-const useTypingEffect = (text: string, speed = 20) => {
+const useTypingEffect = (text: string, speed = 20, isFinished: boolean) => {
     const [typedText, setTypedText] = useState('');
+    const currentIndexRef = useRef(0);
+    const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
     useEffect(() => {
-        setTypedText('');
-        if (text) {
-            let i = 0;
-            const timerId = setInterval(() => {
-                if (i < text.length) {
-                    setTypedText(prev => prev + text[i]);
-                    i++;
-                } else {
-                    clearInterval(timerId);
-                }
-            }, speed);
-            return () => clearInterval(timerId);
+        if (!isFinished) {
+            setTypedText('');
+            currentIndexRef.current = 0;
+            if (intervalRef.current) {
+                clearInterval(intervalRef.current);
+            }
+        } else {
+            if (typedText.length < text.length) {
+                intervalRef.current = setInterval(() => {
+                    if (currentIndexRef.current < text.length) {
+                        setTypedText(prev => prev + text[currentIndexRef.current]);
+                        currentIndexRef.current++;
+                    } else {
+                        if (intervalRef.current) clearInterval(intervalRef.current);
+                    }
+                }, speed);
+            }
         }
-    }, [text, speed]);
+        return () => {
+            if (intervalRef.current) clearInterval(intervalRef.current);
+        };
+    }, [text, speed, isFinished]);
 
-    return typedText;
+    return isFinished ? typedText : '';
 };
 
 const ModelMessage = ({ content }: { content: string }) => {
-    const typedContent = useTypingEffect(content);
+    const [isFinished, setIsFinished] = useState(false);
+    const typedContent = useTypingEffect(content, 20, isFinished);
+    
+    useEffect(() => {
+      // This is a bit of a hack to get the typing effect to restart
+      // when a new message with the same content is streamed.
+      // A more robust solution might involve message IDs.
+      setIsFinished(false);
+      const timer = setTimeout(() => setIsFinished(true), 50);
+      return () => clearTimeout(timer);
+    }, [content]);
+
     return <p className="text-base">{typedContent}</p>;
 }
 
@@ -175,6 +196,7 @@ export default function RolePlayingPage() {
 
         const newUserMessage: Message = { role: 'user', content: userInput };
         const newHistory = [...messages, newUserMessage];
+        
         setMessages(newHistory);
         setUserInput('');
         setIsLoading(true);
@@ -192,7 +214,7 @@ export default function RolePlayingPage() {
         } catch (error) {
             console.error("Error continuing conversation:", error);
             const errorMessage: Message = { role: 'model', content: "Sorry, I encountered an error. Please try again." };
-             setMessages(prev => [...prev, errorMessage]);
+            setMessages(prev => [...prev, errorMessage]);
         } finally {
             setIsLoading(false);
         }
@@ -300,7 +322,7 @@ export default function RolePlayingPage() {
                         autoComplete="off"
                     />
                     <Button type="submit" size="icon" disabled={isLoading || !userInput.trim()}>
-                        {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                        <Send className="h-4 w-4" />
                     </Button>
                 </form>
             </footer>
