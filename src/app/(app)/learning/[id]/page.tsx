@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { continueConversation } from '@/ai/flows/role-play-flow';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 
 type Message = {
     role: 'user' | 'model';
@@ -24,6 +25,8 @@ export default function RolePlayingPage() {
     const [messages, setMessages] = useState<Message[]>([]);
     const [userInput, setUserInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [timeLeft, setTimeLeft] = useState(60);
+    const [isStarted, setIsStarted] = useState(false);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -31,13 +34,33 @@ export default function RolePlayingPage() {
         const currentScenario = scenarios.find(s => s.id === scenarioId);
         if (currentScenario) {
             setScenario(currentScenario);
-            // AI starts the conversation
-            setMessages([{ role: 'model', content: currentScenario.welcomeMessage }]);
         } else {
-            // Redirect if scenario not found
             router.replace('/learning');
         }
     }, [params.id, router]);
+
+    useEffect(() => {
+        if (isStarted && timeLeft > 0) {
+            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+            return () => clearTimeout(timer);
+        } else if (isStarted && timeLeft === 0) {
+            // TODO: Handle conversation end and navigate to report page
+            console.log("Time's up!");
+        }
+    }, [timeLeft, isStarted]);
+
+    const formatTime = (seconds: number) => {
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
+    };
+
+    const handleStart = () => {
+        if (scenario) {
+            setMessages([{ role: 'model', content: scenario.welcomeMessage }]);
+            setIsStarted(true);
+        }
+    };
 
     const scrollToBottom = () => {
         if (scrollAreaRef.current) {
@@ -77,7 +100,6 @@ export default function RolePlayingPage() {
             }
         } catch (error) {
             console.error("Error continuing conversation:", error);
-            // Optionally, add an error message to the chat
             const errorMessage: Message = { role: 'model', content: "Sorry, I encountered an error. Please try again." };
             setMessages(prev => [...prev, errorMessage]);
         } finally {
@@ -92,6 +114,29 @@ export default function RolePlayingPage() {
             </div>
         );
     }
+    
+    if (!isStarted) {
+        const Icon = scenario.icon;
+        return (
+            <div className="container mx-auto flex h-full items-center justify-center p-4">
+                <Card className="max-w-xl text-center">
+                    <CardHeader className="items-center">
+                        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-secondary mb-4">
+                           <Icon className="h-12 w-12 text-primary" />
+                        </div>
+                        <CardTitle className="text-2xl">{scenario.title}</CardTitle>
+                        <CardDescription>with {scenario.agentName}</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="text-muted-foreground">{scenario.instruction}</p>
+                    </CardContent>
+                    <CardFooter className="flex justify-center">
+                        <Button onClick={handleStart} size="lg">Start Conversation</Button>
+                    </CardFooter>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="flex h-screen flex-col">
@@ -103,7 +148,9 @@ export default function RolePlayingPage() {
                     <h1 className="text-xl font-bold">{scenario.title}</h1>
                     <p className="text-sm text-muted-foreground">with {scenario.agentName}</p>
                 </div>
-                <div className="w-10"></div>
+                <div className="w-20 text-right text-lg font-bold text-primary">
+                    {formatTime(timeLeft)}
+                </div>
             </header>
 
             <main className="flex-1 overflow-hidden">
@@ -152,4 +199,3 @@ export default function RolePlayingPage() {
         </div>
     );
 }
-

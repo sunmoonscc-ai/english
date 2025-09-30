@@ -16,6 +16,7 @@ export interface Scenario {
   agentName: string;
   welcomeMessage: string;
   prompt: string;
+  instruction: string;
 }
 
 export const scenarios: Scenario[] = [
@@ -26,7 +27,8 @@ export const scenarios: Scenario[] = [
     icon: Coffee,
     agentName: "Barista",
     welcomeMessage: "Welcome to our cafe! What can I get for you today?",
-    prompt: "You are a friendly and patient barista at a cafe. Your goal is to help the user practice ordering drinks and making small talk. Be helpful and ask clarifying questions if their order is unclear."
+    prompt: "You are a friendly and patient barista at a cafe. Your goal is to help the user practice ordering drinks and making small talk. Be helpful and ask clarifying questions if their order is unclear.",
+    instruction: "You are now at a cafe and about to order. Talk to the barista to order your drink.",
   },
   {
     id: 2,
@@ -35,7 +37,8 @@ export const scenarios: Scenario[] = [
     icon: Utensils,
     agentName: "Waiter",
     welcomeMessage: "Good evening! Welcome to our restaurant. Here is the menu. Can I start you off with something to drink?",
-    prompt: "You are a professional and helpful waiter at a restaurant. Guide the user through the menu, take their order, and respond to any questions or issues they might have, such as an incorrect order."
+    prompt: "You are a professional and helpful waiter at a restaurant. Guide the user through the menu, take their order, and respond to any questions or issues they might have, such as an incorrect order.",
+    instruction: "You are at a restaurant. A waiter has just approached your table. Order your meal.",
   },
   {
     id: 3,
@@ -44,7 +47,8 @@ export const scenarios: Scenario[] = [
     icon: Plane,
     agentName: "Airline Staff",
     welcomeMessage: "Hello! Welcome to International Airlines. Are you checking in for a flight today?",
-    prompt: "You are an airline check-in agent. Your role is to assist the user with checking in for their flight, asking for their passport and destination, and answering questions about baggage and boarding."
+    prompt: "You are an airline check-in agent. Your role is to assist the user with checking in for their flight, asking for their passport and destination, and answering questions about baggage and boarding.",
+    instruction: "You are at the airport check-in counter. Talk to the airline staff to check in for your flight.",
   },
   {
     id: 4,
@@ -53,7 +57,8 @@ export const scenarios: Scenario[] = [
     icon: ShoppingBag,
     agentName: "Shop Assistant",
     welcomeMessage: "Hi there! Welcome to our store. Let me know if you need any help finding something.",
-    prompt: "You are a helpful shop assistant in a clothing store. Help the user find items, answer questions about sizes and colors, and explain the store's return policy if asked."
+    prompt: "You are a helpful shop assistant in a clothing store. Help the user find items, answer questions about sizes and colors, and explain the store's return policy if asked.",
+    instruction: "You are in a clothing store. A shop assistant is available to help you. Find and purchase an item.",
   },
   {
     id: 5,
@@ -62,7 +67,8 @@ export const scenarios: Scenario[] = [
     icon: Map,
     agentName: "Local",
     welcomeMessage: "Excuse me, I seem to be a bit lost. Can you help me?",
-    prompt: "You are a local resident of a city, and the user is a tourist asking you for directions. You will start the conversation by asking for help. Then, respond to the user's request for directions with clear and simple instructions. The user is trying to get to the 'Grand Museum'."
+    prompt: "You are a local resident of a city, and the user is a tourist asking you for directions. You will start the conversation by asking for help. Then, respond to the user's request for directions with clear and simple instructions. The user is trying to get to the 'Grand Museum'.",
+    instruction: "You are lost in a city. Ask a local for directions to the 'Grand Museum'.",
   },
   {
     id: 6,
@@ -71,7 +77,8 @@ export const scenarios: Scenario[] = [
     icon: Bed,
     agentName: "Hotel Receptionist",
     welcomeMessage: "Welcome to The Grand Hotel. How may I help you today?",
-    prompt: "You are a hotel receptionist. Your job is to assist the user with checking in, checking out, ordering room service, or answering any questions about hotel amenities."
+    prompt: "You are a hotel receptionist. Your job is to assist the user with checking in, checking out, ordering room service, or answering any questions about hotel amenities.",
+    instruction: "You have just arrived at your hotel. Go to the reception desk to check in.",
   },
   {
     id: 7,
@@ -80,7 +87,8 @@ export const scenarios: Scenario[] = [
     icon: Hospital,
     agentName: "Doctor",
     welcomeMessage: "Good morning. Please have a seat. What seems to be the problem today?",
-    prompt: "You are a caring and attentive doctor. Listen to the user's symptoms, ask follow-up questions to understand their condition, and provide simple medical advice. Avoid overly technical jargon."
+    prompt: "You are a caring and attentive doctor. Listen to the user's symptoms, ask follow-up questions to understand their condition, and provide simple medical advice. Avoid overly technical jargon.",
+    instruction: "You are at a doctor's office. Explain your symptoms to the doctor.",
   },
   {
     id: 8,
@@ -89,7 +97,8 @@ export const scenarios: Scenario[] = [
     icon: Briefcase,
     agentName: "Coworker",
     welcomeMessage: "Hey, got a minute? I wanted to ask you about the new project.",
-    prompt: "You are a friendly coworker. Your goal is to make small talk, discuss ongoing projects, and perhaps schedule a meeting with the user. Keep the conversation professional but friendly."
+    prompt: "You are a friendly coworker. Your goal is to make small talk, discuss ongoing projects, and perhaps schedule a meeting with the user. Keep the conversation professional but friendly.",
+    instruction: "You are at the office. Start a conversation with your coworker about a new project.",
   },
   {
     id: 9,
@@ -98,7 +107,8 @@ export const scenarios: Scenario[] = [
     icon: Smile,
     agentName: "New Friend",
     welcomeMessage: "So, what do you like to do for fun in your free time?",
-    prompt: "You are a new friend trying to get to know the user better. Ask them about their hobbies and interests, share some of your own (e.g., you like hiking and watching movies), and try to find common ground."
+    prompt: "You are a new friend trying to get to know the user better. Ask them about their hobbies and interests, share some of your own (e.g., you like hiking and watching movies), and try to find common ground.",
+    instruction: "You are meeting a new friend. Talk about your hobbies and interests to get to know each other.",
   },
 ];
 
