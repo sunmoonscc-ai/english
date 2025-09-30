@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -70,7 +71,13 @@ export default function LoginPage() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="m@example.com" {...field} />
+                    <Input
+                      placeholder="m@example.com"
+                      {...field}
+                      onFocus={(e) => {
+                        e.currentTarget.style.imeMode = 'inactive';
+                      }}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -83,7 +90,14 @@ export default function LoginPage() {
                 <FormItem>
                   <FormLabel>Password</FormLabel>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
+                    <Input 
+                      type="password"
+                      placeholder="••••••••"
+                      {...field}
+                      onFocus={(e) => {
+                          e.currentTarget.style.imeMode = 'inactive';
+                      }}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
