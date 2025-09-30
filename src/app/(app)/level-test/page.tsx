@@ -339,7 +339,7 @@ const StudentLevelTestView = () => {
         if (user?.levelTest?.answers) {
             setLastAnswers(user.levelTest.answers);
         }
-    }, [user]);
+    }, []);
 
     const handleTestComplete = async (answers: Record<number, string>) => {
         setLastAnswers(answers);
@@ -623,5 +623,7 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
+    
 
     
