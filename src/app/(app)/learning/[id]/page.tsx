@@ -27,18 +27,30 @@ type ConversationState = {
 };
 
 type ConversationAction =
-  | { type: 'ADD_MESSAGE'; payload: Message }
-  | { type: 'START_LOADING' }
-  | { type: 'END_LOADING' };
+  | { type: 'START_CONVERSATION'; payload: { initialMessage: Message } }
+  | { type: 'ADD_USER_MESSAGE_AND_START_LOADING'; payload: Message }
+  | { type: 'ADD_MODEL_MESSAGE_AND_END_LOADING'; payload: Message }
+  | { type: 'END_CONVERSATION_LOADING' };
 
 function conversationReducer(state: ConversationState, action: ConversationAction): ConversationState {
   switch (action.type) {
-    case 'ADD_MESSAGE':
-      return { ...state, messages: [...state.messages, action.payload] };
-    case 'START_LOADING':
-      return { ...state, isLoading: true };
-    case 'END_LOADING':
-      return { ...state, isLoading: false };
+    case 'START_CONVERSATION':
+      return {
+        messages: [action.payload.initialMessage],
+        isLoading: false,
+      };
+    case 'ADD_USER_MESSAGE_AND_START_LOADING':
+      return {
+        messages: [...state.messages, action.payload],
+        isLoading: true,
+      };
+    case 'ADD_MODEL_MESSAGE_AND_END_LOADING':
+      return {
+        messages: [...state.messages, action.payload],
+        isLoading: false,
+      };
+    case 'END_CONVERSATION_LOADING':
+        return { ...state, isLoading: true };
     default:
       return state;
   }
@@ -51,7 +63,7 @@ export default function RolePlayingPage() {
     const { toast } = useToast();
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [userInput, setUserInput] = useState('');
-    const [timeLeft, setTimeLeft] = useState(60);
+    const [timeLeft, setTimeLeft] = useState(600); // 10 minutes
     const [isStarted, setIsStarted] = useState(false);
     
     const [{ messages, isLoading }, dispatch] = useReducer(conversationReducer, {
@@ -76,7 +88,7 @@ export default function RolePlayingPage() {
     const endConversation = useCallback(async () => {
         if (isEnding.current) return;
         isEnding.current = true;
-        dispatch({ type: 'START_LOADING' });
+        dispatch({ type: 'END_CONVERSATION_LOADING' });
 
         if (timerRef.current) {
             clearTimeout(timerRef.current);
@@ -120,7 +132,6 @@ export default function RolePlayingPage() {
                 title: "Error",
                 description: "Could not save your conversation. Please try again.",
             });
-            dispatch({ type: 'END_LOADING' });
             isEnding.current = false;
         }
     }, [messages, router, scenario, user, toast]);
@@ -145,8 +156,9 @@ export default function RolePlayingPage() {
 
     const handleStart = () => {
         if (scenario) {
-            dispatch({ type: 'ADD_MESSAGE', payload: { role: 'model', content: scenario.welcomeMessage } });
+            dispatch({ type: 'START_CONVERSATION', payload: { initialMessage: { role: 'model', content: scenario.welcomeMessage }} });
             setIsStarted(true);
+            setTimeLeft(600);
         }
     };
 
@@ -163,7 +175,7 @@ export default function RolePlayingPage() {
     
     useEffect(() => {
         scrollToBottom();
-    }, [messages]);
+    }, [messages, isLoading]);
 
 
     const handleSendMessage = async (e: FormEvent) => {
@@ -171,27 +183,24 @@ export default function RolePlayingPage() {
         if (!userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
-        const currentInput = userInput;
         setUserInput('');
         
-        dispatch({ type: 'ADD_MESSAGE', payload: newUserMessage });
-        dispatch({ type: 'START_LOADING' });
+        const newHistory = [...messages, newUserMessage];
+        dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: newUserMessage });
 
         try {
-            const newHistory = [...messages, newUserMessage];
             const result = await continueConversation({
                 scenarioPrompt: scenario.prompt,
                 history: newHistory,
             });
             
-            if (result.response) {
-                dispatch({ type: 'ADD_MESSAGE', payload: { role: 'model', content: result.response } });
-            }
+            const modelMessage: Message = { role: 'model', content: result.response || "Sorry, I encountered an error. Please try again." };
+            dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
+
         } catch (error) {
             console.error("Error continuing conversation:", error);
-            dispatch({ type: 'ADD_MESSAGE', payload: { role: 'model', content: "Sorry, I encountered an error. Please try again." } });
-        } finally {
-            dispatch({ type: 'END_LOADING' });
+            const errorMessage: Message = { role: 'model', content: "Sorry, I encountered an error. Please try again." };
+            dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: errorMessage });
         }
     };
 
@@ -241,7 +250,7 @@ export default function RolePlayingPage() {
                     <div className="text-lg font-bold text-primary">
                         {formatTime(timeLeft)}
                     </div>
-                    <Button variant="link" size="sm" onClick={endConversation} disabled={isLoading} className="p-0 h-auto text-muted-foreground">
+                    <Button variant="link" size="sm" onClick={endConversation} disabled={isLoading && !isEnding.current} className="p-0 h-auto text-muted-foreground">
                         <Translatable>End Now</Translatable>
                     </Button>
                 </div>
@@ -260,7 +269,7 @@ export default function RolePlayingPage() {
                                 </div>
                             </div>
                         ))}
-                         {isLoading && (
+                         {isLoading && !isEnding.current && (
                             <div className="flex justify-start">
                                 <div className="max-w-[75%] rounded-lg border p-3 bg-muted">
                                     <p className="text-sm font-semibold mb-1">{scenario.agentName}</p>
@@ -271,7 +280,7 @@ export default function RolePlayingPage() {
                                 </div>
                             </div>
                         )}
-                        {isEnding.current && !isLoading && (
+                        {isEnding.current && (
                              <div className="flex flex-col items-center justify-center p-8 text-center">
                                 <Loader2 className="h-8 w-8 animate-spin mb-4" />
                                 <p className="font-semibold text-lg"><Translatable>Conversation Ended</Translatable></p>
@@ -300,5 +309,7 @@ export default function RolePlayingPage() {
         </div>
     );
 }
+
+    
 
     
