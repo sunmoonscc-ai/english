@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -35,9 +36,9 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="h-12 w-full justify-start gap-2 rounded-md px-2 group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            className="h-12 w-full justify-end gap-2 rounded-md px-2 group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
           >
-            <div className="flex flex-col truncate group-data-[collapsible=icon]:hidden">
+            <div className="flex flex-col truncate text-right group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm font-medium">
                 {displayName || "User"}
               </span>
