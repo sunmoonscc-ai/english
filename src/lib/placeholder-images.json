@@ -1,3 +1,58 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "cafe",
+      "description": "A cozy cafe interior.",
+      "imageUrl": "https://images.unsplash.com/photo-1648462908676-8305f0eff8e0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjYWZlJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzU5MTI2MzUzfDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "cafe interior"
+    },
+    {
+      "id": "restaurant",
+      "description": "An elegant restaurant setting.",
+      "imageUrl": "https://images.unsplash.com/photo-1639660089247-1493a4930ad5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxlbGVnYW50JTIwcmVzdGF1cmFudHxlbnwwfHx8fDE3NTkxNTcyODJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "elegant restaurant"
+    },
+    {
+      "id": "airport",
+      "description": "A busy airport terminal.",
+      "imageUrl": "https://images.unsplash.com/photo-1553619948-505cc1cdc320?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxhaXJwb3J0JTIwdGVybWluYWx8ZW58MHx8fHwxNzU5MTMxMjU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "airport terminal"
+    },
+    {
+      "id": "shopping",
+      "description": "A modern clothing store.",
+      "imageUrl": "https://images.unsplash.com/photo-1532453288672-3a27e9be9efd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxjbG90aGluZyUyMHN0b3JlfGVufDB8fHx8MTc1OTIwNTU4NXww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "clothing store"
+    },
+    {
+      "id": "directions",
+      "description": "A person looking at a city map.",
+      "imageUrl": "https://images.unsplash.com/photo-1619468129361-605ebea04b44?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwyfHxjaXR5JTIwbWFwfGVufDB8fHx8MTc1OTE3MTkxN3ww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "city map"
+    },
+    {
+      "id": "hotel",
+      "description": "A hotel lobby or reception area.",
+      "imageUrl": "https://images.unsplash.com/photo-1637730827702-de34e9ae4ede?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8aG90ZWwlMjBsb2JieXxlbnwwfHx8fDE3NTkxMzk2Mjh8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "hotel lobby"
+    },
+    {
+      "id": "hospital",
+      "description": "A clean, modern hospital hallway or a doctor's office.",
+      "imageUrl": "https://images.unsplash.com/photo-1711343777918-6d395c16e37f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw3fHxob3NwaXRhbCUyMGhhbGx3YXl8ZW58MHx8fHwxNzU5MjA1NTg1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "hospital hallway"
+    },
+    {
+      "id": "office",
+      "description": "People talking in a modern office environment.",
+      "imageUrl": "https://images.unsplash.com/photo-1571624436279-b272aff752b5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8bW9kZXJuJTIwb2ZmaWNlfGVufDB8fHx8MTc1OTA4ODc1OHww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "modern office"
+    },
+    {
+      "id": "hobbies",
+      "description": "People enjoying a shared hobby like playing music or sports.",
+      "imageUrl": "https://images.unsplash.com/photo-1519836957270-ef1076fbae8f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHxwbGF5aW5nJTIwbXVzaWN8ZW58MHx8fHwxNzU5MjA1NTg1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "playing music"
+    }
+  ]
 }

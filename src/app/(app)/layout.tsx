@@ -52,7 +52,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
     { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
-    { href: "/learning", icon: BookOpen, label: "Learning" },
+    { href: "/learning", icon: BookOpen, label: "Learning", disabledFor: "teacher" },
     { href: "/learning-history", icon: History, label: "Learning History" },
   ];
 
@@ -72,20 +72,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
            <SidebarSeparator />
           <SidebarMenu>
             {navItems.map((item) => {
-              const isActive = item.href === '/dashboard' 
-                ? pathname === item.href 
-                : pathname.startsWith(item.href) && (pathname.length === item.href.length || pathname[item.href.length] === '/');
-              
               const isExactlyActive = pathname === item.href;
+              const isDisabled = item.disabledFor === user?.job;
 
               return (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton
                     asChild
-                    isActive={item.href.length > 1 ? isExactlyActive : pathname === item.href}
+                    isActive={isExactlyActive}
                     tooltip={{ children: item.label, side: "right" }}
+                    disabled={isDisabled}
                   >
-                    <Link href={item.href}>
+                    <Link href={isDisabled ? "#" : item.href} aria-disabled={isDisabled} tabIndex={isDisabled ? -1 : undefined}>
                       <item.icon />
                       <Translatable as="span">{item.label}</Translatable>
                     </Link>
