@@ -45,8 +45,10 @@ export default function RolePlayingPage() {
             return () => clearTimeout(timer);
         } else if (isStarted && timeLeft === 0) {
             // TODO: Handle conversation end and navigate to report page
-            console.log("Time's up!");
-            // router.push(`/learning/report/${scenarioId}`);
+            console.log("Time's up! Navigating to report page.");
+            // For now, let's navigate back to the learning page.
+            // Replace with `/learning/report/${scenarioId}` later.
+            router.push(`/learning`);
         }
     }, [timeLeft, isStarted, router, scenarioId]);
 
@@ -159,7 +161,7 @@ export default function RolePlayingPage() {
                     <div className="space-y-4">
                         {messages.map((message, index) => (
                             <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                <div className="max-w-[75%] rounded-lg border p-3">
+                                <div className={`rounded-lg border p-3 max-w-[75%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
                                     <p className="text-sm font-semibold mb-1">
                                         {message.role === 'user' ? user.displayName : scenario.agentName}
                                     </p>
@@ -169,7 +171,7 @@ export default function RolePlayingPage() {
                         ))}
                          {isLoading && (
                             <div className="flex justify-start">
-                                <div className="max-w-[75%] rounded-lg border p-3">
+                                <div className="max-w-[75%] rounded-lg border p-3 bg-muted">
                                     <p className="text-sm font-semibold mb-1">{scenario.agentName}</p>
                                     <div className="flex items-center space-x-2">
                                         <Loader2 className="h-5 w-5 animate-spin" />

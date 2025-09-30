@@ -39,9 +39,6 @@ const rolePlayPrompt = ai.definePrompt({
   name: 'rolePlayPrompt',
   input: {schema: RolePlayInputSchema},
   output: {schema: RolePlayOutputSchema},
-
-  // The 'context' parameter in the prompt template is an array of previous messages.
-  // Genkit automatically handles this when you pass a `history` array in the input.
   prompt: `{{scenarioPrompt}}
 
 You are having a conversation with a user who is learning English. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary.`,
@@ -54,10 +51,12 @@ const rolePlayFlow = ai.defineFlow(
     outputSchema: RolePlayOutputSchema,
   },
   async ({ scenarioPrompt, history }) => {
+    // Construct the prompt with history
     const { output } = await rolePlayPrompt({
         scenarioPrompt,
-        history,
+        history, // Pass the history object to the prompt
     });
+
     return { response: output!.response };
   }
 );
