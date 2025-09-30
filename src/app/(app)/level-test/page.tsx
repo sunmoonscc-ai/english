@@ -15,7 +15,7 @@ import {
 import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp } from "firebase/firestore";
+import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp, deleteField } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
@@ -87,6 +87,7 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
     const [timeLeft, setTimeLeft] = useState(60);
 
     const handleSubmit = useCallback(async () => {
+        if (isSubmitting) return;
         setIsSubmitting(true);
         try {
             let score = 0;
@@ -124,7 +125,7 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
             });
             setIsSubmitting(false);
         }
-    }, [answers, onTestComplete, toast, user, reloadUser]);
+    }, [answers, onTestComplete, toast, user, reloadUser, isSubmitting]);
 
     useEffect(() => {
         if (timeLeft > 0) {
@@ -169,7 +170,7 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
                 ))}
             </CardContent>
             <CardFooter>
-                <Button onClick={handleSubmit} disabled={isSubmitting || timeLeft === 0}>
+                <Button onClick={handleSubmit} disabled={isSubmitting || Object.keys(answers).length < questions.length}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Translatable>Submit</Translatable>}
                 </Button>
             </CardFooter>
@@ -200,9 +201,7 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
           <CardTitle>
             {onBack 
               ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
-              : <Translatable>Your Level Test Result</Translatable>
-            }
-          </CardTitle>
+              : <Translatable>Your Level Test Result</Translatable></CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
@@ -254,22 +253,25 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
     const [testState, setTestState] = useState<'idle' | 'instructions' | 'taking' | 'results'>('idle');
+    const [lastAnswers, setLastAnswers] = useState<Record<number, string> | null>(null);
 
     useEffect(() => {
-        if (user?.level) {
+        if (user?.level && user?.levelTest?.answers) {
+            setLastAnswers(user.levelTest.answers);
             setTestState('results');
         } else {
             setTestState('idle');
         }
     }, [user]);
 
-    const handleTestComplete = async () => {
+    const handleTestComplete = async (answers: Record<number, string>) => {
+        setLastAnswers(answers);
         await reloadUser();
         setTestState('results');
     };
     
-    if (testState === 'results' && user) {
-        return <TestResultViewer userForResults={user} answers={user.levelTest?.answers || {}} />
+    if (testState === 'results' && user && lastAnswers) {
+        return <TestResultViewer userForResults={user} answers={lastAnswers} />
     }
     
     if (testState === 'taking') {
@@ -330,13 +332,14 @@ const TeacherView = () => {
       const querySnapshot = await getDocs(q);
       const studentList = querySnapshot.docs.map(doc => {
           const data = doc.data();
-          // Firestore Timestamps need to be converted to JS Dates
           if (data.levelTest && data.levelTest.date instanceof Timestamp) {
               data.levelTest.date = data.levelTest.date.toDate();
           }
           return { id: doc.id, ...data } as Student
       });
-      setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+      setStudents(studentList
+        .filter(s => s.levelTest)
+        .sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
     } catch (error) {
       console.error("Error fetching students:", error);
     } finally {
@@ -352,13 +355,14 @@ const TeacherView = () => {
     try {
       const studentDocRef = doc(db, "users", studentId);
       await updateDoc(studentDocRef, {
-        level: null,
-        levelTest: null,
+        level: deleteField(),
+        levelTest: deleteField(),
       });
       toast({
         title: "Test Reset",
         description: "The student's test results have been reset.",
       });
+      setSelectedStudent(null);
       fetchStudents(); // Refresh the list
     } catch (error) {
       console.error("Error resetting test:", error);
@@ -405,7 +409,7 @@ const TeacherView = () => {
         {students.length > 0 ? (
           <ul className="space-y-2">
             {students.map((student) => (
-              <li key={student.id} className="group rounded-lg border">
+              <li key={student.id} className="rounded-lg border">
                 <div className="flex justify-between items-center p-4">
                   <button onClick={() => student.level && setSelectedStudent(student)} disabled={!student.level} className="flex-1 text-left disabled:cursor-not-allowed">
                     <div className="grid grid-cols-3 items-center">
@@ -420,7 +424,7 @@ const TeacherView = () => {
                   </button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity" disabled={!student.level}>
+                      <Button variant="ghost" size="icon" className="ml-2 transition-opacity" disabled={!student.level}>
                         <Trash2 className="h-4 w-4 text-red-500" />
                       </Button>
                     </AlertDialogTrigger>
@@ -444,7 +448,7 @@ const TeacherView = () => {
             ))}
           </ul>
         ) : (
-          <p><Translatable>No students found.</Translatable></p>
+          <p><Translatable>No students have taken the test yet.</Translatable></p>
         )}
       </CardContent>
     </Card>
