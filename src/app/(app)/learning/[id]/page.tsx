@@ -21,55 +21,6 @@ type Message = {
     content: string;
 };
 
-// Custom hook for typing effect
-const useTypingEffect = (text: string, speed = 20, isFinished: boolean) => {
-    const [typedText, setTypedText] = useState('');
-    const currentIndexRef = useRef(0);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-
-    useEffect(() => {
-        if (!isFinished) {
-            setTypedText('');
-            currentIndexRef.current = 0;
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-            }
-        } else {
-            if (typedText.length < text.length) {
-                intervalRef.current = setInterval(() => {
-                    if (currentIndexRef.current < text.length) {
-                        setTypedText(prev => prev + text[currentIndexRef.current]);
-                        currentIndexRef.current++;
-                    } else {
-                        if (intervalRef.current) clearInterval(intervalRef.current);
-                    }
-                }, speed);
-            }
-        }
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-        };
-    }, [text, speed, isFinished]);
-
-    return isFinished ? typedText : '';
-};
-
-const ModelMessage = ({ content }: { content: string }) => {
-    const [isFinished, setIsFinished] = useState(false);
-    const typedContent = useTypingEffect(content, 20, isFinished);
-    
-    useEffect(() => {
-      // This is a bit of a hack to get the typing effect to restart
-      // when a new message with the same content is streamed.
-      // A more robust solution might involve message IDs.
-      setIsFinished(false);
-      const timer = setTimeout(() => setIsFinished(true), 50);
-      return () => clearTimeout(timer);
-    }, [content]);
-
-    return <p className="text-base">{typedContent}</p>;
-}
-
 export default function RolePlayingPage() {
     const router = useRouter();
     const params = useParams();
@@ -281,11 +232,7 @@ export default function RolePlayingPage() {
                                     <p className="text-sm font-semibold mb-1">
                                         {message.role === 'user' ? user.displayName : scenario.agentName}
                                     </p>
-                                    {message.role === 'model' ? (
-                                        <ModelMessage content={message.content} />
-                                    ) : (
-                                        <p className="text-base">{message.content}</p>
-                                    )}
+                                    <p className="text-base">{message.content}</p>
                                 </div>
                             </div>
                         ))}
