@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { levelTest } from "@/ai/flows/level-test-flow";
 import { Button } from "@/components/ui/button";
@@ -21,109 +21,168 @@ import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
 import { User } from "@/components/auth-provider";
 
-const StudentLevelTestSubmission = () => {
-  const { user, reloadUser } = useAuth();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [writing, setWriting] = useState("");
-  const { toast } = useToast();
+const TestTaker = ({ onTestComplete }: { onTestComplete: () => void }) => {
+    const [writing, setWriting] = useState("");
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const { toast } = useToast();
+    const [timeLeft, setTimeLeft] = useState(60);
 
-  const handleSubmit = async () => {
-    if (!user) return;
-    setIsSubmitting(true);
-    try {
-      const result = await levelTest({ writing });
-      
-      const userDocRef = doc(db, "users", user.uid);
-      await updateDoc(userDocRef, {
-        level: result.level,
-      });
+    const handleSubmit = useCallback(async () => {
+        if (!writing.trim()) {
+            toast({
+                variant: "destructive",
+                title: "Incomplete Submission",
+                description: "Please write something before submitting.",
+            });
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            const result = await levelTest({ writing });
 
-      await reloadUser(); // Reload user data to get the new level
+            const currentUser = auth.currentUser;
+            if (currentUser) {
+                const userDocRef = doc(db, "users", currentUser.uid);
+                await updateDoc(userDocRef, {
+                    level: result.level,
+                });
+            }
 
-      toast({
-        title: "Level Test Completed!",
-        description: `Your estimated level is ${result.level}.`,
-      });
+            toast({
+                title: "Level Test Completed!",
+                description: `Your estimated level is ${result.level}.`,
+            });
+            onTestComplete();
+        } catch (error) {
+            console.error("Level test submission failed:", error);
+            toast({
+                variant: "destructive",
+                title: "An error occurred",
+                description: "Failed to submit your test. Please try again.",
+            });
+        } finally {
+            setIsSubmitting(false);
+        }
+    }, [writing, onTestComplete, toast]);
 
-    } catch (error) {
-      console.error("Level test submission failed:", error);
-      toast({
-        variant: "destructive",
-        title: "An error occurred",
-        description: "Failed to submit your test. Please try again.",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+    useEffect(() => {
+        if (timeLeft > 0) {
+            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+            return () => clearTimeout(timer);
+        } else {
+            handleSubmit();
+        }
+    }, [timeLeft, handleSubmit]);
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle><Translatable>English Level Test</Translatable></CardTitle>
-        <CardDescription>
-          <Translatable>To personalize your learning experience, please write a short paragraph in English about your hobbies or interests. This will help us estimate your proficiency level.</Translatable>
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Textarea
-          placeholder="Write about your hobbies here... (e.g., I enjoy playing soccer with my friends on weekends. I also like reading fantasy novels and watching movies.)"
-          value={writing}
-          onChange={(e) => setWriting(e.target.value)}
-          rows={6}
-          disabled={isSubmitting}
-        />
-      </CardContent>
-      <CardFooter>
-        <Button onClick={handleSubmit} disabled={isSubmitting || !writing.trim()}>
-          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          <Translatable>Submit</Translatable>
-        </Button>
-      </CardFooter>
-    </Card>
-  );
+    const formatTime = (seconds: number) => {
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
+    };
+
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex justify-between items-center">
+                    <CardTitle><Translatable>Level Test in Progress</Translatable></CardTitle>
+                    <div className="text-2xl font-bold text-primary">{formatTime(timeLeft)}</div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Textarea
+                    placeholder="Write your response here..."
+                    value={writing}
+                    onChange={(e) => setWriting(e.target.value)}
+                    rows={10}
+                    disabled={isSubmitting || timeLeft === 0}
+                    className="resize-none"
+                />
+            </CardContent>
+            <CardFooter>
+                <Button onClick={handleSubmit} disabled={isSubmitting || timeLeft === 0 || !writing.trim()}>
+                    {isSubmitting ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                        <Translatable>Submit</Translatable>
+                    )}
+                </Button>
+            </CardFooter>
+        </Card>
+    );
 };
 
-const StudentView = () => {
-  const { user } = useAuth();
-  const [showTest, setShowTest] = useState(false);
 
-  if (user?.level) {
+const StudentLevelTestView = () => {
+    const { user, reloadUser } = useAuth();
+    const [testState, setTestState] = useState<'idle' | 'instructions' | 'taking'>('idle');
+
+    useEffect(() => {
+        if (user?.level) {
+            setTestState('idle');
+        }
+    }, [user]);
+
+    const handleTestComplete = async () => {
+        await reloadUser();
+        setTestState('idle');
+    };
+
+    if (user?.level) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle><Translatable>Your Level Test Result</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-lg"><Translatable>Your estimated English proficiency level is:</Translatable></p>
+                    <p className="text-4xl font-bold text-primary mt-2">{user.level}</p>
+                    <p className="text-muted-foreground mt-4">
+                        <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
+                    </p>
+                </CardContent>
+            </Card>
+        );
+    }
+    
+    if (testState === 'taking') {
+        return <TestTaker onTestComplete={handleTestComplete} />;
+    }
+
+    if (testState === 'instructions') {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle><Translatable>Test Instructions</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="mb-4 text-muted-foreground">
+                        <Translatable>A word or phrase is missing in each of the sentences below. Four answer choices are given below each sentence. Select the best answer to complete the sentence. Then mark the letter (A), (B), (C), or (D) on your answer sheet.</Translatable>
+                    </p>
+                </CardContent>
+                <CardFooter>
+                    <Button onClick={() => setTestState('taking')}>
+                        <Translatable>Start</Translatable>
+                    </Button>
+                </CardFooter>
+            </Card>
+        )
+    }
+
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle><Translatable>Your Level Test Result</Translatable></CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-lg"><Translatable>Your estimated English proficiency level is:</Translatable></p>
-          <p className="text-4xl font-bold text-primary mt-2">{user.level}</p>
-          <p className="text-muted-foreground mt-4">
-            <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
-          </p>
-        </CardContent>
-      </Card>
+        <Card>
+            <CardHeader>
+                <CardTitle><Translatable>Start Your Level Test</Translatable></CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p><Translatable>You have not completed the level test yet. Please take the test to get your personalized learning plan.</Translatable></p>
+            </CardContent>
+            <CardFooter>
+                <Button onClick={() => setTestState('instructions')}>
+                    <Translatable>Start Level Test</Translatable>
+                </Button>
+            </CardFooter>
+        </Card>
     );
-  }
-
-  if (showTest) {
-    return <StudentLevelTestSubmission />;
-  }
-
-  return (
-     <Card>
-        <CardHeader>
-          <CardTitle><Translatable>Start Your Level Test</Translatable></CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p><Translatable>You have not completed the level test yet. Please take the test to get your personalized learning plan.</Translatable></p>
-        </CardContent>
-        <CardFooter>
-          <Button onClick={() => setShowTest(true)}>
-            <Translatable>Start Level Test</Translatable>
-          </Button>
-        </CardFooter>
-      </Card>
-  )
 };
 
 interface Student extends User {
@@ -185,6 +244,8 @@ const TeacherView = () => {
 
 export default function LevelTestPage() {
   const { user, loading } = useAuth();
+  const { auth } = require("@/lib/firebase");
+
 
   if (loading) {
     return (
@@ -196,7 +257,7 @@ export default function LevelTestPage() {
 
   return (
     <div className="container mx-auto p-4 md:p-8">
-      {user?.job === 'teacher' ? <TeacherView /> : <StudentView />}
+      {user?.job === 'teacher' ? <TeacherView /> : <StudentLevelTestView />}
     </div>
   );
 }

@@ -34,9 +34,10 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
       return <span className="mr-1 text-red-500">{job}</span>;
     } else if (job === "Student") {
       return <span className="mr-1 text-blue-500">{job}</span>;
-    } else {
-      return <span className="mr-1 rounded bg-black px-1.5 py-0.5 text-xs font-semibold text-yellow-300">{job}</span>;
+    } else if (!user.job) {
+      return <span className="mr-1 rounded bg-black px-1.5 py-0.5 text-xs font-semibold text-yellow-300">ETC</span>;
     }
+    return null;
   }
 
   const displayName = user.displayName || "User";

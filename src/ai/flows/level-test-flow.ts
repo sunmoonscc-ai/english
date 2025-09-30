@@ -36,7 +36,7 @@ const levelTestPrompt = ai.definePrompt({
 
 The levels are A1, A2, B1, B2, C1, C2.
 
-Evaluate the text based on grammar, vocabulary, coherence, and complexity. Provide a brief, encouraging feedback on their writing.
+The user was asked to answer questions or write freely based on a prompt. Evaluate the provided text based on grammar, vocabulary, coherence, and complexity. Provide a brief, encouraging feedback on their writing.
 
 Student's writing:
 "{{{writing}}}"
