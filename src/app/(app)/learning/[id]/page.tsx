@@ -9,7 +9,7 @@ import { ArrowLeft, Loader2, Send, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { continueConversation } from '@/ai/flows/role-play-flow';
+import { continueConversation, RolePlayInput } from '@/ai/flows/role-play-flow';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -65,7 +65,7 @@ export default function RolePlayingPage() {
     const { toast } = useToast();
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [userInput, setUserInput] = useState('');
-    const [timeLeft, setTimeLeft] = useState(60); // 1 minute timer
+    const [timeLeft, setTimeLeft] = useState(600); // 10 minutes timer, will be changed back
     const [isStarted, setIsStarted] = useState(false);
     
     const [{ messages, isLoading }, dispatch] = useReducer(conversationReducer, {
@@ -160,7 +160,7 @@ export default function RolePlayingPage() {
         if (scenario) {
             dispatch({ type: 'START_CONVERSATION', payload: { initialMessage: { role: 'model', content: scenario.welcomeMessage }} });
             setIsStarted(true);
-            setTimeLeft(60);
+            setTimeLeft(60); // Set timer to 1 minute
         }
     };
 
@@ -184,15 +184,21 @@ export default function RolePlayingPage() {
         if (!userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
-        const newHistory: Message[] = [...messages, newUserMessage];
+        const currentHistory: Message[] = [...messages, newUserMessage];
 
         dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: newUserMessage });
         setUserInput('');
         
         try {
+            // Convert history to the format expected by the AI flow
+            const formattedHistory = currentHistory.map(msg => ({
+              role: msg.role,
+              content: [{ text: msg.content }],
+            }));
+            
             const result = await continueConversation({
                 scenarioPrompt: scenario.prompt,
-                history: newHistory,
+                history: formattedHistory,
             });
 
             if (result.response) {
