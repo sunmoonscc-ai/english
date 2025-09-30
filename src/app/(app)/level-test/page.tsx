@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, PencilLine, Mic, Ear, SpellCheck, BookText } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp, deleteField } from "firebase/firestore";
@@ -32,6 +32,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
+import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const questions = [
   {
@@ -72,6 +74,51 @@ const questions = [
   },
 ];
 
+const testCategories = [
+    {
+        id: 'reading',
+        title: 'Reading',
+        description: 'Test your reading comprehension and understanding.',
+        icon: BookOpenCheck,
+        disabled: false,
+    },
+    {
+        id: 'writing',
+        title: 'Writing',
+        description: 'Assess your writing skills and grammar.',
+        icon: PencilLine,
+        disabled: true,
+    },
+    {
+        id: 'speaking',
+        title: 'Speaking',
+        description: 'Evaluate your pronunciation and fluency.',
+        icon: Mic,
+        disabled: true,
+    },
+    {
+        id: 'listening',
+        title: 'Listening',
+        description: 'Check your ability to understand spoken English.',
+        icon: Ear,
+        disabled: true,
+    },
+    {
+        id: 'grammar',
+        title: 'Grammar',
+        description: 'Test your knowledge of English grammar rules.',
+        icon: SpellCheck,
+        disabled: true,
+    },
+    {
+        id: 'vocabulary',
+        title: 'Vocabulary',
+        description: 'Assess your knowledge of English words and phrases.',
+        icon: BookText,
+        disabled: true,
+    },
+];
+
 const getLevelFromScore = (score: number) => {
     const percentage = (score / questions.length) * 100;
     if (percentage < 40) return 'A1';
@@ -80,7 +127,7 @@ const getLevelFromScore = (score: number) => {
     return 'B2';
 };
 
-const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number, string>) => void }) => {
+const TestTaker = ({ onTestComplete, onBack }: { onTestComplete: (answers: Record<number, string>) => void; onBack: () => void; }) => {
     const [answers, setAnswers] = useState<Record<number, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
@@ -149,10 +196,17 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
 
     return (
         <Card>
-            <CardHeader>
-                <div className="flex justify-between items-center">
-                    <CardTitle><Translatable>Level Test in Progress</Translatable></CardTitle>
+             <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle><Translatable>Reading Level Test</Translatable></CardTitle>
+                    <CardDescription><Translatable>The test is in progress.</Translatable></CardDescription>
+                </div>
+                <div className="flex items-center gap-4">
                     <div className="text-2xl font-bold text-primary">{formatTime(timeLeft)}</div>
+                    <Button variant="ghost" onClick={onBack}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        <Translatable>Back</Translatable>
+                    </Button>
                 </div>
             </CardHeader>
             <CardContent className="space-y-8">
@@ -183,34 +237,38 @@ interface TestResultViewerProps {
   userForResults: User;
   answers: Record<number, string>;
   onBack?: () => void;
+  onRetake?: () => void;
 }
 
-const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerProps) => {
+const TestResultViewer = ({ userForResults, answers, onBack, onRetake }: TestResultViewerProps) => {
   const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
   const userLevel = userForResults.level || getLevelFromScore(score);
 
   const testDate = userForResults.levelTest?.date;
   let formattedDate = "";
   if (testDate) {
-    const date = testDate instanceof Timestamp ? testDate.toDate() : testDate;
+    const date = testDate instanceof Timestamp ? testDate.toDate() : new Date(testDate);
     formattedDate = format(date, "yyyy.MM.dd_HH:mm");
   }
 
   return (
     <>
       <div className="space-y-6">
-         {onBack && (
-          <Button variant="ghost" onClick={onBack} className="mb-4">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            <Translatable>Back to Student List</Translatable>
-          </Button>
-        )}
+         <div className="flex justify-between items-center mb-4">
+            <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test Result</Translatable></h1>
+             {onBack && (
+              <Button variant="ghost" onClick={onBack}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                <Translatable>Back</Translatable>
+              </Button>
+            )}
+        </div>
         <Card>
           <CardHeader>
             <CardTitle>
-              {onBack 
+              {onBack && !onRetake
                 ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
-                : <Translatable>Your Level Test Result</Translatable>}
+                : <Translatable>Your Reading Level Test Result</Translatable>}
             </CardTitle>
              {formattedDate && (
               <CardDescription>
@@ -225,6 +283,11 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
               <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
             </p>
           </CardContent>
+           {onRetake && (
+            <CardFooter>
+              <Button onClick={onRetake}><Translatable>Retake Test</Translatable></Button>
+            </CardFooter>
+          )}
         </Card>
         <Card>
           <CardHeader>
@@ -268,15 +331,16 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
 
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
-    const [testState, setTestState] = useState<'idle' | 'instructions' | 'taking' | 'results'>('idle');
+    const [testState, setTestState] = useState<'menu' | 'instructions' | 'taking' | 'results'>('menu');
     const [lastAnswers, setLastAnswers] = useState<Record<number, string> | null>(null);
+    const { toast } = useToast();
 
     useEffect(() => {
         if (user?.level && user?.levelTest?.answers) {
             setLastAnswers(user.levelTest.answers);
             setTestState('results');
         } else {
-            setTestState('idle');
+            setTestState('menu');
         }
     }, [user]);
 
@@ -287,47 +351,91 @@ const StudentLevelTestView = () => {
     };
     
     if (testState === 'results' && user && lastAnswers) {
-        return <TestResultViewer userForResults={user} answers={lastAnswers} />
+        return <TestResultViewer 
+            userForResults={user} 
+            answers={lastAnswers}
+            onRetake={() => setTestState('instructions')}
+            onBack={() => setTestState('menu')}
+             />
     }
     
     if (testState === 'taking') {
-        return <TestTaker onTestComplete={handleTestComplete} />;
+        return <TestTaker onTestComplete={handleTestComplete} onBack={() => setTestState('instructions')} />;
     }
 
     if (testState === 'instructions') {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle><Translatable>Test Instructions</Translatable></CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="mb-4 text-muted-foreground">
-                        <Translatable>A word or phrase is missing in each of the sentences below. Four answer choices are given below each sentence. Select the best answer to complete the sentence. Then mark the letter (A), (B), (C), or (D) on your answer sheet.</Translatable>
-                    </p>
-                </CardContent>
-                <CardFooter>
-                    <Button onClick={() => setTestState('taking')}>
-                        <Translatable>Start</Translatable>
+            <>
+                 <div className="flex justify-between items-center mb-4">
+                    <h1 className="text-3xl font-bold tracking-tight"><Translatable>Reading Level Test</Translatable></h1>
+                     <Button variant="ghost" onClick={() => setTestState('menu')}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        <Translatable>Back</Translatable>
                     </Button>
-                </CardFooter>
-            </Card>
+                </div>
+                <Card>
+                    <CardHeader>
+                        <CardTitle><Translatable>Test Instructions</Translatable></CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p className="mb-4 text-muted-foreground">
+                            <Translatable>A word or phrase is missing in each of the sentences below. Four answer choices are given below each sentence. Select the best answer to complete the sentence. Then mark the letter (A), (B), (C), or (D) on your answer sheet.</Translatable>
+                        </p>
+                    </CardContent>
+                    <CardFooter>
+                        <Button onClick={() => setTestState('taking')}>
+                            <Translatable>Start Test</Translatable>
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </>
         )
+    }
+    
+    const handleCategoryClick = (category: typeof testCategories[0]) => {
+        if (category.disabled) {
+            toast({
+                description: "서비스 예정입니다.",
+            });
+        } else {
+            if (user?.levelTest) {
+                setTestState('results');
+            } else {
+                setTestState('instructions');
+            }
+        }
     }
 
     return (
-        <Card>
-            <CardHeader>
-                <CardTitle><Translatable>Start Your Level Test</Translatable></CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p><Translatable>You have not completed the level test yet. Please take the test to get your personalized learning plan.</Translatable></p>
-            </CardContent>
-            <CardFooter>
-                <Button onClick={() => setTestState('instructions')}>
-                    <Translatable>Start Level Test</Translatable>
-                </Button>
-            </CardFooter>
-        </Card>
+      <div className="space-y-4">
+        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test</Translatable></h1>
+        <p className="text-muted-foreground">
+          <Translatable>
+            Choose a category to test your English skills.
+          </Translatable>
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+            {testCategories.map((category) => {
+            const Icon = category.icon;
+            return (
+            <div key={category.id} onClick={() => handleCategoryClick(category)} className={cn("cursor-pointer", category.disabled && "cursor-not-allowed opacity-50")}>
+                <Card className="h-full overflow-hidden transition-shadow duration-300 hover:shadow-xl flex flex-col">
+                <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
+                    <Icon className="h-16 w-16 text-primary" />
+                </CardHeader>
+                <CardContent className="pt-6 flex-grow">
+                    <CardTitle className="text-xl">
+                        <Translatable>{category.title}</Translatable>
+                    </CardTitle>
+                    <CardDescription className="mt-2 text-muted-foreground">
+                        <Translatable>{category.description}</Translatable>
+                    </CardDescription>
+                </CardContent>
+                </Card>
+            </div>
+            )})}
+        </div>
+      </div>
     );
 };
 
@@ -348,13 +456,12 @@ const TeacherView = () => {
       const querySnapshot = await getDocs(q);
       const studentList = querySnapshot.docs.map(doc => {
           const data = doc.data();
-          if (data.levelTest && data.levelTest.date instanceof Timestamp) {
+          if (data.levelTest && data.levelTest.date && !(data.levelTest.date instanceof Date)) {
               data.levelTest.date = data.levelTest.date.toDate();
           }
           return { id: doc.id, ...data } as Student
       });
       setStudents(studentList
-        .filter(s => s.levelTest)
         .sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
     } catch (error) {
       console.error("Error fetching students:", error);
@@ -424,7 +531,7 @@ const TeacherView = () => {
       <CardContent>
         {students.length > 0 ? (
           <ul className="space-y-2">
-            {students.map((student) => (
+            {students.filter(s => s.levelTest).map((student) => (
               <li key={student.id} className="rounded-lg border">
                 <div className="flex justify-between items-center p-4">
                   <button onClick={() => student.level && setSelectedStudent(student)} disabled={!student.level} className="flex-1 text-left disabled:cursor-not-allowed">
@@ -462,6 +569,9 @@ const TeacherView = () => {
                 </div>
               </li>
             ))}
+             {students.filter(s => !s.levelTest).length > 0 &&
+                <p className="text-sm text-muted-foreground pt-4"><Translatable>Some students have not taken the test yet.</Translatable></p>
+            }
           </ul>
         ) : (
           <p><Translatable>No students have taken the test yet.</Translatable></p>
@@ -481,10 +591,17 @@ export default function LevelTestPage() {
       </div>
     );
   }
+  
+  const PageView = () => {
+    if (user?.job === 'teacher') {
+      return <TeacherView />;
+    }
+    return <StudentLevelTestView />;
+  }
 
   return (
     <div className="container mx-auto p-4 md:p-8">
-      {user?.job === 'teacher' ? <TeacherView /> : <StudentLevelTestView />}
+        <PageView />
     </div>
   );
 }
