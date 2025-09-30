@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/hooks/use-language";
 
 const languages = [
-  { code: "en", name: "English", flag: "🇺🇸" },
-  { code: "ko", name: "Korean", flag: "🇰🇷" },
-  { code: "ja", name: "Japanese", flag: "🇯🇵" },
-  { code: "zh", name: "Chinese", flag: "🇨🇳" },
+  { code: "en", name: "English", flag: "US" },
+  { code: "ko", name: "Korean", flag: "KR" },
+  { code: "ja", name: "Japanese", flag: "JP" },
+  { code: "zh", name: "Chinese", flag: "CN" },
 ];
 
 export function LanguageSelector() {
@@ -25,14 +25,13 @@ export function LanguageSelector() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="text-2xl">
+        <Button variant="outline" size="icon" className="font-bold">
           {selectedLanguage.flag}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         {languages.map((lang) => (
           <DropdownMenuItem key={lang.code} onSelect={() => setLanguage(lang.code)}>
-            <span className="mr-2 text-lg">{lang.flag}</span>
             <span>{lang.name}</span>
           </DropdownMenuItem>
         ))}
