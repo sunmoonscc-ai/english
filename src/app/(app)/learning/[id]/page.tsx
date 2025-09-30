@@ -11,6 +11,9 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { continueConversation } from '@/ai/flows/role-play-flow';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useToast } from '@/hooks/use-toast';
 
 type Message = {
     role: 'user' | 'model';
@@ -21,6 +24,7 @@ export default function RolePlayingPage() {
     const router = useRouter();
     const params = useParams();
     const { user } = useAuth();
+    const { toast } = useToast();
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [userInput, setUserInput] = useState('');
@@ -29,6 +33,8 @@ export default function RolePlayingPage() {
     const [isStarted, setIsStarted] = useState(false);
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     const scenarioId = Number(params.id);
+    const timerRef = useRef<NodeJS.Timeout | null>(null);
+    const isEnding = useRef(false);
 
     useEffect(() => {
         const currentScenario = scenarios.find(s => s.id === scenarioId);
@@ -39,18 +45,59 @@ export default function RolePlayingPage() {
         }
     }, [scenarioId, router]);
 
+    const endConversation = useCallback(async () => {
+        if (isEnding.current) return;
+        isEnding.current = true;
+        setIsLoading(true);
+
+        if (timerRef.current) {
+            clearTimeout(timerRef.current);
+        }
+        
+        if (!user || !scenario) {
+            router.push('/learning');
+            return;
+        }
+
+        toast({
+            title: "Conversation Ended",
+            description: "Generating your report...",
+        });
+
+        try {
+            // Save conversation to Firestore
+            const reportRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), {
+                scenarioId: scenario.id,
+                scenarioTitle: scenario.title,
+                history: messages,
+                date: serverTimestamp(),
+            });
+            
+            router.push(`/learning/report/${reportRef.id}`);
+
+        } catch (error) {
+            console.error("Failed to save conversation:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Could not save your conversation. Please try again.",
+            });
+            setIsLoading(false);
+            isEnding.current = false;
+        }
+    }, [messages, router, scenario, user, toast]);
+
     useEffect(() => {
         if (isStarted && timeLeft > 0) {
-            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
-            return () => clearTimeout(timer);
+            timerRef.current = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+            return () => {
+                if (timerRef.current) clearTimeout(timerRef.current);
+            };
         } else if (isStarted && timeLeft === 0) {
-            // TODO: Handle conversation end and navigate to report page
-            console.log("Time's up! Navigating to report page.");
-            // For now, let's navigate back to the learning page.
-            // Replace with `/learning/report/${scenarioId}` later.
-            router.push(`/learning`);
+            endConversation();
         }
-    }, [timeLeft, isStarted, router, scenarioId]);
+    }, [timeLeft, isStarted, endConversation]);
+
 
     const formatTime = (seconds: number) => {
         const minutes = Math.floor(seconds / 60);
@@ -133,8 +180,9 @@ export default function RolePlayingPage() {
                     <CardContent>
                         <p className="text-muted-foreground">{scenario.instruction}</p>
                     </CardContent>
-                    <CardFooter className="flex justify-center">
+                    <CardFooter className="flex-col gap-4">
                         <Button onClick={handleStart} size="lg">Start Conversation</Button>
+                        <Button variant="ghost" size="sm" onClick={() => router.push('/learning')}>Back to Scenarios</Button>
                     </CardFooter>
                 </Card>
             </div>
@@ -151,8 +199,13 @@ export default function RolePlayingPage() {
                     <h1 className="text-xl font-bold">{scenario.title}</h1>
                     <p className="text-sm text-muted-foreground">with {scenario.agentName}</p>
                 </div>
-                <div className="w-20 text-right text-lg font-bold text-primary">
-                    {formatTime(timeLeft)}
+                <div className="w-24 text-right">
+                    <div className="text-lg font-bold text-primary">
+                        {formatTime(timeLeft)}
+                    </div>
+                    <Button variant="link" size="sm" onClick={endConversation} disabled={isLoading} className="p-0 h-auto text-muted-foreground">
+                        End Now
+                    </Button>
                 </div>
             </header>
 
@@ -169,7 +222,7 @@ export default function RolePlayingPage() {
                                 </div>
                             </div>
                         ))}
-                         {isLoading && (
+                         {isLoading && !isEnding.current && (
                             <div className="flex justify-start">
                                 <div className="max-w-[75%] rounded-lg border p-3 bg-muted">
                                     <p className="text-sm font-semibold mb-1">{scenario.agentName}</p>
@@ -178,6 +231,13 @@ export default function RolePlayingPage() {
                                         <span>Typing...</span>
                                     </div>
                                 </div>
+                            </div>
+                        )}
+                        {isEnding.current && (
+                            <div className="flex flex-col items-center justify-center p-8 text-center">
+                                <Loader2 className="h-8 w-8 animate-spin mb-4" />
+                                <p className="font-semibold text-lg">Conversation Ended</p>
+                                <p className="text-muted-foreground">Please wait while we generate your report...</p>
                             </div>
                         )}
                     </div>

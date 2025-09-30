@@ -1,0 +1,197 @@
+
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useAuth } from '@/hooks/use-auth';
+import { doc, getDoc, DocumentData } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import {
+  generateConversationReport,
+  ConversationReportOutput,
+} from '@/ai/flows/conversation-report-flow';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Loader2, ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil } from 'lucide-react';
+import { Translatable } from '@/components/translatable';
+import { Separator } from '@/components/ui/separator';
+
+type Message = {
+  role: 'user' | 'model';
+  content: string;
+};
+
+export default function ReportPage() {
+  const router = useRouter();
+  const params = useParams();
+  const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const [report, setReport] = useState<ConversationReportOutput | null>(null);
+  const [conversation, setConversation] = useState<DocumentData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const reportId = params.id as string;
+  const studentId = searchParams.get('studentId'); // For teachers viewing student reports
+  const targetUserId = studentId || user?.uid;
+
+  const fetchReport = useCallback(async () => {
+    if (!targetUserId || !reportId) return;
+
+    try {
+      const conversationDocRef = doc(db, `users/${targetUserId}/rolePlays`, reportId);
+      const conversationDoc = await getDoc(conversationDocRef);
+
+      if (!conversationDoc.exists()) {
+        setError('Conversation not found.');
+        setIsLoading(false);
+        return;
+      }
+      
+      const conversationData = conversationDoc.data();
+      setConversation(conversationData);
+
+      // Check if report is already generated and stored
+      if (conversationData.report) {
+        setReport(conversationData.report);
+      } else {
+        // Generate report if not exists
+        const generatedReport = await generateConversationReport({
+          scenarioTitle: conversationData.scenarioTitle,
+          history: conversationData.history,
+        });
+        setReport(generatedReport);
+        // Optionally, save the generated report back to Firestore to avoid re-generation
+        // This is commented out to avoid write costs on every view, but can be enabled.
+        // await updateDoc(conversationDocRef, { report: generatedReport });
+      }
+    } catch (err) {
+      console.error('Error fetching or generating report:', err);
+      setError('Failed to load the report.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [reportId, targetUserId]);
+
+  useEffect(() => {
+    fetchReport();
+  }, [fetchReport]);
+
+  const getFeedbackForMessage = (userMessage: string) => {
+    return report?.feedbackItems.find(item => item.original.toLowerCase() === userMessage.toLowerCase());
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center">
+        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
+        <h1 className="text-2xl font-bold"><Translatable>Generating Your Report...</Translatable></h1>
+        <p className="text-muted-foreground"><Translatable>Please wait a moment.</Translatable></p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center">
+        <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
+        <h1 className="text-2xl font-bold text-destructive"><Translatable>Error</Translatable></h1>
+        <p className="text-muted-foreground">{error}</p>
+        <Button onClick={() => router.push('/learning-history')} className="mt-4">
+          <ArrowLeft className="mr-2" /> <Translatable>Back to History</Translatable>
+        </Button>
+      </div>
+    );
+  }
+
+  if (!conversation || !report) {
+    return null; // Should be handled by loading/error states
+  }
+
+  return (
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+            <h1 className="text-3xl font-bold tracking-tight"><Translatable>Conversation Report</Translatable></h1>
+             <Button variant="outline" onClick={() => router.back()}>
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                <Translatable>Back</Translatable>
+            </Button>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle><Translatable>Overall Feedback</Translatable></CardTitle>
+            <CardDescription><Translatable>A summary of your performance in the '{conversation.scenarioTitle}' scenario.</Translatable></CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-base leading-relaxed">{report.overallFeedback}</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle><Translatable>Detailed Analysis</Translatable></CardTitle>
+                <CardDescription><Translatable>Here's a turn-by-turn breakdown of your conversation.</Translatable></CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+                {conversation.history.filter((msg: Message) => msg.role === 'model').map((msg: Message, index: number) => {
+                    const userMessage = conversation.history[index * 2 + 1];
+                    const feedback = userMessage ? getFeedbackForMessage(userMessage.content) : null;
+                    return (
+                        <div key={index}>
+                            {/* AI Message */}
+                            <div className="flex justify-start mb-2">
+                                <div className="rounded-lg border p-3 max-w-[75%] bg-muted">
+                                    <p className="text-base">{msg.content}</p>
+                                </div>
+                            </div>
+
+                            {/* User Message and Feedback */}
+                            {userMessage && (
+                                <div className="flex justify-end mb-4">
+                                    <div className="w-full md:w-3/4 lg:w-2/3">
+                                         <div className="rounded-lg border p-3 max-w-[100%] bg-primary text-primary-foreground mb-2">
+                                            <p className="text-base">{userMessage.content}</p>
+                                        </div>
+                                        {feedback && (
+                                            <div className="space-y-3 mt-2 text-sm">
+                                                <div className="p-3 rounded-md bg-green-50 border border-green-200 text-green-800">
+                                                    <div className="flex items-start gap-3">
+                                                        <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0" />
+                                                        <div>
+                                                            <p className="font-bold">Feedback</p>
+                                                            <p>{feedback.feedback}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                 <div className="p-3 rounded-md bg-blue-50 border border-blue-200 text-blue-800">
+                                                    <div className="flex items-start gap-3">
+                                                        <Pencil className="h-5 w-5 mt-0.5 shrink-0" />
+                                                        <div>
+                                                            <p className="font-bold">Suggestion</p>
+                                                            <p>{feedback.suggestion}</p>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                            {index < (conversation.history.length / 2 - 1) && <Separator />}
+                        </div>
+                    );
+                })}
+            </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

@@ -10,6 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {Message, Part} from 'genkit';
 import {z} from 'zod';
 
 // Define the schema for a single message
@@ -35,15 +36,6 @@ export async function continueConversation(
   return rolePlayFlow(input);
 }
 
-const rolePlayPrompt = ai.definePrompt({
-  name: 'rolePlayPrompt',
-  input: {schema: RolePlayInputSchema},
-  output: {schema: RolePlayOutputSchema},
-  prompt: `{{scenarioPrompt}}
-
-You are having a conversation with a user who is learning English. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary.`,
-});
-
 const rolePlayFlow = ai.defineFlow(
   {
     name: 'rolePlayFlow',
@@ -51,12 +43,31 @@ const rolePlayFlow = ai.defineFlow(
     outputSchema: RolePlayOutputSchema,
   },
   async ({ scenarioPrompt, history }) => {
-    // Construct the prompt with history
-    const { output } = await rolePlayPrompt({
-        scenarioPrompt,
-        history, // Pass the history object to the prompt
+    const systemPrompt = `${scenarioPrompt}
+
+You are having a conversation with a user who is learning English. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary. Base your response on the last thing the user said.`;
+
+    // Convert the Zod-validated history to the format Genkit expects
+    const genkitHistory: Message[] = history.map(msg => ({
+      role: msg.role,
+      content: [{ text: msg.content }],
+    }));
+
+    // The last message from the user is the new prompt
+    const lastUserMessage = genkitHistory.pop();
+    if (!lastUserMessage || lastUserMessage.role !== 'user') {
+      // This should not happen in a normal flow
+      return { response: "Could you please say that again?" };
+    }
+    
+    const model = ai.getModel();
+    
+    const { output } = await ai.generate({
+      model,
+      prompt: (lastUserMessage.content[0] as Part).text!,
+      history: [new Message('system', [{text: systemPrompt}]), ...genkitHistory],
     });
 
-    return { response: output!.response };
+    return { response: output!.text! };
   }
 );

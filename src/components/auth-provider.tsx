@@ -13,6 +13,7 @@ export interface User extends FirebaseUser {
     answers: Record<number, string>;
     date: Date | Timestamp;
   } | null;
+  rolePlays?: any[] | null;
 }
 
 interface AuthContextType {
@@ -46,6 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         userData.job = data?.job;
         userData.level = data?.level;
         userData.levelTest = data?.levelTest;
+        userData.rolePlays = data?.rolePlays;
       }
       
       setUser({ ...firebaseUser, ...userData });
