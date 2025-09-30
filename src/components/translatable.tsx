@@ -41,7 +41,7 @@ export const Translatable: React.FC<TranslatableProps> = ({ children, as: Compon
       try {
         // Join with a unique separator to handle multiple texts in one API call
         const combinedText = currentBatch.join("\n<br/>\n");
-        const translationResult = await getTranslation(combinedText, true); // force fetch
+        await getTranslation(combinedText, true); // force fetch
         
         // The getTranslation function now should handle splitting and caching
       } catch (error) {
@@ -80,7 +80,7 @@ export const Translatable: React.FC<TranslatableProps> = ({ children, as: Compon
   return (
     <Component {...props}>
       {children}
-      <div className="text-xs opacity-80">{translatedText}</div>
+      <span className="block text-xs opacity-80">{translatedText}</span>
     </Component>
   );
 };
