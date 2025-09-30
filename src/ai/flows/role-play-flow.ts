@@ -50,21 +50,14 @@ You are having a conversation with a user who is learning English. Keep your res
     if (!history || history.length === 0) {
       throw new Error("Conversation history cannot be empty.");
     }
-
-    const lastUserMessage = history[history.length - 1];
-    if (lastUserMessage.role !== 'user') {
-      throw new Error("The last message in history must be from the user.");
-    }
     
-    const conversationHistory = history.slice(0, -1);
-
-    const genkitHistory: Message[] = conversationHistory.map(msg => ({
+    // Convert the message history to the format Genkit expects
+    const genkitHistory: Message[] = history.map(msg => ({
       role: msg.role,
       content: [{ text: msg.content }],
     }));
     
     const { output } = await ai.generate({
-      prompt: lastUserMessage.content,
       history: [
           {role: 'system', content: [{text: systemPrompt}]},
           ...genkitHistory
