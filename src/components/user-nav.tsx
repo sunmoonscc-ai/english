@@ -28,7 +28,16 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
-  const displayName = [capitalize(user.job), user.displayName].filter(Boolean).join(" ");
+  const job = capitalize(user.job);
+
+  const jobColorClass =
+    job === "Teacher"
+      ? "text-red-500"
+      : job === "Student"
+      ? "text-blue-500"
+      : "";
+
+  const displayName = user.displayName || "User";
 
   return (
     <div className={cn("w-full", className)}>
@@ -41,9 +50,12 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
             <div className="flex items-center gap-2 truncate">
               <UserIcon className="hidden group-data-[collapsible=icon]:block" />
               <div className="flex flex-col truncate text-left group-data-[collapsible=icon]:hidden">
-                <span className="truncate text-sm font-medium">
-                  {displayName || "User"}
-                </span>
+                <div className="truncate text-sm font-medium">
+                  {job && (
+                    <span className={cn("mr-1", jobColorClass)}>{job}</span>
+                  )}
+                  <span className="font-bold text-black">{displayName}</span>
+                </div>
                 <span className="truncate text-xs text-muted-foreground">
                   {user.email}
                 </span>
@@ -56,7 +68,10 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
           <DropdownMenuLabel className="font-normal">
             <div className="flex flex-col space-y-1">
               <p className="text-sm font-medium leading-none">
-                {displayName || "User"}
+                 {job && (
+                    <span className={cn("mr-1", jobColorClass)}>{job}</span>
+                  )}
+                  <span className="font-bold text-black">{displayName}</span>
               </p>
               <p className="text-xs leading-none text-muted-foreground">
                 {user.email}
