@@ -12,14 +12,25 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { doc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
+import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
 import { User } from "@/components/auth-provider";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const questions = [
   {
@@ -89,7 +100,13 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
 
             if (user) {
                 const userDocRef = doc(db, "users", user.uid);
-                await updateDoc(userDocRef, { level });
+                await updateDoc(userDocRef, { 
+                  level,
+                  levelTest: {
+                    answers,
+                    date: new Date(),
+                  }
+                });
             }
 
             toast({
@@ -160,80 +177,99 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
     );
 };
 
+interface TestResultViewerProps {
+  userForResults: User;
+  answers: Record<number, string>;
+  onBack?: () => void;
+}
+
+const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerProps) => {
+  const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
+  const userLevel = userForResults.level || getLevelFromScore(score);
+
+  return (
+    <div className="space-y-6">
+       {onBack && (
+        <Button variant="ghost" onClick={onBack} className="mb-4">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          <Translatable>Back to Student List</Translatable>
+        </Button>
+      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            {onBack 
+              ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
+              : <Translatable>Your Level Test Result</Translatable>
+            }
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
+          <p className="text-4xl font-bold text-primary mt-2">{userLevel}</p>
+          <p className="text-muted-foreground mt-4">
+            <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
+          </p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle><Translatable>Test Review</Translatable></CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-8">
+          {questions.map((q, index) => {
+            const userAnswer = answers[q.id];
+            const isCorrect = userAnswer === q.answer;
+            return (
+              <div key={q.id}>
+                <p className="font-semibold mb-2">{index + 1}. <Translatable>{q.text}</Translatable></p>
+                <div className="space-y-2">
+                  {q.options.map(opt => {
+                    const isUserChoice = userAnswer === opt.id;
+                    const isAnswer = q.answer === opt.id;
+                    let stateClass = "";
+                    if (isUserChoice && !isCorrect) stateClass = "text-red-600";
+                    if (isAnswer) stateClass = "text-green-600";
+                    return (
+                      <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
+                        {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
+                        <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) <Translatable>{opt.text}</Translatable></span>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="mt-4 p-4 bg-muted/50 rounded-lg">
+                  <p className="font-bold"><Translatable>Explanation</Translatable></p>
+                  <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
+                </div>
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
     const [testState, setTestState] = useState<'idle' | 'instructions' | 'taking' | 'results'>('idle');
-    const [lastAnswers, setLastAnswers] = useState<Record<number, string> | null>(null);
 
     useEffect(() => {
         if (user?.level) {
             setTestState('results');
+        } else {
+            setTestState('idle');
         }
     }, [user]);
 
-    const handleTestComplete = async (answers: Record<number, string>) => {
-        setLastAnswers(answers);
+    const handleTestComplete = async () => {
         await reloadUser();
         setTestState('results');
     };
     
-    if (testState === 'results') {
-        const answers = lastAnswers || {};
-        const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
-        
-        return (
-            <div className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle><Translatable>Your Level Test Result</Translatable></CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <p className="text-lg"><Translatable>Your estimated English proficiency level is:</Translatable></p>
-                        <p className="text-4xl font-bold text-primary mt-2">{user?.level || getLevelFromScore(score)}</p>
-                        <p className="text-muted-foreground mt-4">
-                            <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle><Translatable>Test Review</Translatable></CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-8">
-                        {questions.map((q, index) => {
-                            const userAnswer = answers[q.id];
-                            const isCorrect = userAnswer === q.answer;
-                            return (
-                                <div key={q.id}>
-                                    <p className="font-semibold mb-2">{index + 1}. <Translatable>{q.text}</Translatable></p>
-                                    <div className="space-y-2">
-                                        {q.options.map(opt => {
-                                            const isUserChoice = userAnswer === opt.id;
-                                            const isAnswer = q.answer === opt.id;
-                                            let stateClass = "";
-                                            if(isUserChoice && !isCorrect) stateClass = "text-red-600";
-                                            if(isAnswer) stateClass = "text-green-600";
-                                            
-                                            return (
-                                                <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
-                                                    {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" /> }
-                                                    <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) <Translatable>{opt.text}</Translatable></span>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                    <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-                                        <p className="font-bold"><Translatable>Explanation</Translatable></p>
-                                        <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </CardContent>
-                </Card>
-            </div>
-        );
+    if (testState === 'results' && user) {
+        return <TestResultViewer userForResults={user} answers={user.levelTest?.answers || {}} />
     }
     
     if (testState === 'taking') {
@@ -284,23 +320,55 @@ interface Student extends User {
 const TeacherView = () => {
   const [students, setStudents] = useState<Student[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const { toast } = useToast();
+
+  const fetchStudents = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const q = query(collection(db, "users"), where("job", "==", "student"));
+      const querySnapshot = await getDocs(q);
+      const studentList = querySnapshot.docs.map(doc => {
+          const data = doc.data();
+          // Firestore Timestamps need to be converted to JS Dates
+          if (data.levelTest && data.levelTest.date instanceof Timestamp) {
+              data.levelTest.date = data.levelTest.date.toDate();
+          }
+          return { id: doc.id, ...data } as Student
+      });
+      setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+    } catch (error) {
+      console.error("Error fetching students:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchStudents = async () => {
-      try {
-        const q = query(collection(db, "users"), where("job", "==", "student"));
-        const querySnapshot = await getDocs(q);
-        const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-        setStudents(studentList);
-      } catch (error) {
-        console.error("Error fetching students:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     fetchStudents();
-  }, []);
+  }, [fetchStudents]);
+
+  const handleResetTest = async (studentId: string) => {
+    try {
+      const studentDocRef = doc(db, "users", studentId);
+      await updateDoc(studentDocRef, {
+        level: null,
+        levelTest: null,
+      });
+      toast({
+        title: "Test Reset",
+        description: "The student's test results have been reset.",
+      });
+      fetchStudents(); // Refresh the list
+    } catch (error) {
+      console.error("Error resetting test:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not reset the student's test. Please try again.",
+      });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -308,6 +376,23 @@ const TeacherView = () => {
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
+  }
+
+  if (selectedStudent) {
+    return (
+      <TestResultViewer 
+        userForResults={selectedStudent} 
+        answers={selectedStudent.levelTest?.answers || {}}
+        onBack={() => setSelectedStudent(null)}
+      />
+    )
+  }
+
+  const formatDate = (date: any) => {
+    if (!date) return 'N/A';
+    if (date instanceof Date) return date.toLocaleDateString();
+    if (date instanceof Timestamp) return date.toDate().toLocaleDateString();
+    return 'Invalid Date';
   }
 
   return (
@@ -318,11 +403,43 @@ const TeacherView = () => {
       </CardHeader>
       <CardContent>
         {students.length > 0 ? (
-          <ul className="space-y-4">
+          <ul className="space-y-2">
             {students.map((student) => (
-              <li key={student.id} className="p-4 rounded-lg border flex justify-between items-center">
-                <span className="font-semibold">{student.displayName}</span>
-                <span className={`font-bold text-lg ${student.level ? 'text-primary' : 'text-muted-foreground'}`}>{student.level || "Not Tested"}</span>
+              <li key={student.id} className="group rounded-lg border">
+                <div className="flex justify-between items-center p-4">
+                  <button onClick={() => student.level && setSelectedStudent(student)} disabled={!student.level} className="flex-1 text-left disabled:cursor-not-allowed">
+                    <div className="grid grid-cols-3 items-center">
+                      <span className="font-semibold truncate">{student.displayName}</span>
+                      <span className="text-sm text-muted-foreground text-center">
+                          {student.levelTest?.date ? formatDate(student.levelTest.date) : "N/A"}
+                      </span>
+                      <span className={`font-bold text-lg text-right ${student.level ? 'text-primary' : 'text-muted-foreground'}`}>
+                        {student.level || "Not Tested"}
+                      </span>
+                    </div>
+                  </button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon" className="ml-2 opacity-0 group-hover:opacity-100 transition-opacity" disabled={!student.level}>
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will permanently delete {student.displayName}'s test results and allow them to take the test again. This action cannot be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleResetTest(student.id)} className="bg-destructive hover:bg-destructive/90">
+                          Delete
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </li>
             ))}
           </ul>
@@ -351,3 +468,5 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
+    

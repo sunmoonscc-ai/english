@@ -2,14 +2,17 @@
 "use client";
 
 import React, { createContext, useState, useEffect, ReactNode, useCallback } from "react";
-import { User as FirebaseUser, onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
+import { User as FirebaseUser, onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { useRouter } from "next/navigation";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, Timestamp } from "firebase/firestore";
 
 export interface User extends FirebaseUser {
   job?: string;
   level?: string | null;
+  levelTest?: {
+    answers: Record<number, string>;
+    date: Date | Timestamp;
+  } | null;
 }
 
 interface AuthContextType {
@@ -24,15 +27,15 @@ export const AuthContext = createContext<AuthContextType | undefined>(undefined)
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
 
-  const fetchUserData = useCallback(async (firebaseUser: FirebaseUser) => {
+  const fetchUserData = useCallback(async (firebaseUser: FirebaseUser | null) => {
     if (!firebaseUser) {
       setUser(null);
       setLoading(false);
       return;
     }
     
+    setLoading(true);
     try {
       const userDocRef = doc(db, "users", firebaseUser.uid);
       const userDoc = await getDoc(userDocRef);
@@ -42,6 +45,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const data = userDoc.data();
         userData.job = data?.job;
         userData.level = data?.level;
+        userData.levelTest = data?.levelTest;
       }
       
       setUser({ ...firebaseUser, ...userData });
@@ -56,30 +60,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-      setLoading(true);
-      if (firebaseUser) {
-        fetchUserData(firebaseUser);
-      } else {
-        setUser(null);
-        setLoading(false);
-      }
+      fetchUserData(firebaseUser);
     });
 
     return () => unsubscribe();
   }, [fetchUserData]);
 
   const signOut = async () => {
-    await firebaseSignOut(auth);
-    router.push('/login');
+    await auth.signOut();
+    setUser(null);
   };
 
   const reloadUser = useCallback(async () => {
-    const currentUser = auth.currentUser;
-    if (currentUser) {
-      setLoading(true);
-      await currentUser.reload();
-      await fetchUserData(currentUser);
-    }
+    await auth.currentUser?.reload();
+    fetchUserData(auth.currentUser);
   }, [fetchUserData]);
 
 
@@ -91,3 +85,5 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     </AuthContext.Provider>
   );
 };
+
+    

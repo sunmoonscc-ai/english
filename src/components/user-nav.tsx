@@ -55,7 +55,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
               <div className="flex flex-col truncate text-left group-data-[collapsible=icon]:hidden">
                 <div className="truncate text-sm font-medium">
                   {jobElement()}
-                  <span className="font-bold text-black">{displayName}</span>
+                  <span className="font-bold">{displayName}</span>
                 </div>
                 <span className="truncate text-xs text-muted-foreground">
                   {user.email}
@@ -68,14 +68,14 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
         <DropdownMenuContent className="w-56" align="end" forceMount>
           <DropdownMenuGroup>
             <Link href="/profile">
-              <DropdownMenuItem className="focus:bg-sidebar-accent focus:text-sidebar-accent-foreground">
+              <DropdownMenuItem className="cursor-pointer focus:bg-sidebar-accent focus:text-sidebar-accent-foreground">
                 <UserIcon className="mr-2 h-4 w-4" />
                 <span>Profile</span>
               </DropdownMenuItem>
             </Link>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onSignOut} className="focus:bg-sidebar-accent focus:text-sidebar-accent-foreground">
+          <DropdownMenuItem onClick={onSignOut} className="cursor-pointer focus:bg-sidebar-accent focus:text-sidebar-accent-foreground">
             <LogOut className="mr-2 h-4 w-4" />
             <span>Log out</span>
           </DropdownMenuItem>
@@ -84,3 +84,5 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
     </div>
   );
 }
+
+    
