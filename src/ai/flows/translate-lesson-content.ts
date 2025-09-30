@@ -32,7 +32,11 @@ const translateLessonContentPrompt = ai.definePrompt({
   name: 'translateLessonContentPrompt',
   input: {schema: TranslateLessonContentInputSchema},
   output: {schema: TranslateLessonContentOutputSchema},
-  prompt: `Translate the following lesson content into {{{targetLanguage}}}.\n\nLesson Content: {{{lessonContent}}}`,
+  prompt: `Translate the following lesson content into {{{targetLanguage}}}.
+If you see "Learning History", translate it to "학습 내역" in Korean.
+Keep the translation natural and appropriate for a learning context.
+
+Lesson Content: {{{lessonContent}}}`,
 });
 
 const translateLessonContentFlow = ai.defineFlow(

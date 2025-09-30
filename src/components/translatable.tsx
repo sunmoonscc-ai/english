@@ -11,17 +11,17 @@ type TranslatableProps = {
 
 export const Translatable: React.FC<TranslatableProps> = ({ children, as: Component = "span", ...props }) => {
   const { language, getTranslation } = useLanguage();
-  const [translatedText, setTranslatedText] = useState("");
+  const [translatedText, setTranslatedText] = useState(children);
 
   useEffect(() => {
     if (language !== "en" && children) {
       getTranslation(children).then(setTranslatedText);
     } else {
-      setTranslatedText("");
+      setTranslatedText(children);
     }
   }, [children, language, getTranslation]);
   
-  if (language === 'en' || !translatedText) {
+  if (language === 'en' || translatedText === children) {
     return <Component {...props}>{children}</Component>;
   }
 
