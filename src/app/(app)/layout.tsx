@@ -42,7 +42,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
-    { href: "/learning-history", icon: History, label: "학습기록" },
+    { href: "/learning-history", icon: History, label: "Learning History" },
     { href: "/profile", icon: User, label: "Profile" },
   ];
 
