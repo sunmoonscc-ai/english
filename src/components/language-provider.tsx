@@ -1,3 +1,4 @@
+
 "use client";
 
 import { translateLessonContent } from "@/ai/flows/translate-lesson-content";

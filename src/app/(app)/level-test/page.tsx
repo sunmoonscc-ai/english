@@ -139,12 +139,12 @@ const TestTaker = ({ onTestComplete }: { onTestComplete: (answers: Record<number
             <CardContent className="space-y-8">
                 {questions.map((q, index) => (
                     <div key={q.id}>
-                        <p className="font-semibold mb-4">{index + 1}. {q.text}</p>
+                        <p className="font-semibold mb-4">{index + 1}. <Translatable>{q.text}</Translatable></p>
                         <RadioGroup onValueChange={(value) => handleAnswerChange(q.id, value)} value={answers[q.id]} className="space-y-2">
                             {q.options.map(opt => (
                                 <div key={opt.id} className="flex items-center space-x-2">
                                     <RadioGroupItem value={opt.id} id={`q${q.id}-${opt.id}`} />
-                                    <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) {opt.text}</Label>
+                                    <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) <Translatable>{opt.text}</Translatable></Label>
                                 </div>
                             ))}
                         </RadioGroup>
@@ -206,7 +206,7 @@ const StudentLevelTestView = () => {
                             const isCorrect = userAnswer === q.answer;
                             return (
                                 <div key={q.id}>
-                                    <p className="font-semibold mb-2">{index + 1}. {q.text}</p>
+                                    <p className="font-semibold mb-2">{index + 1}. <Translatable>{q.text}</Translatable></p>
                                     <div className="space-y-2">
                                         {q.options.map(opt => {
                                             const isUserChoice = userAnswer === opt.id;
@@ -218,14 +218,14 @@ const StudentLevelTestView = () => {
                                             return (
                                                 <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
                                                     {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" /> }
-                                                    <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) {opt.text}</span>
+                                                    <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) <Translatable>{opt.text}</Translatable></span>
                                                 </div>
                                             )
                                         })}
                                     </div>
                                     <div className="mt-4 p-4 bg-muted/50 rounded-lg">
                                         <p className="font-bold"><Translatable>Explanation</Translatable></p>
-                                        <p className="text-sm text-muted-foreground">{q.explanation}</p>
+                                        <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
                                     </div>
                                 </div>
                             );
