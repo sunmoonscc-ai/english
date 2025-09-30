@@ -10,7 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {Message, Part} from 'genkit';
+import {Message} from 'genkit';
 import {z} from 'zod';
 
 // Define the schema for a single message
@@ -52,17 +52,12 @@ You are having a conversation with a user who is learning English. Keep your res
       role: msg.role,
       content: [{ text: msg.content }],
     }));
-
-    // The last message from the user is the new prompt
-    const lastUserMessage = genkitHistory.pop();
-    if (!lastUserMessage || lastUserMessage.role !== 'user') {
-      // This should not happen in a normal flow
-      return { response: "Could you please say that again?" };
-    }
     
     const { output } = await ai.generate({
-      prompt: (lastUserMessage.content[0] as Part).text!,
-      history: [new Message('system', [{text: systemPrompt}]), ...genkitHistory],
+      history: [
+          {role: 'system', content: [{text: systemPrompt}]},
+          ...genkitHistory
+      ],
     });
 
     return { response: output!.text! };

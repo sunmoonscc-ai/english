@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
+import { Translatable } from '@/components/translatable';
 
 type Message = {
     role: 'user' | 'model';
@@ -65,6 +66,18 @@ export default function RolePlayingPage() {
         });
 
         try {
+            // Filter out initial welcome message if it's the only AI message
+            const userMessages = messages.filter(m => m.role === 'user');
+            if (userMessages.length === 0) {
+                 toast({
+                    variant: "destructive",
+                    title: "No Conversation",
+                    description: "You need to have a conversation to get a report.",
+                });
+                router.push('/learning');
+                return;
+            }
+
             // Save conversation to Firestore
             const reportRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), {
                 scenarioId: scenario.id,
@@ -174,15 +187,15 @@ export default function RolePlayingPage() {
                         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-secondary mb-4">
                            <Icon className="h-12 w-12 text-primary" />
                         </div>
-                        <CardTitle className="text-2xl">{scenario.title}</CardTitle>
-                        <CardDescription>with {scenario.agentName}</CardDescription>
+                        <CardTitle className="text-2xl"><Translatable>{scenario.title}</Translatable></CardTitle>
+                        <CardDescription><Translatable>with</Translatable> {scenario.agentName}</CardDescription>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-muted-foreground">{scenario.instruction}</p>
+                        <p className="text-muted-foreground"><Translatable>{scenario.instruction}</Translatable></p>
                     </CardContent>
                     <CardFooter className="flex-col gap-4">
-                        <Button onClick={handleStart} size="lg">Start Conversation</Button>
-                        <Button variant="ghost" size="sm" onClick={() => router.push('/learning')}>Back to Scenarios</Button>
+                        <Button onClick={handleStart} size="lg"><Translatable>Start Conversation</Translatable></Button>
+                        <Button variant="ghost" size="sm" onClick={() => router.push('/learning')}><Translatable>Back to Scenarios</Translatable></Button>
                     </CardFooter>
                 </Card>
             </div>
@@ -196,15 +209,15 @@ export default function RolePlayingPage() {
                     <ArrowLeft />
                 </Button>
                 <div className="text-center">
-                    <h1 className="text-xl font-bold">{scenario.title}</h1>
-                    <p className="text-sm text-muted-foreground">with {scenario.agentName}</p>
+                    <h1 className="text-xl font-bold"><Translatable>{scenario.title}</Translatable></h1>
+                    <p className="text-sm text-muted-foreground"><Translatable>with</Translatable> {scenario.agentName}</p>
                 </div>
                 <div className="w-24 text-right">
                     <div className="text-lg font-bold text-primary">
                         {formatTime(timeLeft)}
                     </div>
                     <Button variant="link" size="sm" onClick={endConversation} disabled={isLoading} className="p-0 h-auto text-muted-foreground">
-                        End Now
+                        <Translatable>End Now</Translatable>
                     </Button>
                 </div>
             </header>
@@ -236,8 +249,8 @@ export default function RolePlayingPage() {
                         {isEnding.current && (
                             <div className="flex flex-col items-center justify-center p-8 text-center">
                                 <Loader2 className="h-8 w-8 animate-spin mb-4" />
-                                <p className="font-semibold text-lg">Conversation Ended</p>
-                                <p className="text-muted-foreground">Please wait while we generate your report...</p>
+                                <p className="font-semibold text-lg"><Translatable>Conversation Ended</Translatable></p>
+                                <p className="text-muted-foreground"><Translatable>Please wait while we generate your report...</Translatable></p>
                             </div>
                         )}
                     </div>
