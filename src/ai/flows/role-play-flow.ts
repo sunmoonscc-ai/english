@@ -1,3 +1,4 @@
+
 'use server';
 
 import {ai} from '@/ai/genkit';
@@ -33,32 +34,25 @@ const rolePlayFlow = ai.defineFlow(
     outputSchema: RolePlayOutputSchema,
   },
   async ({ scenarioPrompt, history }) => {
-    const systemPrompt = `${scenarioPrompt}
+    const systemMessage: Message = {
+        role: 'system',
+        content: [{ text: `${scenarioPrompt}
 
-You are having a conversation with a user who is learning English. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary. Base your response on the last thing the user said.`;
+You are having a conversation with a user who is learning English. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary.`}]
+    };
+    
+    // The last message is the new user prompt.
+    const userMessage = history[history.length - 1];
 
-    if (!history || history.length === 0) {
-      throw new Error("Conversation history cannot be empty.");
-    }
-
-    // Convert messages to Genkit format
-    const genkitHistory: Message[] = history.map(msg => ({
+    const genkitHistory: Message[] = history.slice(0, -1).map(msg => ({
       role: msg.role,
       content: [{ text: msg.content }],
     }));
-
-    const lastUserMessage = genkitHistory.pop();
-    if (!lastUserMessage || lastUserMessage.role !== 'user') {
-      throw new Error("The last message in the history must be from the user.");
-    }
-
-    // Extract plain string prompt from lastUserMessage content array
-    const userPromptText = lastUserMessage.content.map(c => c.text).join(" ");
-
+    
     const { output } = await ai.generate({
-      prompt: userPromptText,
+      prompt: userMessage.content,
       history: [
-          {role: 'system', content: [{text: systemPrompt}]},
+          systemMessage,
           ...genkitHistory
       ],
     });
@@ -66,3 +60,5 @@ You are having a conversation with a user who is learning English. Keep your res
     return { response: output?.text ?? "" };
   }
 );
+
+    

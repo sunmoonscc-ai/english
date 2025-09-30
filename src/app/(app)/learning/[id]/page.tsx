@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useReducer, FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { scenarios, Scenario } from '../page';
@@ -21,17 +21,44 @@ type Message = {
     content: string;
 };
 
+type ConversationState = {
+  messages: Message[];
+  isLoading: boolean;
+};
+
+type ConversationAction =
+  | { type: 'ADD_MESSAGE'; payload: Message }
+  | { type: 'START_LOADING' }
+  | { type: 'END_LOADING' };
+
+function conversationReducer(state: ConversationState, action: ConversationAction): ConversationState {
+  switch (action.type) {
+    case 'ADD_MESSAGE':
+      return { ...state, messages: [...state.messages, action.payload] };
+    case 'START_LOADING':
+      return { ...state, isLoading: true };
+    case 'END_LOADING':
+      return { ...state, isLoading: false };
+    default:
+      return state;
+  }
+}
+
 export default function RolePlayingPage() {
     const router = useRouter();
     const params = useParams();
     const { user } = useAuth();
     const { toast } = useToast();
     const [scenario, setScenario] = useState<Scenario | null>(null);
-    const [messages, setMessages] = useState<Message[]>([]);
     const [userInput, setUserInput] = useState('');
-    const [isLoading, setIsLoading] = useState(false);
     const [timeLeft, setTimeLeft] = useState(60);
     const [isStarted, setIsStarted] = useState(false);
+    
+    const [{ messages, isLoading }, dispatch] = useReducer(conversationReducer, {
+      messages: [],
+      isLoading: false,
+    });
+
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     const scenarioId = Number(params.id);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -49,7 +76,7 @@ export default function RolePlayingPage() {
     const endConversation = useCallback(async () => {
         if (isEnding.current) return;
         isEnding.current = true;
-        setIsLoading(true);
+        dispatch({ type: 'START_LOADING' });
 
         if (timerRef.current) {
             clearTimeout(timerRef.current);
@@ -66,7 +93,6 @@ export default function RolePlayingPage() {
         });
 
         try {
-            // Filter out initial welcome message if it's the only AI message
             const userMessages = messages.filter(m => m.role === 'user');
             if (userMessages.length === 0) {
                  toast({
@@ -78,7 +104,6 @@ export default function RolePlayingPage() {
                 return;
             }
 
-            // Save conversation to Firestore
             const reportRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), {
                 scenarioId: scenario.id,
                 scenarioTitle: scenario.title,
@@ -95,7 +120,7 @@ export default function RolePlayingPage() {
                 title: "Error",
                 description: "Could not save your conversation. Please try again.",
             });
-            setIsLoading(false);
+            dispatch({ type: 'END_LOADING' });
             isEnding.current = false;
         }
     }, [messages, router, scenario, user, toast]);
@@ -120,7 +145,7 @@ export default function RolePlayingPage() {
 
     const handleStart = () => {
         if (scenario) {
-            setMessages([{ role: 'model', content: scenario.welcomeMessage }]);
+            dispatch({ type: 'ADD_MESSAGE', payload: { role: 'model', content: scenario.welcomeMessage } });
             setIsStarted(true);
         }
     };
@@ -138,36 +163,35 @@ export default function RolePlayingPage() {
     
     useEffect(() => {
         scrollToBottom();
-    }, [messages, isLoading]);
+    }, [messages]);
 
 
-    const handleSendMessage = async (e: React.FormEvent) => {
+    const handleSendMessage = async (e: FormEvent) => {
         e.preventDefault();
         if (!userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
-        const newHistory = [...messages, newUserMessage];
-        
-        setMessages(newHistory);
+        const currentInput = userInput;
         setUserInput('');
-        setIsLoading(true);
+        
+        dispatch({ type: 'ADD_MESSAGE', payload: newUserMessage });
+        dispatch({ type: 'START_LOADING' });
 
         try {
+            const newHistory = [...messages, newUserMessage];
             const result = await continueConversation({
                 scenarioPrompt: scenario.prompt,
                 history: newHistory,
             });
             
             if (result.response) {
-                const aiMessage: Message = { role: 'model', content: result.response };
-                setMessages(prev => [...prev, aiMessage]);
+                dispatch({ type: 'ADD_MESSAGE', payload: { role: 'model', content: result.response } });
             }
         } catch (error) {
             console.error("Error continuing conversation:", error);
-            const errorMessage: Message = { role: 'model', content: "Sorry, I encountered an error. Please try again." };
-            setMessages(prev => [...prev, errorMessage]);
+            dispatch({ type: 'ADD_MESSAGE', payload: { role: 'model', content: "Sorry, I encountered an error. Please try again." } });
         } finally {
-            setIsLoading(false);
+            dispatch({ type: 'END_LOADING' });
         }
     };
 
@@ -230,9 +254,9 @@ export default function RolePlayingPage() {
                             <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                                 <div className={`rounded-lg border p-3 max-w-[75%] ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
                                     <p className="text-sm font-semibold mb-1">
-                                        {message.role === 'user' ? user.displayName : scenario.agentName}
+                                        {message.role === 'user' ? (user.displayName || 'You') : scenario.agentName}
                                     </p>
-                                    <p className="text-base">{message.content}</p>
+                                    <p className="whitespace-pre-wrap text-base">{message.content}</p>
                                 </div>
                             </div>
                         ))}
@@ -248,7 +272,7 @@ export default function RolePlayingPage() {
                             </div>
                         )}
                         {isEnding.current && !isLoading && (
-                            <div className="flex flex-col items-center justify-center p-8 text-center">
+                             <div className="flex flex-col items-center justify-center p-8 text-center">
                                 <Loader2 className="h-8 w-8 animate-spin mb-4" />
                                 <p className="font-semibold text-lg"><Translatable>Conversation Ended</Translatable></p>
                                 <p className="text-muted-foreground"><Translatable>Please wait while we generate your report...</Translatable></p>
@@ -276,3 +300,5 @@ export default function RolePlayingPage() {
         </div>
     );
 }
+
+    
