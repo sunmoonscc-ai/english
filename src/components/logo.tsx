@@ -7,7 +7,7 @@ export function Logo({ className }: { className?: string }) {
     <div className="flex items-center gap-2">
       <LanguageSelector />
       <Link href="/" className={cn("text-2xl font-bold text-primary font-headline tracking-tight", className)}>
-        EduSim 영어
+        EduSim English
       </Link>
     </div>
   );

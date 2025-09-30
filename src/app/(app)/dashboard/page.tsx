@@ -13,7 +13,7 @@ export default function DashboardPage() {
         <h1 className="text-3xl font-bold tracking-tight"><Translatable>Dashboard</Translatable></h1>
         <Card>
           <CardHeader>
-            <CardTitle><Translatable>Welcome to EduSim 영어!</Translatable></CardTitle>
+            <CardTitle><Translatable>Welcome to EduSim English!</Translatable></CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-muted-foreground">

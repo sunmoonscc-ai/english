@@ -45,7 +45,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
       console.error("Translation error:", error);
     }
     return text; // return original text on error
-  }, [language, translations]);
+  }, [language]);
   
   const value = useMemo(() => ({ language, setLanguage, getTranslation, translations }), [language, getTranslation, translations]);
 

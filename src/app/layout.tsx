@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { LanguageProvider } from '@/components/language-provider';
 
 export const metadata: Metadata = {
-  title: 'EduSim 영어',
+  title: 'EduSim English',
   description: 'AI-Powered English Learning Platform',
 };
 
