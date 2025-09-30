@@ -74,9 +74,11 @@ export default function LoginPage() {
                     <Input
                       placeholder="m@example.com"
                       {...field}
-                      onFocus={(e) => {
-                        e.currentTarget.style.imeMode = 'inactive';
-                      }}
+                      onFocus={(e) => (e.target.style.imeMode = 'inactive')}
+                      onBlur={(e) => (e.target.style.imeMode = '')}
+                      autoComplete="email"
+                      spellCheck={false}
+                      autoCorrect="off"
                     />
                   </FormControl>
                   <FormMessage />
@@ -90,13 +92,13 @@ export default function LoginPage() {
                 <FormItem>
                   <FormLabel>Password</FormLabel>
                   <FormControl>
-                    <Input 
+                    <Input
                       type="password"
                       placeholder="••••••••"
                       {...field}
-                      onFocus={(e) => {
-                          e.currentTarget.style.imeMode = 'inactive';
-                      }}
+                      inputMode="text"
+                      spellCheck={false}
+                      autoCorrect="off"
                     />
                   </FormControl>
                   <FormMessage />
