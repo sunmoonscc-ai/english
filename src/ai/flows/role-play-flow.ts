@@ -1,29 +1,22 @@
+
 'use server';
 
-
 /**
- * @fileOverview This file defines a Genkit flow for continuing a role-playing conversation.
- *
- * - continueConversation - A function that takes the scenario and history, and returns the AI's next response.
- * - RolePlayInput - The input type for the continueConversation function.
- * - RolePlayOutput - The return type for the continueConversation function.
- */
-
+ * @fileOverview This file defines a Genkit flow for continuing a role-playing conversation.
+ *
+ * - continueConversation - A function that takes the scenario and history, and returns the AI's next response.
+ * - RolePlayInput - The input type for the continueConversation function.
+ * - RolePlayOutput - The return type for the continueConversation function.
+ */
 
 import {ai} from '@/ai/genkit';
-import {Message} from 'genkit';
+import {Message, Part} from 'genkit';
 import {z} from 'zod';
-
-
-// This defines the structure for a single part of a message's content.
-const MessageContentPartSchema = z.object({
-  text: z.string(),
-});
 
 // This defines the structure for a single message in the history.
 const HistoryMessageSchema = z.object({
   role: z.enum(['user', 'model']),
-  content: z.array(MessageContentPartSchema),
+  content: z.array(z.object({ text: z.string() })),
 });
 
 const RolePlayInputSchema = z.object({
@@ -32,19 +25,16 @@ const RolePlayInputSchema = z.object({
 });
 export type RolePlayInput = z.infer<typeof RolePlayInputSchema>;
 
-
 const RolePlayOutputSchema = z.object({
   response: z.string().describe("The AI's next response in the conversation."),
 });
 export type RolePlayOutput = z.infer<typeof RolePlayOutputSchema>;
-
 
 export async function continueConversation(
   input: RolePlayInput
 ): Promise<RolePlayOutput> {
   return rolePlayFlow(input);
 }
-
 
 const rolePlayFlow = ai.defineFlow(
   {
@@ -53,10 +43,7 @@ const rolePlayFlow = ai.defineFlow(
     outputSchema: RolePlayOutputSchema,
   },
   async ({ scenarioPrompt, history }) => {
-    // The history is now expected to be in the correct Message[] format.
-    const genkitHistory: Message[] = history;
 
-    // The system prompt sets the context and rules for the AI
     const systemInstruction = `${scenarioPrompt}
 
 IMPORTANT INSTRUCTIONS:
@@ -66,13 +53,16 @@ IMPORTANT INSTRUCTIONS:
 - Do not break character or add any commentary outside of the role-play.
 - Respond in the same language the user is using.`;
 
+    const fullHistory: Message[] = [
+        { role: 'system', content: [{text: systemInstruction}]},
+        ...history
+    ];
 
     try {
       // Generate the next message in the conversation using the provided history.
       const { text } = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
-        system: systemInstruction,
-        history: genkitHistory,
+        messages: fullHistory,
         config: {
           temperature: 0.9,
           maxOutputTokens: 150,
@@ -83,8 +73,8 @@ IMPORTANT INSTRUCTIONS:
 
       // If the model returns an empty response, use a fallback.
       if (!response) {
-        console.error('Empty response from AI model. History:', JSON.stringify(genkitHistory, null, 2));
-        return { response: "I apologize, but I need a moment to think. Could you try again?" };
+        console.error('Empty response from AI model. History:', JSON.stringify(fullHistory, null, 2));
+        return { response: "I'm having trouble responding right now. Please try again." };
       }
 
       return { response };
