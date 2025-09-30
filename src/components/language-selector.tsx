@@ -25,7 +25,7 @@ export function LanguageSelector() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" className="font-bold">
+        <Button variant="outline" className="font-bold">
           {selectedLanguage.flag}
         </Button>
       </DropdownMenuTrigger>
