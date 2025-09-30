@@ -48,7 +48,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"
-            className="h-12 w-full justify-between gap-2 rounded-md px-2 group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            className="h-12 w-full justify-between gap-2 rounded-md px-2 hover:bg-sidebar-accent active:bg-sidebar-accent group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-12 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
           >
             <div className="flex items-center gap-2 truncate">
               <UserIcon className="hidden group-data-[collapsible=icon]:block" />
