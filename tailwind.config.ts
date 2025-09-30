@@ -10,8 +10,8 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['PT Sans', 'Noto Color Emoji', 'sans-serif'],
-        headline: ['PT Sans', 'Noto Color Emoji', 'sans-serif'],
+        body: ['PT Sans', '"Noto Color Emoji"', 'sans-serif'],
+        headline: ['PT Sans', '"Noto Color Emoji"', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
