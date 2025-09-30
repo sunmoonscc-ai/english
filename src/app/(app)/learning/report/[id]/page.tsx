@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, getDoc, DocumentData } from 'firebase/firestore';
+import { doc, getDoc, DocumentData, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   generateConversationReport,
@@ -64,12 +64,11 @@ export default function ReportPage() {
         // Generate report if not exists
         const generatedReport = await generateConversationReport({
           scenarioTitle: conversationData.scenarioTitle,
-          history: conversationData.history,
+          history: conversationData.history.filter((msg: Message) => msg.role === 'user' || msg.role === 'model'),
         });
         setReport(generatedReport);
-        // Optionally, save the generated report back to Firestore to avoid re-generation
-        // This is commented out to avoid write costs on every view, but can be enabled.
-        // await updateDoc(conversationDocRef, { report: generatedReport });
+        // Save the generated report back to Firestore to avoid re-generation
+        await updateDoc(conversationDocRef, { report: generatedReport });
       }
     } catch (err) {
       console.error('Error fetching or generating report:', err);
@@ -141,8 +140,8 @@ export default function ReportPage() {
                 <CardDescription><Translatable>Here's a turn-by-turn breakdown of your conversation.</Translatable></CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                {conversation.history.filter((msg: Message) => msg.role === 'model').map((msg: Message, index: number) => {
-                    const userMessage = conversation.history[index * 2 + 1];
+                {conversation.history.filter((msg: Message) => msg.role === 'model' && conversation.history.find((m: Message) => m.role === 'user')).map((msg: Message, index: number) => {
+                    const userMessage = conversation.history.filter((m: Message) => m.role === 'user')[index];
                     const feedback = userMessage ? getFeedbackForMessage(userMessage.content) : null;
                     return (
                         <div key={index}>
@@ -185,7 +184,7 @@ export default function ReportPage() {
                                     </div>
                                 </div>
                             )}
-                            {index < (conversation.history.length / 2 - 1) && <Separator />}
+                            {index < (conversation.history.filter((m: Message) => m.role === 'user').length - 1) && <Separator />}
                         </div>
                     );
                 })}
