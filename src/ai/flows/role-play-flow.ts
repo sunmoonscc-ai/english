@@ -1,19 +1,9 @@
-
 'use server';
-
-/**
- * @fileOverview This file defines a Genkit flow for handling role-playing conversations.
- *
- * - continueConversation - A function that continues the conversation based on history.
- * - RolePlayInput - The input type for the continueConversation function.
- * - RolePlayOutput - The return type for the continueConversation function.
- */
 
 import {ai} from '@/ai/genkit';
 import {Message} from 'genkit';
 import {z} from 'zod';
 
-// Define the schema for a single message
 const MessageSchema = z.object({
   role: z.enum(['user', 'model']),
   content: z.string(),
@@ -50,8 +40,8 @@ You are having a conversation with a user who is learning English. Keep your res
     if (!history || history.length === 0) {
       throw new Error("Conversation history cannot be empty.");
     }
-    
-    // Convert the message history to the format Genkit expects
+
+    // Convert messages to Genkit format
     const genkitHistory: Message[] = history.map(msg => ({
       role: msg.role,
       content: [{ text: msg.content }],
@@ -61,9 +51,12 @@ You are having a conversation with a user who is learning English. Keep your res
     if (!lastUserMessage || lastUserMessage.role !== 'user') {
       throw new Error("The last message in the history must be from the user.");
     }
-    
+
+    // Extract plain string prompt from lastUserMessage content array
+    const userPromptText = lastUserMessage.content.map(c => c.text).join(" ");
+
     const { output } = await ai.generate({
-      prompt: lastUserMessage.content,
+      prompt: userPromptText,
       history: [
           {role: 'system', content: [{text: systemPrompt}]},
           ...genkitHistory
