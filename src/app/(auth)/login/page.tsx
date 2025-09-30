@@ -1,72 +1,123 @@
+
 "use client";
 
-import React, { useState } from "react";
-import { Input } from "@/components/ui/input";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import { signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import { Loader2 } from "lucide-react";
 
-type Message = {
-  role: "user" | "bot";
-  content: string;
-};
+const formSchema = z.object({
+  email: z.string().email({
+    message: "Please enter a valid email.",
+  }),
+  password: z.string().min(1, {
+    message: "Password is required.",
+  }),
+});
 
-export default function RoleplayChatPage() {
-  const [messages, setMessages] = useState<Message[]>([
-    { role: "bot", content: "안녕하세요! 무엇을 도와드릴까요?" },
-  ]);
-  const [input, setInput] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
+export default function LoginPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      email: "",
+      password: "",
+    },
+  });
 
-  // 메시지 전송 핸들러
-  async function handleSend(e: React.FormEvent) {
-    e.preventDefault();
-    if (!input.trim()) return;
+  const { isSubmitting } = form.formState;
 
-    // 1. 사용자 메시지 추가
-    setMessages((prev) => [...prev, { role: "user", content: input }]);
-    setInput("");
-    setIsTyping(true);
-
-    // 2. 컴퓨터(챗봇)이 'Typing...' 후 응답(여기선 딜레이로 예시)
-    setTimeout(() => {
-      setMessages((prev) => [
-        ...prev,
-        { role: "bot", content: "챗봇의 대답 예시입니다. 입력에 반응하는 응답을 여기에 넣으세요." },
-      ]);
-      setIsTyping(false);
-    }, 1500);
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    try {
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+      toast({
+        title: "Login Successful",
+        description: "Welcome back!",
+      });
+      router.push("/dashboard");
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Please check your email and password.",
+      });
+    }
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Roleplay Chat</CardTitle>
-        <CardDescription>컴퓨터와 역할놀이 대화를 할 수 있습니다!</CardDescription>
+        <CardTitle className="text-2xl">Login</CardTitle>
+        <CardDescription>
+          Enter your email below to login to your account
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <div style={{ minHeight: 200, marginBottom: 16 }}>
-          {messages.map((m, i) => (
-            <div key={i} style={{ textAlign: m.role === "bot" ? "left" : "right" }}>
-              <span>
-                <b>{m.role === "bot" ? "컴퓨터" : "나"}:</b> {m.content}
-              </span>
-            </div>
-          ))}
-          {isTyping && (
-            <div style={{ color: "#888", marginTop: 4 }}>
-              컴퓨터: Typing...
-            </div>
-          )}
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Email</FormLabel>
+                  <FormControl>
+                    <Input placeholder="m@example.com" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Password</FormLabel>
+                  <FormControl>
+                    <Input type="password" placeholder="••••••••" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <Button type="submit" className="w-full" disabled={isSubmitting}>
+              {isSubmitting && (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              )}
+              Login
+            </Button>
+          </form>
+        </Form>
+        <div className="mt-4 text-center text-sm">
+          Don&apos;t have an account?{" "}
+          <Link href="/signup" className="underline">
+            Sign up
+          </Link>
         </div>
-        <form onSubmit={handleSend} style={{ display: "flex", gap: 8 }}>
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="메시지를 입력하세요..."
-            autoFocus
-          />
-          <Button type="submit">전송</Button>
-        </form>
       </CardContent>
     </Card>
   );
