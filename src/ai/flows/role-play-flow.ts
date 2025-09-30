@@ -60,10 +60,7 @@ You are having a conversation with a user who is learning English. Keep your res
       return { response: "Could you please say that again?" };
     }
     
-    const model = ai.getModel();
-    
     const { output } = await ai.generate({
-      model,
       prompt: (lastUserMessage.content[0] as Part).text!,
       history: [new Message('system', [{text: systemPrompt}]), ...genkitHistory],
     });
