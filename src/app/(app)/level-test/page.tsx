@@ -223,7 +223,7 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
               const isCorrect = userAnswer === q.answer;
               return (
                 <div key={q.id}>
-                  <p className="font-semibold mb-2">{index + 1}. <Translatable>{q.text}</Translatable></p>
+                  <p className="font-semibold mb-2">{index + 1}. {q.text}</p>
                   <div className="space-y-2">
                     {q.options.map(opt => {
                       const isUserChoice = userAnswer === opt.id;
@@ -234,7 +234,7 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
                       return (
                         <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
                           {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
-                          <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) <Translatable>{opt.text}</Translatable></span>
+                          <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) {opt.text}</span>
                         </div>
                       )
                     })}
@@ -427,7 +427,7 @@ const TeacherView = () => {
                   </button>
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
-                      <Button variant="ghost" size="icon" className="ml-2 transition-opacity" disabled={!student.level}>
+                      <Button variant="ghost" size="icon" className="ml-2" disabled={!student.level}>
                         <Trash2 className="h-4 w-4 text-red-500" />
                       </Button>
                     </AlertDialogTrigger>
@@ -475,6 +475,3 @@ export default function LevelTestPage() {
     </div>
   );
 }
-
-    
-    
