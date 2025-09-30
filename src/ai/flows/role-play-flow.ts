@@ -13,6 +13,7 @@ const MessageSchema = z.object({
 const RolePlayInputSchema = z.object({
   scenarioPrompt: z.string().describe("The initial prompt defining the AI's role and the situation."),
   history: z.array(MessageSchema).describe("The conversation history between the user and the model."),
+  role: z.enum(['user', 'model']).optional().describe("The role the AI should play for the next turn."),
 });
 export type RolePlayInput = z.infer<typeof RolePlayInputSchema>;
 
@@ -33,24 +34,24 @@ const rolePlayFlow = ai.defineFlow(
     inputSchema: RolePlayInputSchema,
     outputSchema: RolePlayOutputSchema,
   },
-  async ({ scenarioPrompt, history }) => {
+  async ({ scenarioPrompt, history, role }) => {
+    
     const systemMessage: Message = {
         role: 'system',
         content: [{ text: `${scenarioPrompt}
 
-You are having a conversation with a user who is learning English. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary.`}]
+You are having a conversation. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary.`}]
     };
     
-    // The last message is the new user prompt.
-    const userMessage = history[history.length - 1];
-
-    const genkitHistory: Message[] = history.slice(0, -1).map(msg => ({
+    const genkitHistory: Message[] = history.map(msg => ({
       role: msg.role,
       content: [{ text: msg.content }],
     }));
     
+    // The prompt for the generate call should be the context, not a new message.
+    // The history itself contains the full conversation.
     const { output } = await ai.generate({
-      prompt: userMessage.content,
+      prompt: `Based on the system instructions and the conversation history, generate the next response for the '${role || 'model'}' role.`,
       history: [
           systemMessage,
           ...genkitHistory
@@ -60,5 +61,3 @@ You are having a conversation with a user who is learning English. Keep your res
     return { response: output?.text ?? "" };
   }
 );
-
-    

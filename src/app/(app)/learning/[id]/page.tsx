@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback, useReducer, FormEvent } from 
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { scenarios, Scenario } from '../page';
-import { ArrowLeft, Loader2, Send } from 'lucide-react';
+import { ArrowLeft, Loader2, Send, Bot } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -15,6 +15,8 @@ import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
+
+const IS_TEST_MODE = true; // Set to true to enable AI self-chat test mode
 
 type Message = {
     role: 'user' | 'model';
@@ -63,7 +65,7 @@ export default function RolePlayingPage() {
     const { toast } = useToast();
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [userInput, setUserInput] = useState('');
-    const [timeLeft, setTimeLeft] = useState(600); // 10 minutes
+    const [timeLeft, setTimeLeft] = useState(60); // 1 minute timer
     const [isStarted, setIsStarted] = useState(false);
     
     const [{ messages, isLoading }, dispatch] = useReducer(conversationReducer, {
@@ -106,7 +108,7 @@ export default function RolePlayingPage() {
 
         try {
             const userMessages = messages.filter(m => m.role === 'user');
-            if (userMessages.length === 0) {
+            if (userMessages.length === 0 && !IS_TEST_MODE) {
                  toast({
                     variant: "destructive",
                     title: "No Conversation",
@@ -158,7 +160,7 @@ export default function RolePlayingPage() {
         if (scenario) {
             dispatch({ type: 'START_CONVERSATION', payload: { initialMessage: { role: 'model', content: scenario.welcomeMessage }} });
             setIsStarted(true);
-            setTimeLeft(600);
+            setTimeLeft(60);
         }
     };
 
@@ -175,34 +177,88 @@ export default function RolePlayingPage() {
     
     useEffect(() => {
         scrollToBottom();
-    }, [messages, isLoading]);
+    }, [messages]);
+
+    const runAiTurn = async (currentHistory: Message[], role: 'user' | 'model', promptOverride?: string) => {
+        if (!scenario) return null;
+        
+        let turnPrompt = scenario.prompt;
+        if(role === 'user') {
+            turnPrompt = `You are a student learning English. Based on the scenario, ask a question or make a statement. Scenario: ${scenario.instruction}`;
+        }
+        if(promptOverride) {
+            turnPrompt = promptOverride;
+        }
+
+        try {
+            const result = await continueConversation({
+                scenarioPrompt: turnPrompt,
+                history: currentHistory,
+                role,
+            });
+            return result.response || `Sorry, I encountered an error during a ${role} turn. Please try again.`;
+        } catch (error) {
+            console.error(`Error during ${role} turn:`, error);
+            return `Sorry, I encountered a critical error during a ${role} turn.`;
+        }
+    };
+
+    useEffect(() => {
+        if (IS_TEST_MODE && isStarted && scenario) {
+            const runTestConversation = async () => {
+                let currentHistory: Message[] = [{ role: 'model', content: scenario.welcomeMessage }];
+
+                for (let i = 0; i < 3; i++) { // 3 turns of conversation
+                    // AI plays the user
+                    const userPrompt = `You are an English learner. Based on the conversation so far, what would you say next? The original scenario was: "${scenario.instruction}". Keep your response as a user would.`;
+                    const userResponse = await runAiTurn(currentHistory, 'user', userPrompt);
+                    if(!userResponse) break;
+
+                    const userMessage: Message = { role: 'user', content: userResponse };
+                    dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: userMessage });
+                    currentHistory.push(userMessage);
+                    
+                    // Wait a bit to simulate user typing and for state to update
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+
+                    // AI plays the model
+                    const modelResponse = await runAiTurn(currentHistory, 'model');
+                    if(!modelResponse) break;
+
+                    const modelMessage: Message = { role: 'model', content: modelResponse };
+                    dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
+                    currentHistory.push(modelMessage);
+
+                    // Wait a bit to simulate model typing and for state to update
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+                
+                // After the loop, explicitly set loading to false.
+                dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: {role: 'model', content: 'Test finished.'} });
+            };
+
+            runTestConversation();
+        }
+    }, [isStarted, scenario]);
 
 
     const handleSendMessage = async (e: FormEvent) => {
         e.preventDefault();
-        if (!userInput.trim() || isLoading || !scenario) return;
+        if (IS_TEST_MODE || !userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
         setUserInput('');
         
-        const newHistory = [...messages, newUserMessage];
         dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: newUserMessage });
+        const newHistory = [...messages, newUserMessage];
 
-        try {
-            const result = await continueConversation({
-                scenarioPrompt: scenario.prompt,
-                history: newHistory,
-            });
-            
-            const modelMessage: Message = { role: 'model', content: result.response || "Sorry, I encountered an error. Please try again." };
+        const modelResponse = await runAiTurn(newHistory, 'model');
+        if (modelResponse) {
+            const modelMessage: Message = { role: 'model', content: modelResponse };
             dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
-
-        } catch (error) {
-            console.error("Error continuing conversation:", error);
-            const errorMessage: Message = { role: 'model', content: "Sorry, I encountered an error. Please try again." };
-            dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: errorMessage });
         }
     };
+
 
     if (!scenario || !user) {
         return (
@@ -226,6 +282,14 @@ export default function RolePlayingPage() {
                     </CardHeader>
                     <CardContent>
                         <p className="text-muted-foreground"><Translatable>{scenario.instruction}</Translatable></p>
+                        {IS_TEST_MODE && (
+                            <div className="mt-4 p-3 rounded-md bg-yellow-50 border border-yellow-200 text-yellow-800 text-sm">
+                                <div className="flex items-center gap-2">
+                                    <Bot className="h-5 w-5" />
+                                    <p><span className="font-bold">Test Mode Active:</span> AI will chat with itself.</p>
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                     <CardFooter className="flex-col gap-4">
                         <Button onClick={handleStart} size="lg"><Translatable>Start Conversation</Translatable></Button>
@@ -296,12 +360,12 @@ export default function RolePlayingPage() {
                     <Input
                         value={userInput}
                         onChange={(e) => setUserInput(e.target.value)}
-                        placeholder="Type your message in English..."
+                        placeholder={IS_TEST_MODE ? "AI is in control..." : "Type your message in English..."}
                         className="flex-1"
-                        disabled={isLoading}
+                        disabled={isLoading || IS_TEST_MODE}
                         autoComplete="off"
                     />
-                    <Button type="submit" size="icon" disabled={isLoading || !userInput.trim()}>
+                    <Button type="submit" size="icon" disabled={isLoading || !userInput.trim() || IS_TEST_MODE}>
                         <Send className="h-4 w-4" />
                     </Button>
                 </form>
@@ -309,7 +373,3 @@ export default function RolePlayingPage() {
         </div>
     );
 }
-
-    
-
-    
