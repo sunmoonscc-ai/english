@@ -1,4 +1,3 @@
-
 'use server';
 
 import {ai} from '@/ai/genkit';
@@ -13,7 +12,6 @@ const MessageSchema = z.object({
 const RolePlayInputSchema = z.object({
   scenarioPrompt: z.string().describe("The initial prompt defining the AI's role and the situation."),
   history: z.array(MessageSchema).describe("The conversation history between the user and the model."),
-  role: z.enum(['user', 'model']).optional().describe("The role the AI should play for the next turn."),
 });
 export type RolePlayInput = z.infer<typeof RolePlayInputSchema>;
 
@@ -36,27 +34,42 @@ const rolePlayFlow = ai.defineFlow(
   },
   async ({ scenarioPrompt, history }) => {
     
-    const systemMessage: Message = {
-        role: 'system',
-        content: [{ text: `${scenarioPrompt}
-
-You are having a conversation. Keep your responses concise and natural. Your response should be as the character you are playing. Do not break character. Do not add any extra commentary.`}]
-    };
-    
     const genkitHistory: Message[] = history.map(msg => ({
-      role: msg.role,
-      content: [{ text: msg.content }],
+        role: msg.role,
+        content: [{ text: msg.content }],
     }));
 
-    const { output } = await ai.generate({
-      model: 'googleai/gemini-2.5-flash',
-      history: [
-          systemMessage,
-          ...genkitHistory
-      ],
-      prompt: "Based on the conversation history, generate the next natural response for your character.",
-    });
+    const systemInstruction = `${scenarioPrompt}
 
-    return { response: output?.text ?? "Sorry, I had trouble thinking of a response." };
+IMPORTANT INSTRUCTIONS:
+- Stay in character as defined in the prompt.
+- Keep your responses concise and natural (usually 1-3 sentences).
+- Your goal is to continue the conversation based on the user's last message.
+- Do not break character or add any commentary outside of the role-play.`;
+
+    try {
+      const { output } = await ai.generate({
+        model: 'googleai/gemini-2.0-flash-exp',
+        system: systemInstruction,
+        history: genkitHistory,
+        prompt: "Now, based on the conversation so far, provide your next response as your character.",
+        config: {
+          temperature: 0.9,
+          maxOutputTokens: 150,
+        }
+      });
+
+      const response = output?.text?.trim();
+      
+      if (!response) {
+        console.error('Empty response from AI model');
+        return { response: "I apologize, but I need a moment to think. Could you try again?" };
+      }
+
+      return { response };
+    } catch (error) {
+      console.error('Error in rolePlayFlow:', error);
+      return { response: "I'm having trouble responding right now. Please try again." };
+    }
   }
 );

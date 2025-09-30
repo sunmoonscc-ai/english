@@ -16,7 +16,7 @@ import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
 
-const IS_TEST_MODE = true; // Set to true to enable AI self-chat test mode
+const IS_TEST_MODE = false; // Set to true to enable AI self-chat test mode
 
 type Message = {
     role: 'user' | 'model';
@@ -191,40 +191,6 @@ export default function RolePlayingPage() {
             return `Sorry, I encountered a critical error.`;
         }
     };
-
-    useEffect(() => {
-        if (IS_TEST_MODE && isStarted && scenario && messages.length === 1) { // Run only once at the start
-            const runTestConversation = async () => {
-                let currentHistory: Message[] = [...messages];
-
-                for (let i = 0; i < 3; i++) { // 3 turns of conversation
-                    // AI plays the user
-                    const userPrompt = `You are a student learning English. Based on the scenario ("${scenario.instruction}") and the conversation so far, ask a question or make a statement. Keep your response as a user would.`;
-                    const userResponse = await runAiTurn(currentHistory, userPrompt);
-                    if(!userResponse) break;
-
-                    const userMessage: Message = { role: 'user', content: userResponse };
-                    dispatch({ type: 'ADD_USER_MESSAGE_AND_START_LOADING', payload: userMessage });
-                    currentHistory.push(userMessage);
-                    
-                    // Wait a bit for state to update
-                    await new Promise(resolve => setTimeout(resolve, 50)); 
-                    
-                    // AI plays the model
-                    const modelResponse = await runAiTurn(currentHistory, scenario.prompt);
-                    if(!modelResponse) break;
-                    
-                    const modelMessage: Message = { role: 'model', content: modelResponse };
-                    dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
-                    currentHistory.push(modelMessage);
-                     
-                    await new Promise(resolve => setTimeout(resolve, 50));
-                }
-            };
-
-            runTestConversation();
-        }
-    }, [isStarted, scenario, messages]);
 
 
     const handleSendMessage = async (e: FormEvent) => {
