@@ -19,6 +19,7 @@ import {
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
 import { Home, User, Languages, Loader2 } from "lucide-react";
+import { Translatable } from "@/components/translatable";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut } = useAuth();
@@ -67,7 +68,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 >
                   <Link href={item.href}>
                     <item.icon />
-                    <span>{item.label}</span>
+                    <Translatable as="span">{item.label}</Translatable>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

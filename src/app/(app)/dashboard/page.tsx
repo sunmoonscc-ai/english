@@ -2,6 +2,7 @@
 
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Translatable } from "@/components/translatable";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -9,17 +10,21 @@ export default function DashboardPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Dashboard</Translatable></h1>
         <Card>
           <CardHeader>
-            <CardTitle>Welcome to EduSim 영어!</CardTitle>
+            <CardTitle><Translatable>Welcome to EduSim 영어!</Translatable></CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-muted-foreground">
-              {user?.displayName ? `Hello, ${user.displayName}!` : "Hello!"} We're glad to have you here.
+              <Translatable>
+                {user?.displayName ? `Hello, ${user.displayName}!` : "Hello!"} We're glad to have you here.
+              </Translatable>
             </p>
             <p className="mt-2 text-muted-foreground">
-              Use the navigation on the left to explore the features.
+              <Translatable>
+                Use the navigation on the left to explore the features.
+              </Translatable>
             </p>
           </CardContent>
         </Card>
