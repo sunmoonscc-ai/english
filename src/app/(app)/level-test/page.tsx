@@ -31,6 +31,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { format } from "date-fns";
 
 const questions = [
   {
@@ -188,6 +189,13 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
   const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
   const userLevel = userForResults.level || getLevelFromScore(score);
 
+  const testDate = userForResults.levelTest?.date;
+  let formattedDate = "";
+  if (testDate) {
+    const date = testDate instanceof Timestamp ? testDate.toDate() : testDate;
+    formattedDate = format(date, "yyyy.MM.dd_HH:mm");
+  }
+
   return (
     <>
       <div className="space-y-6">
@@ -204,6 +212,11 @@ const TestResultViewer = ({ userForResults, answers, onBack }: TestResultViewerP
                 ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
                 : <Translatable>Your Level Test Result</Translatable>}
             </CardTitle>
+             {formattedDate && (
+              <CardDescription>
+                <Translatable>({formattedDate} Submitted)</Translatable>
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent>
             <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
@@ -475,3 +488,5 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
+    
