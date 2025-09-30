@@ -50,10 +50,18 @@ const useTypingEffect = (fullText: string, speed = 50) => {
 };
 
 const ModelMessage = ({ content, isTyping }: { content: string, isTyping: boolean }) => {
-    const typedContent = useTypingEffect(isTyping ? '' : content);
-    const textToDisplay = isTyping ? content : typedContent;
+    const typedContent = useTypingEffect(content);
     
-    return <p className="text-base">{textToDisplay}</p>;
+    if (isTyping) {
+        return (
+            <div className="flex items-center space-x-2">
+                <Loader2 className="h-5 w-5 animate-spin" />
+                <span>Typing...</span>
+            </div>
+        );
+    }
+    
+    return <p className="text-base">{typedContent}</p>;
 }
 
 export default function RolePlayingPage() {
@@ -181,14 +189,15 @@ export default function RolePlayingPage() {
         if (!userInput.trim() || isLoading || !scenario) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput };
-        setMessages(prev => [...prev, newUserMessage]);
+        const newHistory = [...messages, newUserMessage];
+        setMessages(newHistory);
         setUserInput('');
         setIsLoading(true);
 
         try {
             const result = await continueConversation({
                 scenarioPrompt: scenario.prompt,
-                history: [...messages, newUserMessage],
+                history: newHistory,
             });
 
             if (result.response) {
@@ -266,7 +275,7 @@ export default function RolePlayingPage() {
                                         {message.role === 'user' ? user.displayName : scenario.agentName}
                                     </p>
                                     {message.role === 'model' ? (
-                                        <ModelMessage content={message.content} isTyping={isLoading && index === messages.length - 1} />
+                                        <ModelMessage content={message.content} isTyping={false} />
                                     ) : (
                                         <p className="text-base">{message.content}</p>
                                     )}
@@ -277,10 +286,7 @@ export default function RolePlayingPage() {
                             <div className="flex justify-start">
                                 <div className="max-w-[75%] rounded-lg border p-3 bg-muted">
                                     <p className="text-sm font-semibold mb-1">{scenario.agentName}</p>
-                                    <div className="flex items-center space-x-2">
-                                        <Loader2 className="h-5 w-5 animate-spin" />
-                                        <span>Typing...</span>
-                                    </div>
+                                    <ModelMessage content="" isTyping={true} />
                                 </div>
                             </div>
                         )}
@@ -312,4 +318,5 @@ export default function RolePlayingPage() {
             </footer>
         </div>
     );
-}
+
+    
