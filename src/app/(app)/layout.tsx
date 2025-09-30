@@ -1,7 +1,7 @@
 
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -16,22 +16,30 @@ import {
   SidebarMenuButton,
   SidebarTrigger,
   SidebarInset,
+  SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
 import { Home, History, Loader2, ClipboardCheck } from "lucide-react";
 import { Translatable } from "@/components/translatable";
+import { format } from "date-fns";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const [version, setVersion] = useState("");
 
   useEffect(() => {
     if (!loading && !user) {
       router.replace("/login");
     }
   }, [user, loading, router]);
+  
+  useEffect(() => {
+    const now = new Date();
+    setVersion(format(now, "yyyyMMdd_HHmm"));
+  }, []);
 
   if (loading || !user) {
     return (
@@ -59,6 +67,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
+           <UserNav user={user} onSignOut={signOut} />
+           <SidebarSeparator />
           <SidebarMenu>
             {navItems.map((item) => (
               <SidebarMenuItem key={item.href}>
@@ -77,7 +87,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
-            <UserNav user={user} onSignOut={signOut} />
+            <SidebarSeparator />
+            <div className="p-2 text-center text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+              ver. {version}
+            </div>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset>{children}</SidebarInset>
