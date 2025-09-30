@@ -30,36 +30,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
 
   const fetchUserData = useCallback(async (firebaseUser: FirebaseUser | null, forceReload: boolean = false) => {
-    if (!firebaseUser) {
+    if (firebaseUser === null) {
       setUser(null);
       setLoading(false);
       return;
     }
-    
+
     setLoading(true);
     try {
       if (forceReload) {
         await firebaseUser.reload();
       }
+      
       const userDocRef = doc(db, "users", firebaseUser.uid);
       const userDoc = await getDoc(userDocRef);
       
-      let userData: Partial<User> = {};
       if (userDoc.exists()) {
         const data = userDoc.data();
-        userData.job = data?.job;
-        userData.level = data?.level;
-        userData.levelTest = data?.levelTest;
-        userData.rolePlays = data?.rolePlays;
+        const userData: Partial<User> = {
+          job: data.job,
+          level: data.level,
+          levelTest: data.levelTest,
+          rolePlays: data.rolePlays,
+        };
+        const updatedUser = { ...firebaseUser, ...userData };
+        setUser(updatedUser);
+      } else {
+        // Firestore doc might not be created yet during signup
+        // Or if there's an issue. Fallback to just FirebaseUser
+        setUser(firebaseUser);
       }
-      
-      // We create a new user object to ensure React detects the change
-      const updatedUser = { ...firebaseUser, ...userData };
-      
-      setUser(updatedUser);
+
     } catch (error) {
       console.error("Error fetching user data:", error);
-      setUser(firebaseUser); // Fallback to firebaseUser
+      setUser(firebaseUser); // Fallback to firebaseUser on error
     } finally {
       setLoading(false);
     }

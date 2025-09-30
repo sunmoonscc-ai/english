@@ -53,7 +53,6 @@ export default function SignupPage() {
       name: "",
       email: "",
       password: "",
-      job: "student",
     },
   });
 
