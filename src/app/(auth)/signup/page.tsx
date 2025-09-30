@@ -123,7 +123,7 @@ export default function SignupPage() {
                 <FormItem>
                   <FormLabel>Email</FormLabel>
                   <FormControl>
-                    <Input placeholder="m@example.com" {...field} />
+                    <Input placeholder="m@example.com" {...field} onFocus={(e) => (e.target.style.imeMode = 'inactive')} onBlur={(e) => (e.target.style.imeMode = '')} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
