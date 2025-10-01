@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw, Download, Printer } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw, Download } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from '@/components/translatable';
@@ -267,10 +267,6 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
     }
   };
 
-  const handlePrint = () => {
-    window.print();
-  }
-
   return (
     <div className="space-y-6">
        <div className="flex justify-end items-center gap-2 print:hidden">
@@ -280,10 +276,6 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
             Download
          </Button>
-         <Button variant="outline" onClick={handlePrint}>
-            <Printer className="mr-2 h-4 w-4" />
-            Print
-        </Button>
       </div>
 
       <div ref={reportRef} className="space-y-6">
@@ -396,14 +388,12 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
   );
 };
 
-const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: () => Promise<void> }) => {
+const StudentLevelTestView = ({ user, reloadUser, isAdmin }: { user: User, reloadUser: () => Promise<void>, isAdmin: boolean }) => {
   const [view, setView] = useState<'initial' | 'testing' | 'results'>('initial');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [lastTestResult, setLastTestResult] = useState<{ answers: Record<string, string>, score: number, level: string } | null>(null);
   const { toast } = useToast();
-  
-  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
   const fetchQuestions = useCallback(async () => {
     setIsLoading(true);
@@ -461,6 +451,13 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
       setView('results');
     }
   };
+
+  const handleRetake = () => {
+    setLastTestResult(null);
+    setView('initial');
+    // setTimeout to ensure state updates before starting
+    setTimeout(() => setView('testing'), 50); 
+  };
   
   if (view === 'testing') {
     if (isLoading) return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
@@ -475,12 +472,7 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
         level={lastTestResult.level}
         questions={questions}
         onBack={() => setView('initial')}
-        onRetake={() => {
-            setLastTestResult(null);
-            setView('initial');
-            // setTimeout to ensure state updates before starting
-            setTimeout(() => setView('testing'), 50); 
-        }}
+        onRetake={handleRetake}
         isAdmin={isAdmin}
     />;
   }
@@ -638,18 +630,14 @@ const TeacherView = () => {
     );
 };
 
-const PageView = ({ user }: { user: User }) => {
+const PageView = ({ user, isAdmin }: { user: User, isAdmin: boolean }) => {
   const { reloadUser } = useAuth();
   
-  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
-
-  // Admin and Teacher both see the TeacherView (student list)
-  if (user.job === 'teacher') {
+  if (user.job === 'teacher' && !isAdmin) {
     return <TeacherView />;
   }
   
-  // Students and Admins see the test-taking view (admin is disabled)
-  return <StudentLevelTestView user={user} reloadUser={reloadUser} />;
+  return <StudentLevelTestView user={user} reloadUser={reloadUser} isAdmin={isAdmin} />;
 }
 
 export default function LevelTestPage() {
@@ -665,7 +653,6 @@ export default function LevelTestPage() {
   }
 
   if (!user) {
-    // This case should ideally not be hit due to layout's protection
     router.replace('/login');
     return null;
   }
@@ -677,12 +664,12 @@ export default function LevelTestPage() {
        <div className="space-y-4 print:hidden">
          <h1 className="text-3xl font-bold tracking-tight">
             <Translatable>
-              {user.job === 'teacher' ? "Student Results" : "Level Test"}
+              {user.job === 'teacher' && !isAdmin ? "Student Results" : "Level Test"}
             </Translatable>
          </h1>
          <p className="text-muted-foreground">
            <Translatable>
-            {user.job === 'teacher' 
+            {user.job === 'teacher' && !isAdmin 
              ? "Review your students' level test performance."
              : "Assess your current English proficiency with our comprehensive test."
             }
@@ -691,11 +678,9 @@ export default function LevelTestPage() {
        </div>
       <div className="mt-6 flex justify-center">
         <div className="w-full max-w-4xl space-y-6">
-            <PageView user={user} />
+            <PageView user={user} isAdmin={isAdmin} />
         </div>
       </div>
     </div>
   );
 }
-
-    
