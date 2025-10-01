@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, CheckSquare } from "lucide-react";
+import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, CheckSquare, Users } from "lucide-react";
 import { Translatable } from "@/components/translatable";
 import { format } from "date-fns";
 
@@ -53,6 +53,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
+    { href: "/users", icon: Users, label: "Users", disabled: !isAdmin },
     { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isAdmin },
     { href: "/learning", icon: BookOpen, label: "Learning", disabled: isAdmin || user?.job === "teacher" },
     { href: "/learning-history", icon: History, label: "Learning History", disabled: isAdmin },
