@@ -12,10 +12,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, PencilLine, Mic, Ear, SpellCheck, BookText } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, PencilLine, Mic, Ear, SpellCheck, BookText, Edit } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp, deleteField } from "firebase/firestore";
+import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp, deleteField, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
@@ -34,45 +34,18 @@ import {
 import { format } from "date-fns";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 
-const questions = [
-  {
-    id: 1,
-    text: "The marketing department will launch ________ new social media campaign next week.",
-    options: [
-      { id: "a", text: "it" },
-      { id: "b", text: "its" },
-      { id: "c", text: "their" },
-      { id: "d", text: "they" },
-    ],
-    answer: "b",
-    explanation: "The correct answer is 'its'. 'Its' is a possessive pronoun used to show that something belongs to 'it' (the marketing department). 'It's' is a contraction of 'it is'. 'Their' is a plural possessive pronoun.",
-  },
-  {
-    id: 2,
-    text: "The company's CEO has implemented the company's ________ procedures for employees in accordance with the Law.",
-    options: [
-      { id: "a", text: "disciplinary" },
-      { id: "b", text: "disciplined" },
-      { id: "c", text: "disciplining" },
-      { id: "d", text: "discipline" },
-    ],
-    answer: "a",
-    explanation: "The correct answer is 'disciplinary'. The adjective 'disciplinary' is needed to describe the noun 'procedures'. 'Discipline' is a noun or verb. 'Disciplined' is a past participle or adjective meaning well-behaved. 'Disciplining' is a present participle.",
-  },
-  {
-    id: 3,
-    text: "Scandinavian inflation has been ________ in the last couple of months and its governments are taking further measures to keep inflation numbers down.",
-    options: [
-      { id: "a", text: "enhanced" },
-      { id: "b", text: "overturned" },
-      { id: "c", text: "subdued" },
-      { id: "d", text: "upturned" },
-    ],
-    answer: "c",
-    explanation: "The correct answer is 'subdued', which means quiet, controlled, or less intense. In this context, it means inflation has been kept at a low level. 'Enhanced' means increased. 'Overturned' and 'upturned' do not fit the context.",
-  },
-];
+
+export interface Question {
+    id: string;
+    text: string;
+    options: { id: string; text: string }[];
+    answer: string;
+    explanation: string;
+    order: number;
+}
 
 const testCategories = [
     {
@@ -119,21 +92,32 @@ const testCategories = [
     },
 ];
 
-const getLevelFromScore = (score: number) => {
-    const percentage = (score / questions.length) * 100;
-    if (percentage < 40) return 'A1';
-    if (percentage < 60) return 'A2';
-    if (percentage < 80) return 'B1';
-    return 'B2';
-};
-
-const TestTaker = ({ onTestComplete, onBack }: { onTestComplete: (answers: Record<number, string>) => void; onBack: () => void; }) => {
-    const [answers, setAnswers] = useState<Record<number, string>>({});
+const TestTaker = ({ 
+    questions, 
+    onTestComplete, 
+    onBack 
+}: { 
+    questions: Question[]; 
+    onTestComplete: (answers: Record<string, string>) => void; 
+    onBack: () => void; 
+}) => {
+    const [answers, setAnswers] = useState<Record<string, string>>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     const { user, reloadUser } = useAuth();
-    const [timeLeft, setTimeLeft] = useState(60);
+    
+    // Timer can be added back if needed. For now, it's removed for simplicity.
+    // const [timeLeft, setTimeLeft] = useState(60 * 10); 
 
+    const getLevelFromScore = (score: number, total: number) => {
+        if (total === 0) return 'A1'; // Avoid division by zero
+        const percentage = (score / total) * 100;
+        if (percentage < 40) return 'A1';
+        if (percentage < 60) return 'A2';
+        if (percentage < 80) return 'B1';
+        return 'B2';
+    };
+    
     const handleSubmit = useCallback(async () => {
         if (isSubmitting) return;
         setIsSubmitting(true);
@@ -145,7 +129,7 @@ const TestTaker = ({ onTestComplete, onBack }: { onTestComplete: (answers: Recor
                 }
             });
 
-            const level = getLevelFromScore(score);
+            const level = getLevelFromScore(score, questions.length);
 
             if (user) {
                 const userDocRef = doc(db, "users", user.uid);
@@ -173,24 +157,9 @@ const TestTaker = ({ onTestComplete, onBack }: { onTestComplete: (answers: Recor
             });
             setIsSubmitting(false);
         }
-    }, [answers, onTestComplete, toast, user, reloadUser, isSubmitting]);
+    }, [answers, onTestComplete, toast, user, reloadUser, isSubmitting, questions]);
 
-    useEffect(() => {
-        if (timeLeft > 0) {
-            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
-            return () => clearTimeout(timer);
-        } else if (!isSubmitting) {
-            handleSubmit();
-        }
-    }, [timeLeft, handleSubmit, isSubmitting]);
-
-    const formatTime = (seconds: number) => {
-        const minutes = Math.floor(seconds / 60);
-        const remainingSeconds = seconds % 60;
-        return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
-    };
-
-    const handleAnswerChange = (questionId: number, value: string) => {
+    const handleAnswerChange = (questionId: string, value: string) => {
         setAnswers(prev => ({ ...prev, [questionId]: value }));
     };
 
@@ -202,7 +171,6 @@ const TestTaker = ({ onTestComplete, onBack }: { onTestComplete: (answers: Recor
                     <CardDescription><Translatable>The test is in progress.</Translatable></CardDescription>
                 </div>
                 <div className="flex items-center gap-4">
-                    <div className="text-2xl font-bold text-primary">{formatTime(timeLeft)}</div>
                     <Button variant="ghost" onClick={onBack}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         <Translatable>Back</Translatable>
@@ -235,19 +203,29 @@ const TestTaker = ({ onTestComplete, onBack }: { onTestComplete: (answers: Recor
 
 interface TestResultViewerProps {
   userForResults: User;
-  answers: Record<number, string>;
+  answers: Record<string, string>;
+  questions: Question[];
   onBack?: () => void;
   onRetake?: () => void;
 }
 
-const TestResultViewer = ({ userForResults, answers, onBack, onRetake }: TestResultViewerProps) => {
+const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake }: TestResultViewerProps) => {
+  const getLevelFromScore = (score: number, total: number) => {
+      if (total === 0) return 'A1';
+      const percentage = (score / total) * 100;
+      if (percentage < 40) return 'A1';
+      if (percentage < 60) return 'A2';
+      if (percentage < 80) return 'B1';
+      return 'B2';
+  };
+  
   const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
-  const userLevel = userForResults.level || getLevelFromScore(score);
+  const userLevel = userForResults.level || getLevelFromScore(score, questions.length);
 
   const testDate = userForResults.levelTest?.date;
   let formattedDate = "";
   if (testDate) {
-    const date = testDate instanceof Timestamp ? testDate.toDate() : new Date(testDate);
+    const date = testDate instanceof Timestamp ? testDate.toDate() : new Date(testDate as any);
     formattedDate = format(date, "yyyy.MM.dd_HH:mm");
   }
 
@@ -332,32 +310,79 @@ const TestResultViewer = ({ userForResults, answers, onBack, onRetake }: TestRes
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
     const [testState, setTestState] = useState<'menu' | 'instructions' | 'taking' | 'results'>('menu');
-    const [lastAnswers, setLastAnswers] = useState<Record<number, string> | null>(null);
+    const [lastAnswers, setLastAnswers] = useState<Record<string, string> | null>(null);
     const { toast } = useToast();
+    const [questions, setQuestions] = useState<Question[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    const fetchQuestions = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+            const querySnapshot = await getDocs(q);
+            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+            setQuestions(fetchedQuestions);
+        } catch (error) {
+            console.error("Error fetching questions:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Could not load test questions."
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    }, [toast]);
 
     useEffect(() => {
+        fetchQuestions();
+    }, [fetchQuestions]);
+
+    useEffect(() => {
+        // Run only once on mount
         if (user?.levelTest?.answers) {
             setLastAnswers(user.levelTest.answers);
         }
     }, []);
 
-    const handleTestComplete = async (answers: Record<number, string>) => {
+    const handleTestComplete = async (answers: Record<string, string>) => {
         setLastAnswers(answers);
         await reloadUser();
         setTestState('results');
     };
     
+    if (isLoading) {
+        return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    }
+
     if (testState === 'results' && user && lastAnswers) {
         return <TestResultViewer 
             userForResults={user} 
             answers={lastAnswers}
+            questions={questions}
             onRetake={() => setTestState('instructions')}
             onBack={() => setTestState('menu')}
              />
     }
     
     if (testState === 'taking') {
-        return <TestTaker onTestComplete={handleTestComplete} onBack={() => setTestState('instructions')} />;
+        if (questions.length === 0) {
+             return (
+                <Card>
+                    <CardHeader>
+                        <CardTitle><Translatable>Reading Level Test</Translatable></CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <p><Translatable>No questions available for the test right now. Please try again later.</Translatable></p>
+                         <Button onClick={() => setTestState('menu')} className="mt-4">
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            <Translatable>Back to Menu</Translatable>
+                        </Button>
+                    </CardContent>
+                </Card>
+             );
+        }
+        return <TestTaker questions={questions} onTestComplete={handleTestComplete} onBack={() => setTestState('instructions')} />;
     }
 
     if (testState === 'instructions') {
@@ -418,8 +443,8 @@ const StudentLevelTestView = () => {
                 const testTaken = isReadingTest && user?.levelTest;
                 const testDate = testTaken && user?.levelTest?.date 
                     ? user.levelTest.date instanceof Timestamp 
-                        ? user.levelTest.date.toDate() 
-                        : new Date(user.levelTest.date)
+                        ? (user.levelTest.date as Timestamp).toDate() 
+                        : new Date(user.levelTest.date as any)
                     : null;
                 const formattedDate = testDate ? format(testDate, "yyyy.MM.dd") : null;
                 const level = testTaken ? user.level : null;
@@ -463,34 +488,44 @@ interface Student extends User {
 
 const TeacherView = () => {
   const [students, setStudents] = useState<Student[]>([]);
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const { toast } = useToast();
+  const router = useRouter();
 
-  const fetchStudents = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const q = query(collection(db, "users"), where("job", "==", "student"));
-      const querySnapshot = await getDocs(q);
-      const studentList = querySnapshot.docs.map(doc => {
+      // Fetch students
+      const studentQuery = query(collection(db, "users"), where("job", "==", "student"));
+      const studentSnapshot = await getDocs(studentQuery);
+      const studentList = studentSnapshot.docs.map(doc => {
           const data = doc.data();
-          if (data.levelTest && data.levelTest.date && !(data.levelTest.date instanceof Date)) {
+          if (data.levelTest && data.levelTest.date && data.levelTest.date.toDate) {
               data.levelTest.date = data.levelTest.date.toDate();
           }
           return { id: doc.id, ...data } as Student
       });
-      setStudents(studentList
-        .sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+      
+      // Fetch questions
+      const questionQuery = query(collection(db, "levelTestQuestions"), orderBy("order"));
+      const questionSnapshot = await getDocs(questionQuery);
+      const questionList = questionSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+
+      setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+      setQuestions(questionList);
+
     } catch (error) {
-      console.error("Error fetching students:", error);
+      console.error("Error fetching data:", error);
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchStudents();
-  }, [fetchStudents]);
+    fetchData();
+  }, [fetchData]);
 
   const handleResetTest = async (studentId: string) => {
     try {
@@ -504,7 +539,7 @@ const TeacherView = () => {
         description: "The student's test results have been reset.",
       });
       setSelectedStudent(null);
-      fetchStudents(); // Refresh the list
+      fetchData(); // Refresh the list
     } catch (error) {
       console.error("Error resetting test:", error);
       toast({
@@ -528,6 +563,7 @@ const TeacherView = () => {
       <TestResultViewer 
         userForResults={selectedStudent} 
         answers={selectedStudent.levelTest?.answers || {}}
+        questions={questions}
         onBack={() => setSelectedStudent(null)}
       />
     )
@@ -542,9 +578,15 @@ const TeacherView = () => {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle><Translatable>Students' Level Test Results</Translatable></CardTitle>
-        <CardDescription><Translatable>Here are the level test results of your students.</Translatable></CardDescription>
+      <CardHeader className="flex flex-row justify-between items-center">
+        <div>
+          <CardTitle><Translatable>Students' Level Test Results</Translatable></CardTitle>
+          <CardDescription><Translatable>Here are the level test results of your students.</Translatable></CardDescription>
+        </div>
+        <Button onClick={() => router.push('/level-test/manage')}>
+          <Edit className="mr-2 h-4 w-4" />
+          <Translatable>Manage Questions</Translatable>
+        </Button>
       </CardHeader>
       <CardContent>
         {students.length > 0 ? (
@@ -623,7 +665,3 @@ export default function LevelTestPage() {
     </div>
   );
 }
-
-    
-
-    
