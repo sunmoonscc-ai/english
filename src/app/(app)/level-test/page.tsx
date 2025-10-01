@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, setDoc, query, orderBy, where } from "firebase/firestore";
+import { collection, getDocs, doc, setDoc, query, orderBy, where, updateDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -40,19 +40,10 @@ export interface Question {
 
 interface TestTakerProps {
   questions: Question[];
-  onTestComplete: (result: { answers: Record<string, string>, score: number, level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' }) => void;
+  onTestComplete: (result: { answers: Record<string, string>, score: number, level: string }) => void;
   user: User;
   reloadUser: () => Promise<void>;
 }
-
-const getLevelFromScore = (score: number, total: number): 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' => {
-  if (total === 0) return 'A1';
-  const percentage = (score / total) * 100;
-  if (percentage < 40) return 'A1';
-  if (percentage < 60) return 'A2';
-  if (percentage < 80) return 'B1';
-  return 'B2';
-};
 
 const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerProps) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -61,6 +52,15 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
   const [timeLeft, setTimeLeft] = useState(30);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
+  
+  const getLevelFromScore = (score: number, total: number): string => {
+    if (total === 0) return 'A1';
+    const percentage = (score / total) * 100;
+    if (percentage < 40) return 'A1';
+    if (percentage < 60) return 'A2';
+    if (percentage < 80) return 'B1';
+    return 'B2';
+  };
 
   const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
@@ -80,14 +80,14 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     try {
       if (user) {
         const userDocRef = doc(db, "users", user.uid);
-        await setDoc(userDocRef, {
+        await updateDoc(userDocRef, {
           level,
           levelTest: {
             answers,
             date: new Date(),
             score,
           }
-        }, { merge: true });
+        });
       }
       
       onTestComplete({ answers, score, level });
@@ -100,7 +100,8 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         title: "An error occurred",
         description: "Failed to submit your test. Please try again.",
       });
-      setIsSubmitting(false);
+    } finally {
+        setIsSubmitting(false);
     }
   }, [isSubmitting, questions, answers, user, onTestComplete, reloadUser, toast]);
 
@@ -132,7 +133,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
@@ -171,11 +172,12 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
             <RadioGroup
               value={answers[currentQuestion.id] || ''}
               onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
+              className="space-y-2"
             >
               {currentQuestion.options.map(opt => (
                 <div key={opt.id} className="flex items-center space-x-2">
                   <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
-                  <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base">{opt.text}</Label>
+                  <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({opt.id}) {opt.text}</Label>
                 </div>
               ))}
             </RadioGroup>
@@ -441,7 +443,10 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
       <CardFooter className="flex-col gap-4">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button size="lg">Start New Test</Button>
+            <Button size="lg" disabled={isLoading || questions.length === 0}>
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                Start New Test
+            </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
@@ -599,12 +604,10 @@ export default function LevelTestPage() {
          </p>
        </div>
       <div className="mt-6 flex justify-center">
-        <div className="w-full max-w-4xl">
+        <div className="w-full max-w-4xl space-y-6">
             <PageView user={user} />
         </div>
       </div>
     </div>
   );
 }
-
-    

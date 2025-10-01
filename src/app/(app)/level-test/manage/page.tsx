@@ -89,7 +89,7 @@ const QuestionForm = ({
       ? {
           ...question,
           passage: question.passage || '',
-          options: question.type === 'multiple-choice' && question.options ? question.options.map(opt => ({ id: opt.id, text: opt.text })) : [
+          options: question.type === 'multiple-choice' && question.options ? question.options : [
             { id: '1', text: '' },
             { id: '2', text: '' },
             { id: '3', text: '' },
@@ -268,9 +268,10 @@ const QuestionForm = ({
                                 render={({ field: optionText }) => (
                                     <FormItem className="flex items-center space-x-3">
                                     <FormControl>
-                                        <RadioGroupItem value={optionField.id} id={optionField.id} />
+                                        <RadioGroupItem value={optionField.id} id={`option-${optionField.id}`} />
                                     </FormControl>
-                                    <Label htmlFor={optionField.id} className="font-normal w-full">
+                                    <Label htmlFor={`option-${optionField.id}`} className="font-normal w-full flex items-center gap-2">
+                                        <span>({optionField.id})</span>
                                         <Input {...optionText} placeholder={`Option ${optionField.id}`} />
                                     </Label>
                                     </FormItem>
@@ -335,6 +336,63 @@ const QuestionForm = ({
   );
 };
 
+const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: { questions: Question[], setEditingQuestion: (q: Question | null) => void, handleDeleteQuestion: (id: string) => void }) => {
+
+    const getCorrectOptionText = (question: Question): string => {
+        if (question.type !== 'multiple-choice') {
+            return question.answer;
+        }
+        const correctOption = question.options.find(opt => opt.id === question.answer);
+        return correctOption ? `(${question.answer}) ${correctOption.text}` : question.answer;
+    };
+
+    return (
+        <ul className="space-y-4">
+        {questions.map((q) => (
+            <li key={q.id} className="rounded-lg border p-4">
+            <div className="flex justify-between items-start">
+                <div className="flex-1">
+                    <p className="font-semibold">{q.order}. {q.text}</p>
+                    <p className="text-sm text-blue-500 font-mono mt-1">[{q.type}]</p>
+                    <p className="text-sm text-green-600 mt-1">
+                        <Translatable>Answer</Translatable>: {getCorrectOptionText(q)}
+                    </p>
+                </div>
+                <div className="flex gap-2 ml-4">
+                <Button variant="outline" size="icon" onClick={() => setEditingQuestion(q)}>
+                    <Edit className="h-4 w-4" />
+                </Button>
+                <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="icon">
+                        <Trash2 className="h-4 w-4" />
+                    </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                        This will permanently delete this question. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => handleDeleteQuestion(q.id)} className="bg-destructive hover:bg-destructive/90">
+                        Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+                </div>
+            </div>
+            </li>
+        ))}
+        {questions.length === 0 && (
+            <p className="text-center text-muted-foreground"><Translatable>No questions found. Add one to get started!</Translatable></p>
+        )}
+        </ul>
+    );
+};
 
 export default function ManageQuestionsPage() {
   const { user, loading } = useAuth();
@@ -378,33 +436,32 @@ export default function ManageQuestionsPage() {
 
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     setIsSaving(true);
-    const batch = writeBatch(db);
+    
+    // Ensure options are correctly formatted for multiple-choice
+    const finalData = { ...data };
+    if (finalData.type === 'multiple-choice') {
+        if (!finalData.options || finalData.options.length !== 4) {
+             finalData.options = [
+                { id: '1', text: finalData.options?.[0]?.text || '' },
+                { id: '2', text: finalData.options?.[1]?.text || '' },
+                { id: '3', text: finalData.options?.[2]?.text || '' },
+                { id: '4', text: finalData.options?.[3]?.text || '' },
+            ];
+        }
+    } else {
+        delete finalData.options;
+    }
+
 
     try {
-      let newOrder = data.order;
-      let affectedQuestions = questions.filter(q => q.id !== questionId);
-      
-      // Reorder other questions if necessary
-      if (affectedQuestions.some(q => q.order === newOrder)) {
-        affectedQuestions.forEach(q => {
-          if(q.order >= newOrder) {
-            const docRef = doc(db, "levelTestQuestions", q.id);
-            batch.update(docRef, { order: q.order + 1 });
-          }
-        });
-      }
-
       if (questionId) {
         const questionDocRef = doc(db, "levelTestQuestions", questionId);
-        batch.update(questionDocRef, data as any);
+        await updateDoc(questionDocRef, finalData as any);
         toast({ title: "Success", description: "Question updated successfully." });
       } else {
-        const newDocRef = doc(collection(db, "levelTestQuestions"));
-        batch.set(newDocRef, data);
+        await addDoc(collection(db, "levelTestQuestions"), finalData);
         toast({ title: "Success", description: "Question added successfully." });
       }
-
-      await batch.commit();
 
       setEditingQuestion(undefined);
       fetchQuestions();
@@ -480,55 +537,14 @@ export default function ManageQuestionsPage() {
           {isLoading ? (
             <Loader2 className="mx-auto h-8 w-8 animate-spin" />
           ) : (
-            <ul className="space-y-4">
-              {questions.map((q) => (
-                <li key={q.id} className="rounded-lg border p-4">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <p className="font-semibold">{q.order}. {q.text}</p>
-                      <p className="text-sm text-blue-500 font-mono mt-1">[{q.type}]</p>
-                      <p className="text-sm text-green-600 mt-1">
-                        <Translatable>Answer</Translatable>: {q.answer}
-                      </p>
-                    </div>
-                    <div className="flex gap-2 ml-4">
-                      <Button variant="outline" size="icon" onClick={() => setEditingQuestion(q)}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="destructive" size="icon">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              This will permanently delete this question. This action cannot be undone.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                            <AlertDialogAction onClick={() => handleDeleteQuestion(q.id)} className="bg-destructive hover:bg-destructive/90">
-                              Delete
-                            </AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </div>
-                </li>
-              ))}
-              {questions.length === 0 && (
-                <p className="text-center text-muted-foreground"><Translatable>No questions found. Add one to get started!</Translatable></p>
-              )}
-            </ul>
+            <QuestionList 
+              questions={questions}
+              setEditingQuestion={setEditingQuestion}
+              handleDeleteQuestion={handleDeleteQuestion}
+            />
           )}
         </CardContent>
       </Card>
     </div>
   );
 }
-
-    
