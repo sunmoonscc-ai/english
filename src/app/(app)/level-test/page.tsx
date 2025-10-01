@@ -616,7 +616,6 @@ export default function LevelTestPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
 
-
   if (loading) {
     return (
       <div className="flex h-full w-full items-center justify-center">
