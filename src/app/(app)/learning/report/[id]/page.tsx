@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { doc, getDoc, DocumentData, updateDoc } from 'firebase/firestore';
@@ -18,9 +18,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil, Printer } from 'lucide-react';
+import { Loader2, ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil, Download } from 'lucide-react';
 import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 type Message = {
   role: 'user' | 'model';
@@ -35,7 +37,10 @@ export default function ReportPage() {
   const [report, setReport] = useState<ConversationReportOutput | null>(null);
   const [conversation, setConversation] = useState<DocumentData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
+
 
   const reportId = params.id as string;
   const studentId = searchParams.get('studentId'); // For teachers viewing student reports
@@ -86,8 +91,25 @@ export default function ReportPage() {
     return report?.feedbackItems.find(item => item.original.toLowerCase() === userMessage.toLowerCase());
   };
   
-  const handlePrint = () => {
-    window.print();
+  const handleDownload = async () => {
+    if (!reportRef.current) return;
+    setIsDownloading(true);
+
+    try {
+      const canvas = await html2canvas(reportRef.current, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'px',
+        format: [canvas.width, canvas.height],
+      });
+      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+      pdf.save('report.pdf');
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   if (isLoading) {
@@ -118,22 +140,21 @@ export default function ReportPage() {
   }
 
   return (
-    <div className="container mx-auto p-4 md:p-8 print:p-0">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between print:hidden">
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="flex items-center justify-between print:hidden mb-6">
             <h1 className="text-3xl font-bold tracking-tight"><Translatable>Conversation Report</Translatable></h1>
             <div className="flex gap-2">
                 <Button variant="outline" onClick={() => router.back()}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     <Translatable>Back</Translatable>
                 </Button>
-                <Button onClick={handlePrint}>
-                    <Printer className="mr-2 h-4 w-4" />
-                    <Translatable>Print Report</Translatable>
+                <Button onClick={handleDownload} disabled={isDownloading}>
+                    {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
+                    <Translatable>Download</Translatable>
                 </Button>
             </div>
         </div>
-
+      <div className="space-y-6" ref={reportRef}>
         <Card className="print:shadow-none print:border-none">
           <CardHeader>
             <CardTitle><Translatable>Overall Feedback</Translatable></CardTitle>

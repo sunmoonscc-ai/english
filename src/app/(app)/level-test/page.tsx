@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw, Printer } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw, Download } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from '@/components/translatable';
@@ -27,6 +27,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 export interface Question {
   id: string;
@@ -229,122 +231,159 @@ interface TestResultViewerProps {
 }
 
 const TestResultViewer = ({ userForResults, answers, score, level, questions, onBack, onRetake, isAdmin }: TestResultViewerProps) => {
-  const handlePrint = () => {
-    window.print();
+  const reportRef = useRef<HTMLDivElement>(null);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  const handleDownload = async () => {
+    if (!reportRef.current) return;
+    setIsDownloading(true);
+
+    try {
+      const canvas = await html2canvas(reportRef.current, {
+        scale: 2,
+        onclone: (document) => {
+          // Find all cards within the cloned document and remove shadows/borders
+          const cards = document.querySelectorAll('.print-card-adjust');
+          cards.forEach(card => {
+            (card as HTMLElement).style.boxShadow = 'none';
+            (card as HTMLElement).style.border = 'none';
+          });
+        }
+      });
+      const imgData = canvas.toDataURL('image/png');
+
+      const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'px',
+        format: [canvas.width, canvas.height],
+      });
+
+      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+      pdf.save('report.pdf');
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   return (
-    <>
-      <Card className="print:shadow-none print:border-none">
-        <CardHeader>
-          <div className="flex justify-between items-start">
-            <div>
-                <CardTitle className="text-3xl"><Translatable>Test Result</Translatable></CardTitle>
-                <CardDescription><Translatable>Here is your performance summary.</Translatable></CardDescription>
+    <div className="space-y-6">
+      <div ref={reportRef} className="space-y-6">
+        <Card className="print-card-adjust">
+          <CardHeader>
+            <div className="flex justify-between items-start">
+              <div>
+                  <CardTitle className="text-3xl"><Translatable>Test Result</Translatable></CardTitle>
+                  <CardDescription><Translatable>Here is your performance summary.</Translatable></CardDescription>
+              </div>
+              <div className="flex gap-2 print:hidden">
+                   <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> Back</Button>
+                   {!isAdmin && <Button onClick={onRetake}><RotateCcw className="mr-2"/> Retake Test</Button>}
+                   <Button variant="outline" onClick={handleDownload} disabled={isDownloading}>
+                     {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
+                     Download
+                   </Button>
+              </div>
             </div>
-            <div className="flex gap-2 print:hidden">
-                 <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> Back</Button>
-                 {!isAdmin && <Button onClick={onRetake}><RotateCcw className="mr-2"/> Retake Test</Button>}
-                 <Button variant="outline" onClick={handlePrint}><Printer className="mr-2"/> Print</Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Score</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-4xl font-bold">{score} / {questions.length}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg text-muted-foreground"><Translatable>Estimated Level</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-4xl font-bold text-primary">{level}</p>
+                </CardContent>
+              </Card>
+               <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Name</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-2xl font-bold truncate">{userForResults.displayName}</p>
+                </CardContent>
+              </Card>
             </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Score</Translatable></CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-4xl font-bold">{score} / {questions.length}</p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground"><Translatable>Estimated Level</Translatable></CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-4xl font-bold text-primary">{level}</p>
-              </CardContent>
-            </Card>
-             <Card>
-              <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Name</Translatable></CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-2xl font-bold truncate">{userForResults.displayName}</p>
-              </CardContent>
-            </Card>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
-      <Card className="print:shadow-none print:border-none">
-        <CardHeader>
-            <CardTitle><Translatable>Detailed Review</Translatable></CardTitle>
-            <CardDescription><Translatable>Review each question to understand your mistakes.</Translatable></CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-8">
-            {questions.map((q) => {
-                const userAnswer = (answers[q.id] || "").trim().toLowerCase();
-                const isCorrect = userAnswer === (q.answer || "").trim().toLowerCase();
+        <Card className="print-card-adjust">
+          <CardHeader>
+              <CardTitle><Translatable>Detailed Review</Translatable></CardTitle>
+              <CardDescription><Translatable>Review each question to understand your mistakes.</Translatable></CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-8">
+              {questions.map((q) => {
+                  const userAnswer = (answers[q.id] || "").trim().toLowerCase();
+                  const isCorrect = userAnswer === (q.answer || "").trim().toLowerCase();
 
-                return (
-                    <div key={q.id}>
-                        {q.passage && (
-                            <div className="mb-4 p-4 border rounded-md bg-muted text-muted-foreground">
-                                <p className="whitespace-pre-wrap">{q.passage}</p>
-                            </div>
-                        )}
-                        <div className="flex items-start gap-4">
-                            <div className={`mt-1 ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
-                                {isCorrect ? <CheckCircle2 /> : <XCircle />}
-                            </div>
-                            <div className="flex-1">
-                                <p className="font-semibold text-lg">{q.order}. {q.text}</p>
-                                {q.type === 'multiple-choice' ? (
-                                    <div className="space-y-2 mt-2">
-                                        {q.options.map((opt, index) => {
-                                            const isUserChoice = userAnswer === opt.id.toLowerCase();
-                                            const isAnswer = q.answer.toLowerCase() === opt.id.toLowerCase();
-                                            let stateClass = "";
-                                            if (isUserChoice && !isCorrect) stateClass = "text-red-600 font-bold";
-                                            else if (isAnswer) stateClass = "text-green-600 font-bold";
-                                            
-                                            return (
-                                                <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
-                                                    {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
-                                                    <span>({index + 1}) {opt.text}</span>
-                                                </div>
-                                            )
-                                        })}
-                                    </div>
-                                ) : (
-                                    <div className="space-y-2 text-sm mt-2">
-                                        <div className={`flex items-center gap-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
-                                            {isCorrect ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-                                            <div><span className="font-bold">Your Answer:</span> {userAnswer || <span className="italic">No answer</span>}</div>
-                                        </div>
-                                        {!isCorrect && (
-                                            <div className="flex items-center gap-2 text-green-600">
-                                                <CheckCircle2 className="h-4 w-4" />
-                                                <div><span className="font-bold">Correct Answer:</span> {q.answer}</div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-md">
-                                    <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/><Translatable>Explanation</Translatable></h4>
-                                    <p className="mt-2 whitespace-pre-wrap">{q.explanation}</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                );
-            })}
-        </CardContent>
-      </Card>
-    </>
+                  return (
+                      <div key={q.id}>
+                          {q.passage && (
+                              <div className="mb-4 p-4 border rounded-md bg-muted text-muted-foreground">
+                                  <p className="whitespace-pre-wrap">{q.passage}</p>
+                              </div>
+                          )}
+                          <div className="flex items-start gap-4">
+                              <div className={`mt-1 ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
+                                  {isCorrect ? <CheckCircle2 /> : <XCircle />}
+                              </div>
+                              <div className="flex-1">
+                                  <p className="font-semibold text-lg">{q.order}. {q.text}</p>
+                                  {q.type === 'multiple-choice' ? (
+                                      <div className="space-y-2 mt-2">
+                                          {q.options.map((opt, index) => {
+                                              const isUserChoice = userAnswer === opt.id.toLowerCase();
+                                              const isAnswer = q.answer.toLowerCase() === opt.id.toLowerCase();
+                                              let stateClass = "";
+                                              if (isUserChoice && !isCorrect) stateClass = "text-red-600 font-bold";
+                                              else if (isAnswer) stateClass = "text-green-600 font-bold";
+                                              
+                                              return (
+                                                  <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
+                                                      {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
+                                                      <span>({index + 1}) {opt.text}</span>
+                                                  </div>
+                                              )
+                                          })}
+                                      </div>
+                                  ) : (
+                                      <div className="space-y-2 text-sm mt-2">
+                                          <div className={`flex items-center gap-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+                                              {isCorrect ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                                              <div><span className="font-bold">Your Answer:</span> {userAnswer || <span className="italic">No answer</span>}</div>
+                                          </div>
+                                          {!isCorrect && (
+                                              <div className="flex items-center gap-2 text-green-600">
+                                                  <CheckCircle2 className="h-4 w-4" />
+                                                  <div><span className="font-bold">Correct Answer:</span> {q.answer}</div>
+                                              </div>
+                                          )}
+                                      </div>
+                                  )}
+                                  <div className="mt-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-md">
+                                      <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/><Translatable>Explanation</Translatable></h4>
+                                      <p className="mt-2 whitespace-pre-wrap">{q.explanation}</p>
+                                  </div>
+                              </div>
+                          </div>
+                      </div>
+                  );
+              })}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 };
 
@@ -404,12 +443,8 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
     }
   };
 
-  const handleTestComplete = useCallback((result: { answers: Record<string, string>, score: number, level: any }) => {
-    setLastTestResult({
-      answers: result.answers,
-      score: result.score,
-      level: result.level,
-    });
+  const handleTestComplete = useCallback((result: { answers: Record<string, string>, score: number, level: string }) => {
+    setLastTestResult(result);
     setView('results');
   }, []);
 
@@ -626,13 +661,14 @@ export default function LevelTestPage() {
 
   if (!user) {
     // This case should ideally not be hit due to layout's protection
+    router.replace('/login');
     return null;
   }
   
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
   return (
-    <div className="container mx-auto p-4 md:p-8 print:p-0">
+    <div className="container mx-auto p-4 md:p-8">
        <div className="space-y-4 print:hidden">
          <h1 className="text-3xl font-bold tracking-tight">
             <Translatable>
