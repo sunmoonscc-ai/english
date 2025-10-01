@@ -34,16 +34,20 @@ export default function RetakeRequestsPage() {
     if (!isAdmin) return;
     setIsLoading(true);
     try {
+      // Query without ordering first to avoid composite index requirement
       const q = query(
         collection(db, "users"),
-        where("retakeRequestStatus", "==", "pending"),
-        orderBy("retakeRequestDate", "desc")
+        where("retakeRequestStatus", "==", "pending")
       );
       const querySnapshot = await getDocs(q);
-      const fetchedRequests = querySnapshot.docs.map(doc => ({
+      let fetchedRequests = querySnapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       } as Request));
+
+      // Sort manually in the client-side
+      fetchedRequests.sort((a, b) => b.requestDate.toMillis() - a.requestDate.toMillis());
+
       setRequests(fetchedRequests);
     } catch (error) {
       console.error("Error fetching retake requests:", error);
@@ -98,7 +102,7 @@ export default function RetakeRequestsPage() {
     }
   };
 
-  if (loading || !isAdmin) {
+  if (loading || (!isAdmin && !loading)) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
