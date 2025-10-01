@@ -134,7 +134,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
@@ -175,10 +175,10 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
               onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
               className="space-y-2"
             >
-              {currentQuestion.options.map(opt => (
+              {currentQuestion.options.map((opt, index) => (
                 <div key={opt.id} className="flex items-center space-x-2">
                   <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
-                  <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({opt.id}) {opt.text}</Label>
+                  <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({index + 1}) {opt.text}</Label>
                 </div>
               ))}
             </RadioGroup>
@@ -295,7 +295,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                                 <p className="font-semibold text-lg">{q.text}</p>
                                 {q.type === 'multiple-choice' ? (
                                     <div className="space-y-2 mt-2">
-                                        {q.options.map(opt => {
+                                        {q.options.map((opt, index) => {
                                             const isUserChoice = userAnswer === opt.id;
                                             const isAnswer = q.answer === opt.id;
                                             let stateClass = "";
@@ -306,7 +306,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                                             return (
                                                 <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
                                                     {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
-                                                    <span>({opt.id}) {opt.text}</span>
+                                                    <span>({index + 1}) {opt.text}</span>
                                                 </div>
                                             )
                                         })}

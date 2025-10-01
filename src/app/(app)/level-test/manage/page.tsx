@@ -265,17 +265,19 @@ const QuestionForm = ({
                                 key={optionField.id}
                                 control={form.control}
                                 name={`options.${index}.text`}
-                                render={({ field: optionText }) => (
+                                render={({ field: optionText }) => {
+                                    const optionValue = String(index + 1);
+                                    return (
                                     <FormItem className="flex items-center space-x-3">
-                                    <FormControl>
-                                        <RadioGroupItem value={optionField.id} id={`option-${optionField.id}`} />
-                                    </FormControl>
-                                    <Label htmlFor={`option-${optionField.id}`} className="font-normal w-full flex items-center gap-2">
-                                        <span>({optionField.id})</span>
-                                        <Input {...optionText} placeholder={`Option ${optionField.id}`} />
-                                    </Label>
+                                        <FormControl>
+                                            <RadioGroupItem value={optionValue} id={`option-${optionValue}`} />
+                                        </FormControl>
+                                        <Label htmlFor={`option-${optionValue}`} className="font-normal w-full flex items-center gap-2">
+                                            <span>({optionValue})</span>
+                                            <Input {...optionText} placeholder={`Option ${optionValue}`} />
+                                        </Label>
                                     </FormItem>
-                                )}
+                                )}}
                                 />
                             ))}
                             </RadioGroup>
@@ -438,16 +440,14 @@ export default function ManageQuestionsPage() {
     setIsSaving(true);
     
     // Ensure options are correctly formatted for multiple-choice
-    const finalData = { ...data };
+    const finalData: any = { ...data };
     if (finalData.type === 'multiple-choice') {
-        if (!finalData.options || finalData.options.length !== 4) {
-             finalData.options = [
-                { id: '1', text: finalData.options?.[0]?.text || '' },
-                { id: '2', text: finalData.options?.[1]?.text || '' },
-                { id: '3', text: finalData.options?.[2]?.text || '' },
-                { id: '4', text: finalData.options?.[3]?.text || '' },
-            ];
-        }
+        finalData.options = [
+            { id: '1', text: finalData.options?.[0]?.text || '' },
+            { id: '2', text: finalData.options?.[1]?.text || '' },
+            { id: '3', text: finalData.options?.[2]?.text || '' },
+            { id: '4', text: finalData.options?.[3]?.text || '' },
+        ];
     } else {
         delete finalData.options;
     }
@@ -456,7 +456,7 @@ export default function ManageQuestionsPage() {
     try {
       if (questionId) {
         const questionDocRef = doc(db, "levelTestQuestions", questionId);
-        await updateDoc(questionDocRef, finalData as any);
+        await updateDoc(questionDocRef, finalData);
         toast({ title: "Success", description: "Question updated successfully." });
       } else {
         await addDoc(collection(db, "levelTestQuestions"), finalData);
