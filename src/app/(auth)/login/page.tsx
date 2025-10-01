@@ -65,14 +65,13 @@ export default function LoginPage() {
       });
       router.push("/dashboard");
     } catch (error) {
+      hideLoading();
       toast({
         variant: "destructive",
         title: "Login Failed",
         description: "Please check your email and password.",
       });
       setIsSubmitting(false);
-    } finally {
-        hideLoading();
     }
   }
 

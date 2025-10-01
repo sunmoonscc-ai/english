@@ -98,14 +98,13 @@ export default function SignupPage() {
       });
       router.push("/dashboard");
     } catch (error: any) {
+      hideLoading();
       toast({
         variant: "destructive",
         title: "Signup Failed",
         description: error.message || "An unexpected error occurred.",
       });
       setIsSubmitting(false);
-    } finally {
-        hideLoading();
     }
   }
 
