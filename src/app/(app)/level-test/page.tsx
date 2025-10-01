@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, setDoc, query, where, orderBy, getDoc } from "firebase/firestore";
+import { collection, getDocs, doc, setDoc, query, orderBy, where } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -25,128 +25,554 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-// ... (불필요한 import/부분 생략)
-
-function getCorrectOptionId(q: Question): string {
-  for (const opt of q.options) {
-      if (q.answer.trim() === opt.id.trim()) return opt.id;
-      if (q.answer.trim() === opt.text.trim()) return opt.id;
-  }
-  return q.answer.trim();
+export interface Question {
+  id: string;
+  passage?: string;
+  text: string;
+  type: 'multiple-choice' | 'short-answer';
+  options: { id: string, text: string }[];
+  answer: string;
+  explanation: string;
+  order: number;
 }
 
-// ... TestTaker 컴포넌트 내부
-const handleSubmit = useCallback(async () => {
-  if (isSubmitting) return;
-  setIsSubmitting(true);
-  if (timerRef.current) clearInterval(timerRef.current);
+interface TestTakerProps {
+  questions: Question[];
+  onTestComplete: (result: { answers: Record<string, string>, score: number, level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' }) => void;
+  user: User;
+  reloadUser: () => Promise<void>;
+}
 
-  try {
+const getLevelFromScore = (score: number, total: number): 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' => {
+  const percentage = (score / total) * 100;
+  if (percentage < 40) return 'A1';
+  if (percentage < 60) return 'A2';
+  if (percentage < 80) return 'B1';
+  return 'B2';
+};
+
+const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerProps) => {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(30);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const { toast } = useToast();
+
+  const handleSubmit = useCallback(async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    try {
       let score = 0;
       questions.forEach(q => {
-          const userAnswer = answers[q.id];
-          if (q.type === "multiple-choice") {
-              // 객관식은 always id로 비교
-              const correctId = getCorrectOptionId(q);
-              if (userAnswer && userAnswer.trim() === correctId) {
-                  score++;
-              }
-          } else {
-              // 주관식은 text 비교(기존 방식대로)
-              if (userAnswer && userAnswer.trim() === q.answer.trim()) {
-                  score++;
-              }
+        const userAnswer = answers[q.id];
+        if (userAnswer) {
+          if (userAnswer.trim() === q.answer.trim()) {
+            score++;
           }
+        }
       });
 
       const level = getLevelFromScore(score, questions.length);
 
       if (user) {
-          const userDocRef = doc(db, "users", user.uid);
-          await setDoc(userDocRef, { 
-            level,
-            levelTest: {
-              answers,
-              date: new Date(),
-              score,
-            }
-          }, { merge: true });
+        const userDocRef = doc(db, "users", user.uid);
+        await setDoc(userDocRef, {
+          level,
+          levelTest: {
+            answers,
+            date: new Date(),
+            score,
+          }
+        }, { merge: true });
       }
-      
-      onTestComplete({answers, score, level});
+
+      onTestComplete({ answers, score, level });
       await reloadUser();
 
-  } catch (error) {
+    } catch (error) {
       console.error("Level test submission failed:", error);
       toast({
-          variant: "destructive",
-          title: "An error occurred",
-          description: "Failed to submit your test. Please try again.",
+        variant: "destructive",
+        title: "An error occurred",
+        description: "Failed to submit your test. Please try again.",
       });
       setIsSubmitting(false);
-  }
-}, [answers, onTestComplete, toast, user, reloadUser, isSubmitting, questions]);
+    }
+  }, [answers, onTestComplete, toast, user, reloadUser, isSubmitting, questions]);
 
-// ... (중간 생략, TestResultViewer 부분에서도 동일하게 정답 인식 함수 활용)
-const TestResultViewer = ({ userForResults, answers, score, level, questions, onBack, onRetake }: TestResultViewerProps) => {
-// ...
-return (
-  <>
-    {/* ... */}
-    <CardContent className="space-y-8">
-      {questions.map((q) => {
-        const userAnswer = answers[q.id];
-        let isCorrect = false;
-        if (q.type === "multiple-choice") {
-          const correctId = getCorrectOptionId(q);
-          isCorrect = userAnswer && userAnswer.trim() === correctId;
-        } else {
-          isCorrect = userAnswer && userAnswer.trim() === q.answer.trim();
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current!);
+          handleSubmit();
+          return 0;
         }
-        // ... 나머지는 그대로
-        return (
-          <div key={q.id}>
-            {/* ...중략... */}
-            {q.type === 'multiple-choice' ? (
-                <div className="space-y-2">
-                {q.options.map(opt => {
-                    const correctId = getCorrectOptionId(q);
-                    const isUserChoice = userAnswer === opt.id;
-                    const isAnswer = correctId === opt.id;
-                    let stateClass = "";
-                    if (isUserChoice && !isCorrect) stateClass = "text-red-600";
-                    if (isAnswer) stateClass = "text-green-600";
-                    return (
-                        <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
-                        {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
-                        <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) {opt.text}</span>
-                        </div>
-                    )
-                })}
-                </div>
-            ) : (
-                // ...이하 생략(주관식은 기존과 동일)
-                <div className="space-y-2 text-sm">
-                    <div className={`flex items-center gap-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
-                        {isCorrect ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-                        <div><span className="font-bold">Your Answer:</span> {userAnswer || <span className="italic">No answer</span>}</div>
-                    </div>
-                    {!isCorrect && (
-                        <div className="flex items-center gap-2 text-green-600">
-                            <CheckCircle2 className="h-4 w-4" />
-                            <div><span className="font-bold">Correct Answer:</span> {q.answer}</div>
-                        </div>
-                    )}
-                </div>
-            )}
-            {/* ...중략... */}
-          </div>
-        );
-      })}
-    </CardContent>
-    {/* ... */}
-  </>
-);
-};
-// ... 나머지는 기존과 동일
+        return prev - 1;
+      });
+    }, 1000);
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [handleSubmit]);
 
+  const handleAnswerChange = (questionId: string, answer: string) => {
+    setAnswers(prev => ({ ...prev, [questionId]: answer }));
+  };
+
+  const handleNext = () => {
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex(prev => prev + 1);
+    }
+  };
+
+  const handlePrev = () => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(prev => prev - 1);
+    }
+  };
+
+  const currentQuestion = questions[currentQuestionIndex];
+  const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
+  
+  const timerColor = timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500';
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex justify-between items-center mb-4">
+          <CardTitle>Level Test</CardTitle>
+          <div className={`text-lg font-bold ${timerColor}`}>
+            Time Left: {timeLeft}s
+          </div>
+        </div>
+        <Progress value={progress} />
+        <CardDescription>
+          Question {currentQuestionIndex + 1} of {questions.length}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="min-h-[300px]">
+        {currentQuestion.passage && (
+            <div className="mb-4 p-4 border rounded-md bg-muted text-muted-foreground">
+                <p className="whitespace-pre-wrap">{currentQuestion.passage}</p>
+            </div>
+        )}
+        <p className="text-lg font-semibold mb-4">{currentQuestion.text}</p>
+        <RadioGroup
+          value={answers[currentQuestion.id] || ''}
+          onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
+        >
+          {currentQuestion.options.map(opt => (
+            <div key={opt.id} className="flex items-center space-x-2">
+              <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
+              <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base">{opt.text}</Label>
+            </div>
+          ))}
+        </RadioGroup>
+      </CardContent>
+      <CardFooter className="flex justify-between">
+        <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
+          Previous
+        </Button>
+        {currentQuestionIndex < questions.length - 1 ? (
+          <Button onClick={handleNext}>Next</Button>
+        ) : (
+          <Button onClick={handleSubmit} disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Submit
+          </Button>
+        )}
+      </CardFooter>
+    </Card>
+  );
+};
+
+
+interface TestResultViewerProps {
+  userForResults: User;
+  answers: Record<string, string>;
+  score: number;
+  level: string;
+  questions: Question[];
+  onBack: () => void;
+  onRetake: () => void;
+}
+
+const TestResultViewer = ({ userForResults, answers, score, level, questions, onBack, onRetake }: TestResultViewerProps) => {
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <div className="flex justify-between items-start">
+            <div>
+                <CardTitle className="text-3xl">Test Result</CardTitle>
+                <CardDescription>Here is your performance summary.</CardDescription>
+            </div>
+            <div className="flex gap-2">
+                 <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> Back</Button>
+                 <Button onClick={onRetake}><RotateCcw className="mr-2"/> Retake Test</Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg text-muted-foreground">Your Score</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-4xl font-bold">{score} / {questions.length}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg text-muted-foreground">Estimated Level</CardTitle>
+              </Header>
+              <CardContent>
+                <p className="text-4xl font-bold text-primary">{level}</p>
+              </CardContent>
+            </Card>
+             <Card>
+              <CardHeader>
+                <CardTitle className="text-lg text-muted-foreground">Your Name</CardTitle>
+              </Header>
+              <CardContent>
+                <p className="text-2xl font-bold truncate">{userForResults.displayName}</p>
+              </CardContent>
+            </Card>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+            <CardTitle>Detailed Review</CardTitle>
+            <CardDescription>Review each question to understand your mistakes.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-8">
+            {questions.map((q) => {
+                const userAnswer = answers[q.id];
+                const isCorrect = userAnswer ? userAnswer.trim() === q.answer.trim() : false;
+
+                return (
+                    <div key={q.id}>
+                        {q.passage && (
+                            <div className="mb-4 p-4 border rounded-md bg-muted text-muted-foreground">
+                                <p className="whitespace-pre-wrap">{q.passage}</p>
+                            </div>
+                        )}
+                        <div className="flex items-start gap-4">
+                            <div className={`mt-1 ${isCorrect ? 'text-green-500' : 'text-red-500'}`}>
+                                {isCorrect ? <CheckCircle2 /> : <XCircle />}
+                            </div>
+                            <div className="flex-1">
+                                <p className="font-semibold text-lg">{q.text}</p>
+                                {q.type === 'multiple-choice' ? (
+                                    <div className="space-y-2 mt-2">
+                                        {q.options.map(opt => {
+                                            const isUserChoice = userAnswer === opt.id;
+                                            const isAnswer = q.answer === opt.id;
+                                            let stateClass = "";
+                                            if (isUserChoice && !isCorrect) stateClass = "text-red-600 font-bold";
+                                            else if (isAnswer) stateClass = "text-green-600 font-bold";
+                                            else if (isUserChoice) stateClass = "font-semibold";
+
+                                            return (
+                                                <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
+                                                    {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
+                                                    <span>({opt.id}) {opt.text}</span>
+                                                </div>
+                                            )
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2 text-sm mt-2">
+                                        <div className={`flex items-center gap-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+                                            {isCorrect ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                                            <div><span className="font-bold">Your Answer:</span> {userAnswer || <span className="italic">No answer</span>}</div>
+                                        </div>
+                                        {!isCorrect && (
+                                            <div className="flex items-center gap-2 text-green-600">
+                                                <CheckCircle2 className="h-4 w-4" />
+                                                <div><span className="font-bold">Correct Answer:</span> {q.answer}</div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-md">
+                                    <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/>Explanation</h4>
+                                    <p className="mt-2 whitespace-pre-wrap">{q.explanation}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })}
+        </CardContent>
+      </Card>
+    </>
+  );
+};
+
+const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: () => Promise<void> }) => {
+  const [view, setView] = useState<'initial' | 'testing' | 'results'>('initial');
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [lastTestResult, setLastTestResult] = useState<{ answers: Record<string, string>, score: number, level: string } | null>(null);
+  const { toast } = useToast();
+
+  const fetchQuestions = async () => {
+    setIsLoading(true);
+    try {
+      const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+      const querySnapshot = await getDocs(q);
+      const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+      setQuestions(fetchedQuestions);
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not load test questions. Please try again later."
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleStartTest = async () => {
+    await fetchQuestions();
+    setView('testing');
+  };
+
+  const handleTestComplete = (result: { answers: Record<string, string>, score: number, level: any }) => {
+    setLastTestResult({
+      answers: result.answers,
+      score: result.score,
+      level: result.level,
+    });
+    setView('results');
+  };
+
+  const handleViewLastResult = async () => {
+    if (user.levelTest && user.levelTest.answers) {
+      await fetchQuestions();
+      setLastTestResult({
+        answers: user.levelTest.answers,
+        score: user.levelTest.score ?? 0,
+        level: user.level ?? 'N/A',
+      });
+      setView('results');
+    }
+  };
+  
+  if (view === 'testing') {
+    if (isLoading) return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return <TestTaker questions={questions} onTestComplete={handleTestComplete} user={user} reloadUser={reloadUser} />;
+  }
+
+  if (view === 'results' && lastTestResult && questions.length > 0) {
+    return <TestResultViewer 
+        userForResults={user} 
+        answers={lastTestResult.answers}
+        score={lastTestResult.score}
+        level={lastTestResult.level}
+        questions={questions}
+        onBack={() => setView('initial')}
+        onRetake={() => {
+            setView('initial');
+            handleStartTest();
+        }}
+    />;
+  }
+
+  return (
+    <Card className="text-center">
+      <CardHeader>
+        <BrainCircuit className="mx-auto h-16 w-16 text-primary" />
+        <CardTitle className="text-3xl">English Level Test</CardTitle>
+        <CardDescription>
+          Assess your current English proficiency with our comprehensive test.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <p className="text-muted-foreground">
+          The test consists of {questions.length > 0 ? questions.length : 'several'} multiple-choice questions and will help determine your CEFR level.
+        </p>
+        {user.level && (
+            <div className="mt-4">
+                <p>Your last recorded level is: <span className="font-bold text-primary text-xl">{user.level}</span></p>
+            </div>
+        )}
+      </CardContent>
+      <CardFooter className="flex-col gap-4">
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button size="lg">Start New Test</Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you sure you want to start a new test?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Starting a new test will overwrite your previous level test results.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleStartTest}>Continue</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        {user.levelTest && (
+            <Button variant="secondary" onClick={handleViewLastResult}>View Last Result</Button>
+        )}
+      </CardFooter>
+    </Card>
+  );
+};
+
+
+const TeacherView = () => {
+    const [view, setView] = useState<'results' | 'manage'>('results');
+    const [students, setStudents] = useState<User[]>([]);
+    const [selectedStudent, setSelectedStudent] = useState<User | null>(null);
+    const [questions, setQuestions] = useState<Question[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const fetchData = useCallback(async () => {
+      setLoading(true);
+      try {
+        // Fetch students
+        const studentQuery = query(collection(db, "users"), where("job", "==", "student"));
+        const studentSnapshot = await getDocs(studentQuery);
+        const studentList = studentSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                ...data,
+                uid: doc.id,
+            } as User;
+        }).sort((a,b) => (a.displayName || "").localeCompare(b.displayName || ""));
+        setStudents(studentList);
+
+        // Fetch questions
+        const questionQuery = query(collection(db, "levelTestQuestions"), orderBy("order"));
+        const questionSnapshot = await getDocs(questionQuery);
+        const questionList = questionSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+        setQuestions(questionList);
+
+      } catch (error) {
+        console.error("Error fetching data for teacher view:", error);
+      } finally {
+        setLoading(false);
+      }
+    }, []);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+    if (loading) {
+        return <div className="flex justify-center items-center h-full"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    }
+
+    if (selectedStudent && selectedStudent.levelTest) {
+        return <TestResultViewer 
+            userForResults={selectedStudent} 
+            answers={selectedStudent.levelTest.answers}
+            score={selectedStudent.levelTest.score || 0}
+            level={selectedStudent.level || 'N/A'}
+            questions={questions}
+            onBack={() => setSelectedStudent(null)}
+            onRetake={() => alert("Teachers cannot retake tests for students.")}
+        />;
+    }
+
+    return (
+        <Card>
+            <CardHeader className="flex flex-row justify-between items-center">
+                <div>
+                    <CardTitle>Students' Level Test Results</CardTitle>
+                    <CardDescription>View the test results of your students.</CardDescription>
+                </div>
+                <Button onClick={() => window.location.href = '/level-test/manage'}>Manage Questions</Button>
+            </CardHeader>
+            <CardContent>
+                {students.length > 0 ? (
+                    <ul className="space-y-2">
+                        {students.map(student => (
+                            <li key={student.uid} className="flex justify-between items-center p-3 border rounded-lg">
+                                <div className="flex items-center gap-4">
+                                    <UserIcon />
+                                    <div>
+                                        <p className="font-semibold">{student.displayName}</p>
+                                        <p className="text-sm text-muted-foreground">{student.email}</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-center gap-4">
+                                     <div className="text-center">
+                                        <p className="font-bold text-lg text-primary">{student.level || 'N/A'}</p>
+                                        <p className="text-xs text-muted-foreground">Level</p>
+                                    </div>
+                                    <div className="text-center">
+                                        <p className="font-bold text-lg">{student.levelTest?.score ?? '-'}</p>
+                                        <p className="text-xs text-muted-foreground">Score</p>
+                                    </div>
+                                    <Button variant="outline" size="sm" onClick={() => setSelectedStudent(student)} disabled={!student.levelTest}>
+                                        View Details
+                                    </Button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="text-center text-muted-foreground">No students found.</p>
+                )}
+            </CardContent>
+        </Card>
+    );
+};
+
+const PageView = ({ user }: { user: User }) => {
+  const { reloadUser } = useAuth();
+  if (user.job === 'teacher') {
+    return <TeacherView />;
+  }
+  return <StudentLevelTestView user={user} reloadUser={reloadUser} />;
+}
+
+export default function LevelTestPage() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    // This case should ideally not be hit due to layout's protection
+    return null;
+  }
+  
+  return (
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="space-y-4">
+        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test</Translatable></h1>
+        <p className="text-muted-foreground">
+          <Translatable>
+            Choose a category to test your English skills.
+          </Translatable>
+        </p>
+      </div>
+      <div className="mt-6 flex justify-center">
+        <div className="w-full max-w-4xl">
+            <PageView user={user} />
+        </div>
+      </div>
+    </div>
+  );
+}
