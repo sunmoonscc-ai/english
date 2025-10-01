@@ -243,9 +243,8 @@ export default function RolePlayingPage() {
                 </CardContent>
                 <CardFooter className="border-t p-4 md:p-6">
                     <div className="flex w-full items-center space-x-2">
-                         <Button onClick={finishConversation} variant="destructive" size="icon" disabled={isSending}>
-                            <Square className="h-4 w-4" />
-                            <span className="sr-only">Finish Conversation</span>
+                         <Button onClick={finishConversation} variant="destructive" disabled={isSending}>
+                            <Translatable>Finish.</Translatable>
                         </Button>
                         <Input
                             type="text"
