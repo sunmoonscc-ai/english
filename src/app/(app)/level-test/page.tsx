@@ -127,10 +127,11 @@ const TestTaker = ({
         try {
             let score = 0;
             questions.forEach(q => {
-                const userAnswer = answers[q.id]?.trim().toLowerCase();
-                const correctAnswer = q.answer.trim().toLowerCase();
-                if (userAnswer && userAnswer === correctAnswer) {
-                    score++;
+                const userAnswer = answers[q.id];
+                if (userAnswer) {
+                   if (userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
+                        score++;
+                    }
                 }
             });
 
@@ -260,9 +261,8 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
   
   let score = 0;
     questions.forEach(q => {
-        const userAnswer = answers[q.id]?.trim().toLowerCase();
-        const correctAnswer = q.answer.trim().toLowerCase();
-        if (userAnswer && userAnswer === correctAnswer) {
+        const userAnswer = answers[q.id];
+        if (userAnswer && userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
             score++;
         }
     });
@@ -410,7 +410,7 @@ const StudentLevelTestView = () => {
         setLastAnswers(user.levelTest.answers);
         setTestState('results');
       }
-    }, [user]);
+    }, [user?.levelTest]);
 
     const handleTestComplete = async (answers: Record<string, string>) => {
         setLastAnswers(answers);
@@ -737,3 +737,4 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
