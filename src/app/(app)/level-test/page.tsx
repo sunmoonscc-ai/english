@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -35,6 +34,7 @@ import {
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import { Translatable } from "@/components/translatable";
 
 
 export interface Question {
@@ -408,9 +408,10 @@ const StudentLevelTestView = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.uid, questions.length, user?.levelTest]);
 
-    const handleTestComplete = (result: TestResult) => {
+    const handleTestComplete = async (result: TestResult) => {
         setLastTestResult(result);
         setTestState('results');
+        await reloadUser();
     };
     
     if (isLoading) {
@@ -745,3 +746,5 @@ export default function LevelTestPage() {
   );
 }
 
+
+    
