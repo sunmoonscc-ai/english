@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -31,6 +30,8 @@ import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import Loading from "@/app/(app)/loading";
+import { useState } from "react";
+import { Translatable } from "@/components/translatable";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -54,6 +55,7 @@ const formSchema = z.object({
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -64,9 +66,8 @@ export default function SignupPage() {
     },
   });
 
-  const { isSubmitting } = form.formState;
-
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
@@ -75,18 +76,17 @@ export default function SignupPage() {
       );
       const user = userCredential.user;
 
-      // Update user profile
       await updateProfile(user, {
         displayName: values.name,
       });
 
-      // Create user document in Firestore
       await setDoc(doc(db, "users", user.uid), {
         uid: user.uid,
         displayName: values.name,
         email: values.email,
         job: values.job,
         createdAt: Timestamp.now(),
+        retakeRequestStatus: 'none',
       });
       
       toast({
@@ -100,6 +100,7 @@ export default function SignupPage() {
         title: "Signup Failed",
         description: error.message || "An unexpected error occurred.",
       });
+      setIsSubmitting(false);
     }
   }
 
@@ -110,9 +111,9 @@ export default function SignupPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">Sign Up</CardTitle>
+        <CardTitle className="text-2xl"><Translatable>Sign Up</Translatable></CardTitle>
         <CardDescription>
-          Create an account to start your learning journey
+          <Translatable>Create an account to start your learning journey</Translatable>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -123,7 +124,7 @@ export default function SignupPage() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Name</FormLabel>
+                  <FormLabel><Translatable>Name</Translatable></FormLabel>
                   <FormControl>
                     <Input placeholder="Your Name" {...field} />
                   </FormControl>
@@ -136,7 +137,7 @@ export default function SignupPage() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel><Translatable>Email</Translatable></FormLabel>
                   <FormControl>
                     <Input placeholder="m@example.com" {...field} />
                   </FormControl>
@@ -149,7 +150,7 @@ export default function SignupPage() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel><Translatable>Password</Translatable></FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
@@ -162,7 +163,7 @@ export default function SignupPage() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Confirm Password</FormLabel>
+                  <FormLabel><Translatable>Confirm Password</Translatable></FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
@@ -175,7 +176,7 @@ export default function SignupPage() {
               name="job"
               render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel>Register as a...</FormLabel>
+                  <FormLabel><Translatable>Register as a...</Translatable></FormLabel>
                   <FormControl>
                     <RadioGroup
                       onValueChange={field.onChange}
@@ -186,13 +187,13 @@ export default function SignupPage() {
                         <FormControl>
                           <RadioGroupItem value="student" />
                         </FormControl>
-                        <FormLabel className="font-normal">Student</FormLabel>
+                        <FormLabel className="font-normal"><Translatable>Student</Translatable></FormLabel>
                       </FormItem>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="teacher" />
                         </FormControl>
-                        <FormLabel className="font-normal">Teacher</FormLabel>
+                        <FormLabel className="font-normal"><Translatable>Teacher</Translatable></FormLabel>
                       </FormItem>
                     </RadioGroup>
                   </FormControl>
@@ -204,14 +205,14 @@ export default function SignupPage() {
               {isSubmitting && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Create Account
+              <Translatable>Create Account</Translatable>
             </Button>
           </form>
         </Form>
         <div className="mt-4 text-center text-sm">
-          Already have an account?{" "}
+          <Translatable>Already have an account?</Translatable>{" "}
           <Link href="/login" className="underline">
-            Log in
+            <Translatable>Log in</Translatable>
           </Link>
         </div>
       </CardContent>

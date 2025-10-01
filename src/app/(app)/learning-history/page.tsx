@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/accordion";
 import { Translatable } from "@/components/translatable";
 import { Loader2 } from "lucide-react";
-import { collection, query, where, getDocs, Timestamp, doc, getDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -55,11 +55,7 @@ const TeacherView = () => {
             const querySnapshot = await getDocs(q);
             const studentListPromises = querySnapshot.docs.map(async (docSnapshot) => {
                 const studentData = { id: docSnapshot.id, ...docSnapshot.data() } as Student;
-                const rolePlaysQuery = query(collection(db, `users/${docSnapshot.id}/rolePlays`), orderBy("date", "desc"));
-                const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
-                studentData.rolePlays = rolePlaysSnapshot.docs.map(rpDoc => ({id: rpDoc.id, ...rpDoc.data()}));
                 
-                // Also fetch level test data for the student
                 const userDoc = await getDoc(doc(db, "users", docSnapshot.id));
                 if(userDoc.exists()) {
                     studentData.level = userDoc.data().level;
@@ -108,7 +104,7 @@ const TeacherView = () => {
                             </AccordionTrigger>
                             <AccordionContent>
                                 <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
-                                    {student.levelTest?.date && (
+                                    {student.levelTest?.date ? (
                                          <li className="p-4 rounded-lg border bg-background">
                                             <div className="flex justify-between items-center">
                                                 <div>
@@ -121,25 +117,8 @@ const TeacherView = () => {
                                                 </Button>
                                             </div>
                                         </li>
-                                    )}
-                                    {student.rolePlays && student.rolePlays.length > 0 ? (
-                                        student.rolePlays.map((play: any) => {
-                                            return (
-                                                <li key={play.id} className="p-4 rounded-lg border bg-background">
-                                                    <div className="flex justify-between items-center">
-                                                        <div>
-                                                            <p className="font-semibold"><Translatable>{play.scenarioTitle || "Role Play"}</Translatable></p>
-                                                            <p className="text-sm text-muted-foreground">{formatDate(play.date)}</p>
-                                                        </div>
-                                                        <Button asChild variant="outline" size="sm">
-                                                            <Link href={`/learning/report/${play.id}?studentId=${student.id}`}>View Report</Link>
-                                                        </Button>
-                                                    </div>
-                                                </li>
-                                            );
-                                        })
                                     ) : (
-                                       !student.levelTest?.date && <li className="p-4 rounded-lg border bg-background">
+                                       <li className="p-4 rounded-lg border bg-background">
                                             <p className="text-muted-foreground"><Translatable>No activities recorded yet.</Translatable></p>
                                         </li>
                                     )}
@@ -164,22 +143,13 @@ const StudentView = ({ user }: { user: User }) => {
         if (!user.uid) return;
         setIsLoading(true);
         try {
-            // Combine level test and role plays into one history list
             let fullHistory: any[] = [];
             
-            // Fetch and add level test result if it exists
             const userDoc = await getDoc(doc(db, "users", user.uid));
             if (userDoc.exists() && userDoc.data().levelTest) {
                 fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
             }
 
-            // Fetch and add role plays
-            const rolePlaysQuery = query(collection(db, `users/${user.uid}/rolePlays`), orderBy("date", "desc"));
-            const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
-            const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, type: 'rolePlay', ...doc.data() }));
-            fullHistory = [...fullHistory, ...rolePlays];
-
-            // Sort by date, descending
             fullHistory.sort((a, b) => {
                 const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
                 const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
@@ -234,19 +204,7 @@ const StudentView = ({ user }: { user: User }) => {
                                 );
                             }
                             
-                            return (
-                                <li key={item.id} className="p-4 rounded-lg border">
-                                    <div className="flex justify-between items-center">
-                                        <div>
-                                            <p className="font-semibold"><Translatable>{item.scenarioTitle || "Role Play"}</Translatable></p>
-                                            <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                        </div>
-                                        <Button asChild variant="outline" size="sm">
-                                            <Link href={`/learning/report/${item.id}`}>View Report</Link>
-                                        </Button>
-                                    </div>
-                                </li>
-                            );
+                            return null;
                         })}
                     </ul>
                 ) : (

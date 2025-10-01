@@ -28,6 +28,8 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Loader2 } from "lucide-react";
 import Loading from "@/app/(app)/loading";
+import { useState } from "react";
+import { Translatable } from "@/components/translatable";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -41,6 +43,7 @@ const formSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -49,9 +52,8 @@ export default function LoginPage() {
     },
   });
 
-  const { isSubmitting } = form.formState;
-
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
       toast({
@@ -65,6 +67,7 @@ export default function LoginPage() {
         title: "Login Failed",
         description: "Please check your email and password.",
       });
+      setIsSubmitting(false);
     }
   }
 
@@ -75,9 +78,9 @@ export default function LoginPage() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl">Login</CardTitle>
+        <CardTitle className="text-2xl"><Translatable>Login</Translatable></CardTitle>
         <CardDescription>
-          Enter your email below to login to your account
+          <Translatable>Enter your email below to login to your account</Translatable>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -88,7 +91,7 @@ export default function LoginPage() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel><Translatable>Email</Translatable></FormLabel>
                   <FormControl>
                     <Input placeholder="m@example.com" {...field} />
                   </FormControl>
@@ -101,7 +104,7 @@ export default function LoginPage() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel><Translatable>Password</Translatable></FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
@@ -113,14 +116,14 @@ export default function LoginPage() {
               {isSubmitting && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Login
+              <Translatable>Login</Translatable>
             </Button>
           </form>
         </Form>
         <div className="mt-4 text-center text-sm">
-          Don&apos;t have an account?{" "}
+          <Translatable>Don&apos;t have an account?</Translatable>{" "}
           <Link href="/signup" className="underline">
-            Sign up
+            <Translatable>Sign up</Translatable>
           </Link>
         </div>
       </CardContent>

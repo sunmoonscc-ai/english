@@ -19,10 +19,11 @@ import { useToast } from "@/hooks/use-toast";
 import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Translatable } from "@/components/translatable";
+import Loading from "../loading";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -42,6 +43,8 @@ const passwordFormSchema = z.object({
 export default function ProfilePage() {
   const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
+  const [isProfileSubmitting, setIsProfileSubmitting] = useState(false);
+  const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
   
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -69,25 +72,21 @@ export default function ProfilePage() {
     }
   }, [user, profileForm]);
 
-  const { isSubmitting: isProfileSubmitting } = profileForm.formState;
-  const { isSubmitting: isPasswordSubmitting } = passwordForm.formState;
 
   async function onProfileSubmit(values: z.infer<typeof profileFormSchema>) {
     if (!user) {
       toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
       return;
     }
+    setIsProfileSubmitting(true);
     try {
-      // Update Firebase Auth profile
       await updateProfile(user, { displayName: values.name });
       
-      // Update Firestore document (or create if it doesn't exist)
       const userDocRef = doc(db, "users", user.uid);
       await setDoc(userDocRef, {
         displayName: values.name,
       }, { merge: true });
 
-      // Reload user data in the app
       await reloadUser();
 
       toast({
@@ -101,6 +100,8 @@ export default function ProfilePage() {
         title: "Update Failed",
         description: "Could not update your profile. Please try again.",
       });
+    } finally {
+        setIsProfileSubmitting(false);
     }
   }
 
@@ -109,7 +110,7 @@ export default function ProfilePage() {
       toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
       return;
     }
-
+    setIsPasswordSubmitting(true);
     try {
       const credential = EmailAuthProvider.credential(user.email, values.currentPassword);
       await reauthenticateWithCredential(user, credential);
@@ -125,15 +126,13 @@ export default function ProfilePage() {
         title: "Password Change Failed",
         description: "Could not change your password. Please check your current password and try again.",
       });
+    } finally {
+        setIsPasswordSubmitting(false);
     }
   }
 
   if (loading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return <Loading />;
   }
 
   return (
