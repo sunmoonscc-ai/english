@@ -21,7 +21,6 @@ import { Translatable } from "@/components/translatable";
 import { Loader2 } from "lucide-react";
 import { collection, query, where, getDocs, Timestamp, doc, getDoc, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { scenarios } from "../learning/page";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
@@ -125,12 +124,11 @@ const TeacherView = () => {
                                     )}
                                     {student.rolePlays && student.rolePlays.length > 0 ? (
                                         student.rolePlays.map((play: any) => {
-                                            const scenario = scenarios.find(s => s.id === play.scenarioId);
                                             return (
                                                 <li key={play.id} className="p-4 rounded-lg border bg-background">
                                                     <div className="flex justify-between items-center">
                                                         <div>
-                                                            <p className="font-semibold"><Translatable>{scenario?.title || "Role Play"}</Translatable></p>
+                                                            <p className="font-semibold"><Translatable>{play.scenarioTitle || "Role Play"}</Translatable></p>
                                                             <p className="text-sm text-muted-foreground">{formatDate(play.date)}</p>
                                                         </div>
                                                         <Button asChild variant="outline" size="sm">
@@ -236,12 +234,11 @@ const StudentView = ({ user }: { user: User }) => {
                                 );
                             }
                             
-                            const scenario = scenarios.find(s => s.id === item.scenarioId);
                             return (
                                 <li key={item.id} className="p-4 rounded-lg border">
                                     <div className="flex justify-between items-center">
                                         <div>
-                                            <p className="font-semibold"><Translatable>{scenario?.title || "Role Play"}</Translatable></p>
+                                            <p className="font-semibold"><Translatable>{item.scenarioTitle || "Role Play"}</Translatable></p>
                                             <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                         </div>
                                         <Button asChild variant="outline" size="sm">

@@ -3,11 +3,10 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { scenarios, Scenario } from '../page';
 import { continueConversation, RolePlayInput } from '@/ai/flows/role-play-flow';
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 
 import { Loader2, Send, Timer, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import type { Scenario } from '../page';
 
 type Message = {
     role: 'user' | 'model' | 'system';
@@ -30,7 +30,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
         <Card className="text-center max-w-xl">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl"><Translatable>{scenario.title}</Translatable></CardTitle>
+                <CardTitle className="text-3xl"><Translatable>{scenario.situation}</Translatable></CardTitle>
                 <CardDescription>
                     <Translatable>with</Translatable> {scenario.agentName}
                 </CardDescription>
@@ -61,7 +61,7 @@ export default function RolePlayingPage() {
     const { toast } = useToast();
     const { user } = useAuth();
     
-    const [view, setView] = useState<'intro' | 'loading' | 'chatting'>('loading');
+    const [view, setView] = useState<'loading' | 'intro' | 'chatting'>('loading');
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [history, setHistory] = useState<Message[]>([]);
     const [userInput, setUserInput] = useState('');
@@ -71,17 +71,27 @@ export default function RolePlayingPage() {
     const timerRef = useRef<NodeJS.Timeout | null>(null);
     const chatContainerRef = useRef<HTMLDivElement>(null);
 
-    const scenarioId = Number(params.id);
+    const scenarioId = params.id as string;
 
     useEffect(() => {
-        const currentScenario = scenarios.find(s => s.id === scenarioId);
-        if (currentScenario) {
-            setScenario(currentScenario);
-            setView('intro');
-        } else {
-            router.replace('/learning');
-        }
-    }, [scenarioId, router]);
+        const fetchScenario = async () => {
+            if (!scenarioId) return;
+            try {
+                const scenarioDoc = await getDoc(doc(db, "rolePlayingScenarios", scenarioId));
+                if (scenarioDoc.exists()) {
+                    setScenario({ id: scenarioDoc.id, ...scenarioDoc.data() } as Scenario);
+                    setView('intro');
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: 'Scenario not found.'});
+                    router.replace('/learning');
+                }
+            } catch (error) {
+                 toast({ variant: 'destructive', title: 'Error', description: 'Failed to load scenario.'});
+                 router.replace('/learning');
+            }
+        };
+        fetchScenario();
+    }, [scenarioId, router, toast]);
 
     useEffect(() => {
         if (chatContainerRef.current) {
@@ -103,7 +113,7 @@ export default function RolePlayingPage() {
             const conversationData = {
                 userId: user.uid,
                 scenarioId: scenario.id,
-                scenarioTitle: scenario.title,
+                scenarioTitle: scenario.situation,
                 history,
                 date: serverTimestamp(),
             };
@@ -215,7 +225,7 @@ export default function RolePlayingPage() {
                 <CardHeader className="border-b">
                     <div className="flex justify-between items-center mb-2">
                         <div>
-                            <CardTitle><Translatable>{scenario.title}</Translatable></CardTitle>
+                            <CardTitle><Translatable>{scenario.situation}</Translatable></CardTitle>
                             <CardDescription><Translatable>with</Translatable> {scenario.agentName}</CardDescription>
                         </div>
                         <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500')}>
@@ -264,4 +274,3 @@ export default function RolePlayingPage() {
         </div>
     );
 }
-

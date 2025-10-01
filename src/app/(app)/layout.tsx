@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, CheckSquare, Users } from "lucide-react";
+import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, CheckSquare, Users, BotMessageSquare } from "lucide-react";
 import { Translatable } from "@/components/translatable";
 import { format } from "date-fns";
 
@@ -59,6 +59,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   ];
   
   const adminNavItems = [
+      { href: "/manage-learning", icon: BotMessageSquare, label: "Manage Learning" },
       { href: "/level-test/manage", icon: Edit, label: "Manage Questions" },
       { href: "/users", icon: Users, label: "Users" },
   ]
