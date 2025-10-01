@@ -19,10 +19,9 @@ import { useToast } from "@/hooks/use-toast";
 import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Translatable } from "@/components/translatable";
 import { useLoading } from "@/hooks/use-loading";
 
 const profileFormSchema = z.object({
@@ -43,9 +42,7 @@ const passwordFormSchema = z.object({
 export default function ProfilePage() {
   const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
-  const { showLoading, hideLoading } = useLoading();
-  const [isProfileSubmitting, setIsProfileSubmitting] = useState(false);
-  const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
+  const { withLoading, isLoading: isSubmitting } = useLoading();
   
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -79,9 +76,8 @@ export default function ProfilePage() {
       toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
       return;
     }
-    setIsProfileSubmitting(true);
-    showLoading("프로필 저장 중...");
-    try {
+
+    const updateAction = async () => {
       await updateProfile(user, { displayName: values.name });
       
       const userDocRef = doc(db, "users", user.uid);
@@ -90,22 +86,21 @@ export default function ProfilePage() {
       }, { merge: true });
 
       await reloadUser();
+    };
 
-      toast({
-        title: "Profile Updated",
-        description: "Your profile has been updated successfully.",
-      });
-    } catch (error) {
-      console.error("Profile update failed:", error);
-      toast({
-        variant: "destructive",
-        title: "Update Failed",
-        description: "Could not update your profile. Please try again.",
-      });
-    } finally {
-        setIsProfileSubmitting(false);
-        hideLoading();
-    }
+    await withLoading(updateAction, "Saving profile...").then(() => {
+        toast({
+            title: "Profile Updated",
+            description: "Your profile has been updated successfully.",
+        });
+    }).catch(error => {
+        console.error("Profile update failed:", error);
+        toast({
+            variant: "destructive",
+            title: "Update Failed",
+            description: "Could not update your profile. Please try again.",
+        });
+    });
   }
 
   async function onPasswordSubmit(values: z.infer<typeof passwordFormSchema>) {
@@ -113,27 +108,26 @@ export default function ProfilePage() {
       toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
       return;
     }
-    setIsPasswordSubmitting(true);
-    showLoading("비밀번호 변경 중...");
-    try {
-      const credential = EmailAuthProvider.credential(user.email, values.currentPassword);
-      await reauthenticateWithCredential(user, credential);
-      await updatePassword(user, values.newPassword);
-      toast({
-        title: "Password Updated",
-        description: "Your password has been changed successfully.",
-      });
-      passwordForm.reset();
-    } catch (error) {
-       toast({
-        variant: "destructive",
-        title: "Password Change Failed",
-        description: "Could not change your password. Please check your current password and try again.",
-      });
-    } finally {
-        setIsPasswordSubmitting(false);
-        hideLoading();
-    }
+
+    const passwordAction = async () => {
+        const credential = EmailAuthProvider.credential(user.email!, values.currentPassword);
+        await reauthenticateWithCredential(user, credential);
+        await updatePassword(user, values.newPassword);
+    };
+
+    await withLoading(passwordAction, "Changing password...").then(() => {
+        toast({
+            title: "Password Updated",
+            description: "Your password has been changed successfully.",
+        });
+        passwordForm.reset();
+    }).catch(error => {
+        toast({
+            variant: "destructive",
+            title: "Password Change Failed",
+            description: "Could not change your password. Please check your current password and try again.",
+        });
+    });
   }
 
   if (loading) {
@@ -143,12 +137,12 @@ export default function ProfilePage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="max-w-2xl mx-auto space-y-8">
-        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Profile</Translatable></h1>
+        <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
         <Card>
           <CardHeader>
-            <CardTitle><Translatable>Personal Information</Translatable></CardTitle>
+            <CardTitle>Personal Information</CardTitle>
             <CardDescription>
-              <Translatable>Update your personal details here.</Translatable>
+              Update your personal details here.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -159,7 +153,7 @@ export default function ProfilePage() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel><Translatable>Name</Translatable></FormLabel>
+                      <FormLabel>Name</FormLabel>
                       <FormControl>
                         <Input placeholder="Your name" {...field} />
                       </FormControl>
@@ -172,7 +166,7 @@ export default function ProfilePage() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel><Translatable>Email</Translatable></FormLabel>
+                      <FormLabel>Email</FormLabel>
                       <FormControl>
                         <Input disabled {...field} />
                       </FormControl>
@@ -180,11 +174,9 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isProfileSubmitting}>
-                  {isProfileSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  <Translatable>
-                    {isProfileSubmitting ? "Saving..." : "Save Changes"}
-                  </Translatable>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isSubmitting ? "Saving..." : "Save Changes"}
                 </Button>
               </form>
             </Form>
@@ -193,9 +185,9 @@ export default function ProfilePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle><Translatable>Password</Translatable></CardTitle>
+            <CardTitle>Password</CardTitle>
             <CardDescription>
-              <Translatable>Change your password here.</Translatable>
+              Change your password here.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -206,7 +198,7 @@ export default function ProfilePage() {
                   name="currentPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel><Translatable>Current Password</Translatable></FormLabel>
+                      <FormLabel>Current Password</FormLabel>
                       <FormControl>
                         <Input type="password" placeholder="••••••••" {...field} />
                       </FormControl>
@@ -219,7 +211,7 @@ export default function ProfilePage() {
                   name="newPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel><Translatable>New Password</Translatable></FormLabel>
+                      <FormLabel>New Password</FormLabel>
                       <FormControl>
                         <Input type="password" placeholder="••••••••" {...field} />
                       </FormControl>
@@ -232,7 +224,7 @@ export default function ProfilePage() {
                   name="confirmPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel><Translatable>Confirm New Password</Translatable></FormLabel>
+                      <FormLabel>Confirm New Password</FormLabel>
                       <FormControl>
                         <Input type="password" placeholder="••••••••" {...field} />
                       </FormControl>
@@ -240,11 +232,9 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isPasswordSubmitting}>
-                  {isPasswordSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                   <Translatable>
-                    {isPasswordSubmitting ? "Saving..." : "Change Password"}
-                  </Translatable>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {isSubmitting ? "Saving..." : "Change Password"}
                 </Button>
               </form>
             </Form>

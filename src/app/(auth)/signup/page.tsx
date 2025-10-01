@@ -29,8 +29,6 @@ import { auth, db } from "@/lib/firebase";
 import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useState } from "react";
-import { Translatable } from "@/components/translatable";
 import { useLoading } from "@/hooks/use-loading";
 
 const formSchema = z.object({
@@ -55,8 +53,7 @@ const formSchema = z.object({
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { showLoading, hideLoading } = useLoading();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { withLoading, isLoading: isSubmitting } = useLoading();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -69,51 +66,49 @@ export default function SignupPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsSubmitting(true);
-    showLoading("계정 생성 중...");
-    try {
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        values.email,
-        values.password
-      );
-      const user = userCredential.user;
+    const signupAction = async () => {
+        const userCredential = await createUserWithEmailAndPassword(
+            auth,
+            values.email,
+            values.password
+        );
+        const user = userCredential.user;
 
-      await updateProfile(user, {
-        displayName: values.name,
-      });
+        await updateProfile(user, {
+            displayName: values.name,
+        });
 
-      await setDoc(doc(db, "users", user.uid), {
-        uid: user.uid,
-        displayName: values.name,
-        email: values.email,
-        job: values.job,
-        createdAt: Timestamp.now(),
-        retakeRequestStatus: 'none',
-      });
-      
-      toast({
-        title: "Signup Successful",
-        description: "Your account has been created.",
-      });
-      router.push("/dashboard");
-    } catch (error: any) {
-      hideLoading();
-      toast({
-        variant: "destructive",
-        title: "Signup Failed",
-        description: error.message || "An unexpected error occurred.",
-      });
-      setIsSubmitting(false);
-    }
+        await setDoc(doc(db, "users", user.uid), {
+            uid: user.uid,
+            displayName: values.name,
+            email: values.email,
+            job: values.job,
+            createdAt: Timestamp.now(),
+            retakeRequestStatus: 'none',
+        });
+    };
+
+    await withLoading(signupAction, "Creating account...").then(() => {
+        toast({
+            title: "Signup Successful",
+            description: "Your account has been created.",
+        });
+        router.push("/dashboard");
+    }).catch((error: any) => {
+        toast({
+            variant: "destructive",
+            title: "Signup Failed",
+            description: error.message || "An unexpected error occurred.",
+        });
+    });
   }
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-2xl"><Translatable>Sign Up</Translatable></CardTitle>
+        <CardTitle className="text-2xl">Sign Up</CardTitle>
         <CardDescription>
-          <Translatable>Create an account to start your learning journey</Translatable>
+          Create an account to start your learning journey
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -124,7 +119,7 @@ export default function SignupPage() {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel><Translatable>Name</Translatable></FormLabel>
+                  <FormLabel>Name</FormLabel>
                   <FormControl>
                     <Input placeholder="Your Name" {...field} />
                   </FormControl>
@@ -137,7 +132,7 @@ export default function SignupPage() {
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel><Translatable>Email</Translatable></FormLabel>
+                  <FormLabel>Email</FormLabel>
                   <FormControl>
                     <Input placeholder="m@example.com" {...field} />
                   </FormControl>
@@ -150,7 +145,7 @@ export default function SignupPage() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel><Translatable>Password</Translatable></FormLabel>
+                  <FormLabel>Password</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
@@ -163,7 +158,7 @@ export default function SignupPage() {
               name="confirmPassword"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel><Translatable>Confirm Password</Translatable></FormLabel>
+                  <FormLabel>Confirm Password</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
@@ -176,7 +171,7 @@ export default function SignupPage() {
               name="job"
               render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel><Translatable>Register as a...</Translatable></FormLabel>
+                  <FormLabel>Register as a...</FormLabel>
                   <FormControl>
                     <RadioGroup
                       onValueChange={field.onChange}
@@ -187,13 +182,13 @@ export default function SignupPage() {
                         <FormControl>
                           <RadioGroupItem value="student" />
                         </FormControl>
-                        <FormLabel className="font-normal"><Translatable>Student</Translatable></FormLabel>
+                        <FormLabel className="font-normal">Student</FormLabel>
                       </FormItem>
                       <FormItem className="flex items-center space-x-2 space-y-0">
                         <FormControl>
                           <RadioGroupItem value="teacher" />
                         </FormControl>
-                        <FormLabel className="font-normal"><Translatable>Teacher</Translatable></FormLabel>
+                        <FormLabel className="font-normal">Teacher</FormLabel>
                       </FormItem>
                     </RadioGroup>
                   </FormControl>
@@ -205,14 +200,14 @@ export default function SignupPage() {
               {isSubmitting && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              <Translatable>Create Account</Translatable>
+              Create Account
             </Button>
           </form>
         </Form>
         <div className="mt-4 text-center text-sm">
-          <Translatable>Already have an account?</Translatable>{" "}
+          Already have an account?{" "}
           <Link href="/login" className="underline">
-            <Translatable>Log in</Translatable>
+            Log in
           </Link>
         </div>
       </CardContent>

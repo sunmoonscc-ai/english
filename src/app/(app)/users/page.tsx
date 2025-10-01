@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Loader2, Trash2, KeyRound, ArrowUpDown, MoreVertical } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Translatable } from '@/components/translatable';
 import { resetUserPassword, deleteUserInServer } from '@/ai/flows/user-management-flow';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -72,7 +71,7 @@ const formatDate = (date: any) => {
 export default function UsersPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const { showLoading, hideLoading } = useLoading();
+  const { withLoading } = useLoading();
   const [users, setUsers] = useState<AppUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -112,84 +111,83 @@ export default function UsersPage() {
   }, [user, loading, router, isAdmin, fetchUsers]);
   
   const handleApprove = async (studentId: string) => {
-    showLoading('요청 승인 중...');
-    try {
+    const action = async () => {
       const studentDocRef = doc(db, "users", studentId);
       await updateDoc(studentDocRef, {
         retakeRequestStatus: 'approved',
         level: deleteField(),
         levelTest: deleteField(),
       });
-      toast({ title: "Success", description: "Retake request approved. The student can now retake the test." });
       await fetchUsers();
-    } catch (error) {
+    };
+
+    await withLoading(action, 'Approving request...').then(() => {
+      toast({ title: "Success", description: "Retake request approved. The student can now retake the test." });
+    }).catch(error => {
       console.error("Error approving request:", error);
       toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
-    } finally {
-      hideLoading();
-    }
+    });
   };
 
   const handleDecline = async (studentId: string) => {
-    showLoading('요청 거절 중...');
-    try {
+    const action = async () => {
       const studentDocRef = doc(db, "users", studentId);
       await updateDoc(studentDocRef, {
         retakeRequestStatus: 'declined',
       });
-      toast({ title: "Success", description: "Retake request has been declined." });
       await fetchUsers();
-    } catch (error) {
-      console.error("Error declining request:", error);
-      toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
-    } finally {
-      hideLoading();
-    }
+    };
+    
+    await withLoading(action, 'Declining request...').then(() => {
+        toast({ title: "Success", description: "Retake request has been declined." });
+    }).catch(error => {
+        console.error("Error declining request:", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
+    });
   };
 
   const handleResetPassword = async (targetUser: AppUser) => {
-    showLoading(`${targetUser.displayName}의 비밀번호 초기화 중...`);
-    try {
+    const action = async () => {
       const result = await resetUserPassword({ uid: targetUser.uid, email: targetUser.email });
-      if (result.success) {
+      if (!result.success) {
+        throw new Error(result.message);
+      }
+    };
+    
+    await withLoading(action, `Resetting password for ${targetUser.displayName}...`).then(() => {
         toast({
           title: 'Password Reset',
           description: `${targetUser.displayName}'s password has been reset to their email address.`,
         });
-      } else {
-        throw new Error(result.message);
-      }
-    } catch (error) {
-      console.error('Error resetting password:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: `Could not reset password for ${targetUser.displayName}.`,
-      });
-    } finally {
-      hideLoading();
-    }
+    }).catch(error => {
+        console.error('Error resetting password:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: `Could not reset password for ${targetUser.displayName}.`,
+        });
+    });
   };
 
   const handleDeleteUser = async (uid: string) => {
-    showLoading('사용자 삭제 중...');
-    try {
+    const action = async () => {
         const result = await deleteUserInServer({ uid });
         if (result.success) {
-            toast({
-                title: "User Deleted",
-                description: "The user has been successfully deleted.",
-            });
             await fetchUsers();
         } else {
             throw new Error(result.message);
         }
-    } catch (error) {
-      console.error("Error deleting user:", error);
-      toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
-    } finally {
-        hideLoading();
-    }
+    };
+
+    await withLoading(action, 'Deleting user...').then(() => {
+        toast({
+            title: "User Deleted",
+            description: "The user has been successfully deleted.",
+        });
+    }).catch(error => {
+        console.error("Error deleting user:", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
+    });
   };
 
   const handleSort = (key: SortKey) => {
@@ -251,10 +249,10 @@ export default function UsersPage() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <Translatable>User Management</Translatable>
+            User Management
           </CardTitle>
           <CardDescription>
-            <Translatable>View, manage, and take actions on user accounts.</Translatable>
+            View, manage, and take actions on user accounts.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -271,31 +269,31 @@ export default function UsersPage() {
                     <TableRow>
                       <TableHead>
                         <Button variant="ghost" onClick={() => handleSort('displayName')}>
-                          <Translatable>Name</Translatable>
+                          Name
                           <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
                       <TableHead>
                          <Button variant="ghost" onClick={() => handleSort('email')}>
-                          <Translatable>Email</Translatable>
+                          Email
                           <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
                       <TableHead>
                         <Button variant="ghost" onClick={() => handleSort('job')}>
-                          <Translatable>Role</Translatable>
+                          Role
                           <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
                       <TableHead>
                         <Button variant="ghost" onClick={() => handleSort('createdAt')}>
-                          <Translatable>Joined Date</Translatable>
+                          Joined Date
                           <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
                       <TableHead className="text-center w-[350px]">
                         <Button variant="ghost" onClick={() => handleSort('retakeRequestStatus')}>
-                           <Translatable>Actions</Translatable>
+                           Actions
                            <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
