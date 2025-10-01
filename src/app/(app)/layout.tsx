@@ -48,13 +48,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+  
+  const isAdmin = user?.email === 'Admin@gmail.com';
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
     { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
-    { href: "/learning", icon: BookOpen, label: "Learning", disabledFor: "teacher" },
+    { href: "/learning", icon: BookOpen, label: "Learning", disabled: user?.job === "teacher" },
     { href: "/learning-history", icon: History, label: "Learning History" },
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", disabledFor: "student" },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", disabled: !isAdmin },
   ];
 
   return (
@@ -74,7 +76,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <SidebarMenu>
             {navItems.map((item) => {
               const isExactlyActive = pathname === item.href;
-              const isDisabled = item.disabledFor === user?.job;
 
               return (
                 <SidebarMenuItem key={item.href}>
@@ -82,9 +83,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     asChild
                     isActive={isExactlyActive}
                     tooltip={{ children: item.label, side: "right" }}
-                    disabled={isDisabled}
+                    disabled={item.disabled}
                   >
-                    <Link href={isDisabled ? "#" : item.href} aria-disabled={isDisabled} tabIndex={isDisabled ? -1 : undefined}>
+                    <Link href={item.disabled ? "#" : item.href} aria-disabled={item.disabled} tabIndex={item.disabled ? -1 : undefined}>
                       <item.icon />
                       <Translatable as="span">{item.label}</Translatable>
                     </Link>

@@ -15,7 +15,8 @@ import {
 import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, PencilLine, Mic, Ear, SpellCheck, BookText, Edit } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { doc, updateDoc, collection, query, where, getDocs, serverTimestamp, Timestamp, deleteField, orderBy } from "firebase/firestore";
+import { Input } from "@/components/ui/input";
+import { doc, updateDoc, collection, query, getDocs, deleteField, orderBy, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
@@ -32,15 +33,14 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { format } from "date-fns";
-import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 
 export interface Question {
     id: string;
     text: string;
+    type: 'multiple-choice' | 'short-answer';
     options: { id: string; text: string }[];
     answer: string;
     explanation: string;
@@ -106,9 +106,6 @@ const TestTaker = ({
     const { toast } = useToast();
     const { user, reloadUser } = useAuth();
     
-    // Timer can be added back if needed. For now, it's removed for simplicity.
-    // const [timeLeft, setTimeLeft] = useState(60 * 10); 
-
     const getLevelFromScore = (score: number, total: number) => {
         if (total === 0) return 'A1'; // Avoid division by zero
         const percentage = (score / total) * 100;
@@ -124,8 +121,17 @@ const TestTaker = ({
         try {
             let score = 0;
             questions.forEach(q => {
-                if (answers[q.id] === q.answer) {
-                    score++;
+                const userAnswer = answers[q.id]?.trim();
+                const correctAnswer = q.answer.trim();
+                if (q.type === 'multiple-choice') {
+                    if (userAnswer === correctAnswer) {
+                        score++;
+                    }
+                } else if (q.type === 'short-answer') {
+                    // Case-insensitive comparison for short answers
+                    if (userAnswer && userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+                        score++;
+                    }
                 }
             });
 
@@ -178,17 +184,25 @@ const TestTaker = ({
                 </div>
             </CardHeader>
             <CardContent className="space-y-8">
-                {questions.map((q, index) => (
+                {questions.map((q) => (
                     <div key={q.id}>
-                        <p className="font-semibold mb-4">{index + 1}. <Translatable>{q.text}</Translatable></p>
-                        <RadioGroup onValueChange={(value) => handleAnswerChange(q.id, value)} value={answers[q.id]} className="space-y-2">
-                            {q.options.map(opt => (
-                                <div key={opt.id} className="flex items-center space-x-2">
-                                    <RadioGroupItem value={opt.id} id={`q${q.id}-${opt.id}`} />
-                                    <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) <Translatable>{opt.text}</Translatable></Label>
-                                </div>
-                            ))}
-                        </RadioGroup>
+                        <p className="font-semibold mb-4">{q.order}. <Translatable>{q.text}</Translatable></p>
+                        {q.type === 'multiple-choice' ? (
+                            <RadioGroup onValueChange={(value) => handleAnswerChange(q.id, value)} value={answers[q.id]} className="space-y-2">
+                                {q.options.map(opt => (
+                                    <div key={opt.id} className="flex items-center space-x-2">
+                                        <RadioGroupItem value={opt.id} id={`q${q.id}-${opt.id}`} />
+                                        <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) <Translatable>{opt.text}</Translatable></Label>
+                                    </div>
+                                ))}
+                            </RadioGroup>
+                        ) : (
+                            <Input 
+                                placeholder="Type your answer here..."
+                                value={answers[q.id] || ''}
+                                onChange={(e) => handleAnswerChange(q.id, e.target.value)}
+                            />
+                        )}
                     </div>
                 ))}
             </CardContent>
@@ -219,7 +233,21 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
       return 'B2';
   };
   
-  const score = questions.reduce((acc, q) => acc + (answers[q.id] === q.answer ? 1 : 0), 0);
+  let score = 0;
+    questions.forEach(q => {
+        const userAnswer = answers[q.id]?.trim();
+        const correctAnswer = q.answer.trim();
+        if (q.type === 'multiple-choice') {
+            if (userAnswer === correctAnswer) {
+                score++;
+            }
+        } else if (q.type === 'short-answer') {
+            if (userAnswer && userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+                score++;
+            }
+        }
+    });
+
   const userLevel = userForResults.level || getLevelFromScore(score, questions.length);
 
   const testDate = userForResults.levelTest?.date;
@@ -258,7 +286,7 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
             <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
             <p className="text-4xl font-bold text-primary mt-2">{userLevel}</p>
             <p className="text-muted-foreground mt-4">
-              <Translatable>This level is based on the Common European Framework of Reference for Languages (CEFR).</Translatable>
+              <Translatable>Score</Translatable>: {score} / {questions.length}
             </p>
           </CardContent>
            {onRetake && (
@@ -272,27 +300,42 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
             <CardTitle><Translatable>Test Review</Translatable></CardTitle>
           </CardHeader>
           <CardContent className="space-y-8">
-            {questions.map((q, index) => {
+            {questions.map((q) => {
               const userAnswer = answers[q.id];
-              const isCorrect = userAnswer === q.answer;
+              const isCorrect = userAnswer?.trim().toLowerCase() === q.answer.trim().toLowerCase();
               return (
                 <div key={q.id}>
-                  <p className="font-semibold mb-2">{index + 1}. {q.text}</p>
-                  <div className="space-y-2">
-                    {q.options.map(opt => {
-                      const isUserChoice = userAnswer === opt.id;
-                      const isAnswer = q.answer === opt.id;
-                      let stateClass = "";
-                      if (isUserChoice && !isCorrect) stateClass = "text-red-600";
-                      if (isAnswer) stateClass = "text-green-600";
-                      return (
-                        <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
-                          {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
-                          <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) {opt.text}</span>
+                  <p className="font-semibold mb-2">{q.order}. {q.text}</p>
+                   {q.type === 'multiple-choice' ? (
+                        <div className="space-y-2">
+                        {q.options.map(opt => {
+                            const isUserChoice = userAnswer === opt.id;
+                            const isAnswer = q.answer === opt.id;
+                            let stateClass = "";
+                            if (isUserChoice && !isCorrect) stateClass = "text-red-600";
+                            if (isAnswer) stateClass = "text-green-600";
+                            return (
+                                <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
+                                {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
+                                <span className={`${isAnswer || isUserChoice ? 'font-bold' : ''}`}>({opt.id}) {opt.text}</span>
+                                </div>
+                            )
+                        })}
                         </div>
-                      )
-                    })}
-                  </div>
+                   ) : (
+                    <div className="space-y-2 text-sm">
+                        <div className={`flex items-center gap-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
+                            {isCorrect ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                            <div><span className="font-bold">Your Answer:</span> {userAnswer || <span className="italic">No answer</span>}</div>
+                        </div>
+                        {!isCorrect && (
+                             <div className="flex items-center gap-2 text-green-600">
+                                <CheckCircle2 className="h-4 w-4" />
+                                <div><span className="font-bold">Correct Answer:</span> {q.answer}</div>
+                            </div>
+                        )}
+                    </div>
+                   )}
                   <div className="mt-4 p-4 bg-muted/50 rounded-lg">
                     <p className="font-bold"><Translatable>Explanation</Translatable></p>
                     <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
@@ -339,7 +382,6 @@ const StudentLevelTestView = () => {
     }, [fetchQuestions]);
 
     useEffect(() => {
-        // Run only once on mount
         if (user?.levelTest?.answers) {
             setLastAnswers(user.levelTest.answers);
         }
@@ -493,6 +535,7 @@ const TeacherView = () => {
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const { toast } = useToast();
   const router = useRouter();
+  const { user } = useAuth();
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -583,10 +626,12 @@ const TeacherView = () => {
           <CardTitle><Translatable>Students' Level Test Results</Translatable></CardTitle>
           <CardDescription><Translatable>Here are the level test results of your students.</Translatable></CardDescription>
         </div>
-        <Button onClick={() => router.push('/level-test/manage')}>
-          <Edit className="mr-2 h-4 w-4" />
-          <Translatable>Manage Questions</Translatable>
-        </Button>
+        {user?.email === 'Admin@gmail.com' && (
+            <Button onClick={() => router.push('/level-test/manage')}>
+              <Edit className="mr-2 h-4 w-4" />
+              <Translatable>Manage Questions</Translatable>
+            </Button>
+        )}
       </CardHeader>
       <CardContent>
         {students.length > 0 ? (

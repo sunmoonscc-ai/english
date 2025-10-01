@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query, writeBatch } from 'firebase/firestore';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -29,7 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Loader2, Trash2, Edit, PlusCircle, ArrowLeft } from 'lucide-react';
+import { Loader2, Trash2, Edit, PlusCircle, ArrowLeft, Wand2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
 import {
@@ -44,16 +44,26 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { Question } from '../page';
+import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
 
 const questionFormSchema = z.object({
   text: z.string().min(1, 'Question text is required.'),
+  type: z.enum(['multiple-choice', 'short-answer']),
   options: z.array(z.object({
-    id: z.string().min(1),
-    text: z.string().min(1, 'Option text is required.'),
-  })).length(4, 'There must be exactly 4 options.'),
-  answer: z.string().min(1, 'An answer must be selected.'),
+    id: z.string(),
+    text: z.string(),
+  })).optional(),
+  answer: z.string().min(1, 'An answer must be provided.'),
   explanation: z.string().min(1, 'Explanation is required.'),
-  order: z.number(),
+  order: z.coerce.number().min(1, 'Order must be at least 1.'),
+}).refine(data => {
+    if (data.type === 'multiple-choice') {
+        return data.options && data.options.length === 4 && data.options.every(opt => opt.text.length > 0);
+    }
+    return true;
+}, {
+    message: 'For multiple-choice questions, 4 options are required.',
+    path: ['options'],
 });
 
 type QuestionFormValues = z.infer<typeof questionFormSchema>;
@@ -63,23 +73,25 @@ const QuestionForm = ({
   onSave,
   onCancel,
   isSaving,
-  totalQuestions,
 }: {
   question?: Question | null;
   onSave: (data: QuestionFormValues, questionId?: string) => void;
   onCancel: () => void;
   isSaving: boolean;
-  totalQuestions: number;
 }) => {
+  const { toast } = useToast();
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
   const form = useForm<QuestionFormValues>({
     resolver: zodResolver(questionFormSchema),
     defaultValues: question
       ? {
           ...question,
-          options: question.options.map(opt => ({ id: opt.id, text: opt.text }))
+          options: question.type === 'multiple-choice' ? question.options.map(opt => ({ id: opt.id, text: opt.text })) : [],
         }
       : {
           text: '',
+          type: 'multiple-choice',
           options: [
             { id: 'a', text: '' },
             { id: 'b', text: '' },
@@ -88,7 +100,7 @@ const QuestionForm = ({
           ],
           answer: '',
           explanation: '',
-          order: totalQuestions + 1,
+          order: 1,
         },
   });
   
@@ -96,6 +108,43 @@ const QuestionForm = ({
     control: form.control,
     name: "options",
   });
+
+  const questionType = form.watch('type');
+
+  const handleGenerateExplanation = async () => {
+    setIsAiLoading(true);
+    const { text, options, answer } = form.getValues();
+
+    if (!text || !answer) {
+        toast({
+            variant: "destructive",
+            title: "오류",
+            description: "AI 해설을 생성하려면 문제와 정답을 먼저 입력해야 합니다.",
+        });
+        setIsAiLoading(false);
+        return;
+    }
+
+    try {
+        const result = await generateExplanation({
+            questionText: text,
+            options: questionType === 'multiple-choice' ? options : undefined,
+            answer: answer
+        });
+        form.setValue('explanation', result.explanation, { shouldValidate: true });
+        toast({ title: "성공", description: "AI가 해설을 생성했습니다." });
+    } catch (error) {
+        console.error("Error generating explanation:", error);
+        toast({
+            variant: "destructive",
+            title: "AI 해설 생성 실패",
+            description: "해설을 생성하는 중 오류가 발생했습니다. 다시 시도해주세요."
+        });
+    } finally {
+        setIsAiLoading(false);
+    }
+  };
+
 
   const onSubmit = (data: QuestionFormValues) => {
     onSave(data, question?.id);
@@ -109,6 +158,20 @@ const QuestionForm = ({
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+                control={form.control}
+                name="order"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Question Order</FormLabel>
+                    <FormControl>
+                    <Input type="number" placeholder="1" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+
             <FormField
               control={form.control}
               name="text"
@@ -124,49 +187,109 @@ const QuestionForm = ({
             />
             
             <FormField
-              control={form.control}
-              name="answer"
-              render={({ field }) => (
+                control={form.control}
+                name="type"
+                render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel>Options & Correct Answer</FormLabel>
-                  <FormControl>
+                    <FormLabel>Question Type</FormLabel>
+                    <FormControl>
                     <RadioGroup
-                      onValueChange={field.onChange}
-                      value={field.value}
-                      className="space-y-4"
+                        onValueChange={(value) => {
+                            field.onChange(value);
+                            if (value === 'short-answer') {
+                                form.setValue('options', []);
+                                form.setValue('answer', '');
+                            } else {
+                                form.setValue('options', [
+                                    { id: 'a', text: '' }, { id: 'b', text: '' }, { id: 'c', text: '' }, { id: 'd', text: '' }
+                                ]);
+                                form.setValue('answer', '');
+                            }
+                        }}
+                        value={field.value}
+                        className="flex space-x-4"
                     >
-                      {fields.map((optionField, index) => (
-                        <FormField
-                          key={optionField.id}
-                          control={form.control}
-                          name={`options.${index}.text`}
-                          render={({ field: optionText }) => (
-                            <FormItem className="flex items-center space-x-3">
-                               <FormControl>
-                                <RadioGroupItem value={optionField.id} id={optionField.id} />
-                              </FormControl>
-                              <Label htmlFor={optionField.id} className="font-normal w-full">
-                                <Input {...optionText} placeholder={`Option ${optionField.id.toUpperCase()}`} />
-                              </Label>
-                            </FormItem>
-                          )}
-                        />
-                      ))}
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl><RadioGroupItem value="multiple-choice" /></FormControl>
+                            <FormLabel className="font-normal">Multiple Choice</FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl><RadioGroupItem value="short-answer" /></FormControl>
+                            <FormLabel className="font-normal">Short Answer</FormLabel>
+                        </FormItem>
                     </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
+                    </FormControl>
+                    <FormMessage />
                 </FormItem>
-              )}
+                )}
             />
+            
+            {questionType === 'multiple-choice' ? (
+                 <FormField
+                    control={form.control}
+                    name="answer"
+                    render={({ field }) => (
+                        <FormItem className="space-y-3">
+                        <FormLabel>Options & Correct Answer</FormLabel>
+                        <FormControl>
+                            <RadioGroup
+                            onValueChange={field.onChange}
+                            value={field.value}
+                            className="space-y-4"
+                            >
+                            {fields.map((optionField, index) => (
+                                <FormField
+                                key={optionField.id}
+                                control={form.control}
+                                name={`options.${index}.text`}
+                                render={({ field: optionText }) => (
+                                    <FormItem className="flex items-center space-x-3">
+                                    <FormControl>
+                                        <RadioGroupItem value={optionField.id} id={optionField.id} />
+                                    </FormControl>
+                                    <Label htmlFor={optionField.id} className="font-normal w-full">
+                                        <Input {...optionText} placeholder={`Option ${optionField.id.toUpperCase()}`} />
+                                    </Label>
+                                    </FormItem>
+                                )}
+                                />
+                            ))}
+                            </RadioGroup>
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            ) : (
+                <FormField
+                    control={form.control}
+                    name="answer"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Correct Answer</FormLabel>
+                        <FormControl>
+                            <Input placeholder="Enter the exact correct answer" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            )}
 
             <FormField
               control={form.control}
               name="explanation"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Explanation</FormLabel>
+                  <div className="flex justify-between items-center">
+                    <FormLabel>Explanation</FormLabel>
+                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateExplanation} disabled={isAiLoading}>
+                        {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
+                        AI로 해설 생성
+                    </Button>
+                  </div>
                   <FormControl>
-                    <Textarea placeholder="The correct answer is..." {...field} />
+                    <Textarea placeholder="The correct answer is... or use AI generation." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -174,8 +297,8 @@ const QuestionForm = ({
             />
 
             <div className="flex gap-2">
-              <Button type="submit" disabled={isSaving}>
-                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit" disabled={isSaving || isAiLoading}>
+                {(isSaving) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save Question
               </Button>
               <Button type="button" variant="outline" onClick={onCancel}>
@@ -217,30 +340,47 @@ export default function ManageQuestionsPage() {
       setIsLoading(false);
     }
   }, [toast]);
-
+  
   useEffect(() => {
-    if (!loading && user?.job !== 'teacher') {
+    if (!loading && user?.email !== 'Admin@gmail.com') {
       router.replace('/level-test');
       return;
     }
-    if (user?.job === 'teacher') {
+    if (user?.email === 'Admin@gmail.com') {
       fetchQuestions();
     }
   }, [user, loading, router, fetchQuestions]);
 
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     setIsSaving(true);
+    const batch = writeBatch(db);
+
     try {
+      let newOrder = data.order;
+      let affectedQuestions = questions.filter(q => q.id !== questionId);
+      
+      // Reorder other questions if necessary
+      if (affectedQuestions.some(q => q.order === newOrder)) {
+        affectedQuestions.forEach(q => {
+          if(q.order >= newOrder) {
+            const docRef = doc(db, "levelTestQuestions", q.id);
+            batch.update(docRef, { order: q.order + 1 });
+          }
+        });
+      }
+
       if (questionId) {
-        // Update existing question
         const questionDocRef = doc(db, "levelTestQuestions", questionId);
-        await updateDoc(questionDocRef, data as any);
+        batch.update(questionDocRef, data as any);
         toast({ title: "Success", description: "Question updated successfully." });
       } else {
-        // Add new question
-        await addDoc(collection(db, "levelTestQuestions"), data);
+        const newDocRef = doc(collection(db, "levelTestQuestions"));
+        batch.set(newDocRef, data);
         toast({ title: "Success", description: "Question added successfully." });
       }
+
+      await batch.commit();
+
       setEditingQuestion(undefined);
       fetchQuestions();
     } catch (error) {
@@ -271,7 +411,7 @@ export default function ManageQuestionsPage() {
   };
 
 
-  if (loading || user?.job !== 'teacher') {
+  if (loading || user?.email !== 'Admin@gmail.com') {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -287,7 +427,6 @@ export default function ManageQuestionsPage() {
           onSave={handleSaveQuestion}
           onCancel={() => setEditingQuestion(undefined)}
           isSaving={isSaving}
-          totalQuestions={questions.length}
         />
       </div>
     );
@@ -317,13 +456,14 @@ export default function ManageQuestionsPage() {
             <Loader2 className="mx-auto h-8 w-8 animate-spin" />
           ) : (
             <ul className="space-y-4">
-              {questions.map((q, index) => (
+              {questions.map((q) => (
                 <li key={q.id} className="rounded-lg border p-4">
                   <div className="flex justify-between items-start">
                     <div className="flex-1">
                       <p className="font-semibold">{q.order}. <Translatable>{q.text}</Translatable></p>
+                      <p className="text-sm text-blue-500 font-mono mt-1">[{q.type}]</p>
                       <p className="text-sm text-green-600 mt-1">
-                        <Translatable>Correct Answer</Translatable>: ({q.answer.toUpperCase()})
+                        <Translatable>Answer</Translatable>: {q.answer}
                       </p>
                     </div>
                     <div className="flex gap-2 ml-4">
