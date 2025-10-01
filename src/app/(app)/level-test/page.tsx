@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Translatable } from '@/components/translatable';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +23,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Translatable } from '@/components/translatable';
 
 export interface Question {
   id: string;
@@ -63,7 +63,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     if (isSubmitting) return;
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
-
+  
     try {
       let score = 0;
       questions.forEach(q => {
@@ -74,9 +74,9 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
           }
         }
       });
-
+  
       const level = getLevelFromScore(score, questions.length);
-
+  
       if (user) {
         const userDocRef = doc(db, "users", user.uid);
         await setDoc(userDocRef, {
@@ -88,10 +88,10 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
           }
         }, { merge: true });
       }
-
+  
       onTestComplete({ answers, score, level });
       await reloadUser();
-
+  
     } catch (error) {
       console.error("Level test submission failed:", error);
       toast({
@@ -101,7 +101,8 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
       });
       setIsSubmitting(false);
     }
-  }, [answers, onTestComplete, toast, user, reloadUser, isSubmitting, questions]);
+  }, [isSubmitting, questions, answers, user, onTestComplete, reloadUser, toast]);
+  
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -138,14 +139,18 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
   const currentQuestion = questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
   
-  const timerColor = timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500';
+  const getTimerColor = () => {
+    if (timeLeft <= 10) return 'text-red-500';
+    if (timeLeft <= 20) return 'text-orange-500';
+    return 'text-green-500';
+  };
 
   return (
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center mb-4">
           <CardTitle>Level Test</CardTitle>
-          <div className={`text-lg font-bold ${timerColor}`}>
+          <div className={`text-lg font-bold ${getTimerColor()}`}>
             Time Left: {timeLeft}s
           </div>
         </div>
@@ -230,7 +235,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             <Card>
               <CardHeader>
                 <CardTitle className="text-lg text-muted-foreground">Estimated Level</CardTitle>
-              </Header>
+              </CardHeader>
               <CardContent>
                 <p className="text-4xl font-bold text-primary">{level}</p>
               </CardContent>
@@ -238,7 +243,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
              <Card>
               <CardHeader>
                 <CardTitle className="text-lg text-muted-foreground">Your Name</CardTitle>
-              </Header>
+              </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold truncate">{userForResults.displayName}</p>
               </CardContent>
@@ -324,13 +329,20 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
   const [lastTestResult, setLastTestResult] = useState<{ answers: Record<string, string>, score: number, level: string } | null>(null);
   const { toast } = useToast();
 
-  const fetchQuestions = async () => {
+  const fetchQuestions = useCallback(async () => {
     setIsLoading(true);
     try {
       const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
       const querySnapshot = await getDocs(q);
       const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
       setQuestions(fetchedQuestions);
+      if (fetchedQuestions.length === 0) {
+        toast({
+            variant: "destructive",
+            title: "No Questions",
+            description: "There are no questions for the level test yet."
+        });
+      }
     } catch (error) {
       toast({
         variant: "destructive",
@@ -340,25 +352,34 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [toast]);
+
+  useEffect(() => {
+    fetchQuestions();
+  }, [fetchQuestions]);
 
   const handleStartTest = async () => {
-    await fetchQuestions();
-    setView('testing');
+    if (questions.length > 0) {
+        setView('testing');
+    } else {
+        toast({
+            title: "Cannot Start Test",
+            description: "There are no questions available for the test."
+        });
+    }
   };
 
-  const handleTestComplete = (result: { answers: Record<string, string>, score: number, level: any }) => {
+  const handleTestComplete = useCallback((result: { answers: Record<string, string>, score: number, level: any }) => {
     setLastTestResult({
       answers: result.answers,
       score: result.score,
       level: result.level,
     });
     setView('results');
-  };
+  }, []);
 
   const handleViewLastResult = async () => {
     if (user.levelTest && user.levelTest.answers) {
-      await fetchQuestions();
       setLastTestResult({
         answers: user.levelTest.answers,
         score: user.levelTest.score ?? 0,
@@ -373,7 +394,7 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
     return <TestTaker questions={questions} onTestComplete={handleTestComplete} user={user} reloadUser={reloadUser} />;
   }
 
-  if (view === 'results' && lastTestResult && questions.length > 0) {
+  if (view === 'results' && lastTestResult) {
     return <TestResultViewer 
         userForResults={user} 
         answers={lastTestResult.answers}
@@ -435,7 +456,6 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
 
 
 const TeacherView = () => {
-    const [view, setView] = useState<'results' | 'manage'>('results');
     const [students, setStudents] = useState<User[]>([]);
     const [selectedStudent, setSelectedStudent] = useState<User | null>(null);
     const [questions, setQuestions] = useState<Question[]>([]);
@@ -493,8 +513,8 @@ const TeacherView = () => {
         <Card>
             <CardHeader className="flex flex-row justify-between items-center">
                 <div>
-                    <CardTitle>Students' Level Test Results</CardTitle>
-                    <CardDescription>View the test results of your students.</CardDescription>
+                    <CardTitle><Translatable>Students' Level Test Results</Translatable></CardTitle>
+                    <CardDescription><Translatable>View the test results of your students.</Translatable></CardDescription>
                 </div>
                 <Button onClick={() => window.location.href = '/level-test/manage'}>Manage Questions</Button>
             </CardHeader>
