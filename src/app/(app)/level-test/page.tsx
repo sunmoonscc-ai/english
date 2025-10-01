@@ -151,8 +151,8 @@ const TestTaker = ({
                 title: "Level Test Completed!",
                 description: `Your score is ${score}/${questions.length}. Your estimated level is ${level}.`,
             });
-            await reloadUser();
             onTestComplete({answers, score, level});
+            await reloadUser();
         } catch (error) {
             console.error("Level test submission failed:", error);
             toast({
@@ -193,7 +193,12 @@ const TestTaker = ({
                     <CardDescription><Translatable>The test is in progress.</Translatable></CardDescription>
                 </div>
                 <div className="flex items-center gap-4">
-                     <div className={cn("flex items-center font-semibold text-lg", timeLeft <= 10 && "text-red-500")}>
+                     <div className={cn(
+                        "flex items-center font-semibold text-lg", 
+                        timeLeft <= 10 && "text-red-500",
+                        timeLeft > 10 && timeLeft <= 30 && "text-orange-500",
+                        timeLeft > 30 && "text-yellow-500"
+                        )}>
                         <Clock className="mr-2 h-5 w-5" />
                         <Translatable>Time left</Translatable>: {timeLeft}s
                     </div>
@@ -208,16 +213,16 @@ const TestTaker = ({
                     <div key={q.id}>
                         {q.passage && (
                           <div className="mb-4 p-4 border rounded-md bg-muted/50 whitespace-pre-wrap">
-                            <p className="text-muted-foreground"><Translatable>{q.passage}</Translatable></p>
+                            <p className="text-muted-foreground">{q.passage}</p>
                           </div>
                         )}
-                        <p className="font-semibold mb-4">{q.order}. <Translatable>{q.text}</Translatable></p>
+                        <p className="font-semibold mb-4">{q.order}. {q.text}</p>
                         {q.type === 'multiple-choice' ? (
                             <RadioGroup onValueChange={(value) => handleAnswerChange(q.id, value)} value={answers[q.id]} className="space-y-2">
                                 {q.options.map(opt => (
                                     <div key={opt.id} className="flex items-center space-x-2">
                                         <RadioGroupItem value={opt.id} id={`q${q.id}-${opt.id}`} />
-                                        <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) <Translatable>{opt.text}</Translatable></Label>
+                                        <Label htmlFor={`q${q.id}-${opt.id}`}>({opt.id}) {opt.text}</Label>
                                     </div>
                                 ))}
                             </RadioGroup>
@@ -344,7 +349,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                    )}
                   <div className="mt-4 p-4 bg-muted/50 rounded-lg">
                     <p className="font-bold"><Translatable>Explanation</Translatable></p>
-                    <p className="text-sm text-muted-foreground whitespace-pre-wrap"><Translatable>{q.explanation}</Translatable></p>
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap">{q.explanation}</p>
                   </div>
                 </div>
               );
@@ -394,8 +399,7 @@ const StudentLevelTestView = () => {
     }, [fetchQuestions]);
 
     useEffect(() => {
-      // This effect runs only once on mount to check for previous results.
-      if (user?.levelTest?.answers) {
+      if (user?.levelTest?.answers && questions.length > 0) {
         const score = user.levelTest.score ?? 0;
         const level = user.level ?? getLevelFromScore(score, questions.length);
         setLastTestResult({
@@ -406,11 +410,10 @@ const StudentLevelTestView = () => {
         setTestState('results');
       }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user?.uid, questions.length]); // Depend on user.uid to re-run if user logs in.
+    }, [user?.uid, questions.length]);
 
-    const handleTestComplete = async (result: TestResult) => {
+    const handleTestComplete = (result: TestResult) => {
         setLastTestResult(result);
-        await reloadUser(); 
         setTestState('results');
     };
     
@@ -745,6 +748,7 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
 
 
 
