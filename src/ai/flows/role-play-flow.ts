@@ -1,4 +1,3 @@
-
 'use server';
 /**
  * @fileOverview This file defines a Genkit flow for continuing a role-playing conversation.
@@ -47,60 +46,86 @@ const rolePlayFlow = ai.defineFlow(
     // The system prompt sets the character and ground rules for the AI.
     const systemInstruction = `${scenarioPrompt}
 
-IMPORTANT INSTRUCTIONS:
-- You must stay in character as defined in the prompt.
+CRITICAL INSTRUCTIONS:
+- You MUST stay in character as defined in the prompt above.
+- You MUST respond in ENGLISH ONLY.
 - Your responses should be concise and natural, typically 1-3 sentences.
 - Your goal is to continue the conversation based on the user's last message.
-- Do not break character or add any commentary outside of the role-play.
-- Respond in the same language the user is using.`;
+- Do NOT break character or add any commentary outside of the role-play.`;
 
-    // Validate history to prevent errors with empty or invalid arrays.
+    // Validate input
+    if (!scenarioPrompt || scenarioPrompt.trim().length === 0) {
+      console.error('Invalid scenarioPrompt: empty or missing');
+      return { response: "시나리오 프롬프트가 제공되지 않았습니다." };
+    }
+
     if (!Array.isArray(history)) {
       console.error('Invalid history provided: not an array');
-      return { response: "I'm sorry, I can't respond due to an issue with the conversation history." };
+      return { response: "대화 기록에 문제가 있습니다. 다시 시도해주세요." };
+    }
+
+    // Handle empty history case
+    if (history.length === 0) {
+      console.warn('Empty history provided. Starting new conversation.');
     }
 
     try {
       // Transform the history to the format expected by the generate call.
-      const formattedHistory: Message[] = history.map(msg => ({
-        role: msg.role,
-        content: [{ text: msg.content }],
-      }));
+      const formattedHistory: Message[] = history.map((msg, index) => {
+        if (!msg.content || typeof msg.content !== 'string') {
+          console.warn(`Message at index ${index} has invalid content:`, msg);
+          return {
+            role: msg.role,
+            content: [{ text: '' }],
+          };
+        }
+        return {
+          role: msg.role,
+          content: [{ text: msg.content }],
+        };
+      });
 
-      const { text } = await ai.generate({
+      // Call the AI model
+      const result = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
         system: systemInstruction,
         messages: formattedHistory,
         config: {
-          temperature: 0.9,
+          temperature: 0.7,
           maxOutputTokens: 150,
+          topP: 0.9,
+          topK: 40,
         }
       });
       
-      const response = text?.trim();
+      const response = result.text?.trim();
       
-      // If the model returns an empty or whitespace-only response, use a fallback.
-      if (!response) {
-        console.error('Empty response from AI model. History:', JSON.stringify(history, null, 2));
-        return { response: "I'm having a little trouble responding right now. Please try again." };
+      // Validate response
+      if (!response || response.length === 0) {
+        console.error('Empty response from AI model.');
+        console.error('History:', JSON.stringify(history, null, 2));
+        console.error('Formatted history:', JSON.stringify(formattedHistory, null, 2));
+        return { response: "지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
       }
       
       return { response };
-
+      
     } catch (error) {
+      // Enhanced error logging
       console.error('Error in rolePlayFlow:', error);
       console.error('Input data:', { 
-        scenarioPrompt, 
+        scenarioPrompt: scenarioPrompt.substring(0, 100) + '...', 
         historyLength: history.length, 
-        lastMessage: history.at(-1) 
+        lastMessage: history.length > 0 ? history[history.length - 1] : 'No messages',
       });
       
       if (error instanceof Error) {
+        console.error('Error name:', error.name);
         console.error('Error message:', error.message);
         console.error('Error stack:', error.stack);
       }
       
-      return { response: "I'm sorry, I'm having trouble responding at the moment. Please try again." };
+      return { response: "응답 생성 중 오류가 발생했습니다. 다시 시도해주세요." };
     }
   }
 );
