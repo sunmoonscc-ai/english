@@ -45,6 +45,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from '@/lib/utils';
+import React from 'react';
 
 interface AppUser {
   uid: string;
@@ -288,96 +289,97 @@ export default function UsersPage() {
                           <ArrowUpDown className="ml-2 h-4 w-4" />
                         </Button>
                       </TableHead>
-                      <TableHead>
-                        <Button variant="ghost" onClick={() => handleSort('retakeRequestDate')}>
-                          <Translatable>Retake Request</Translatable>
-                          <ArrowUpDown className="ml-2 h-4 w-4" />
-                        </Button>
-                      </TableHead>
-                      <TableHead>
-                        <Button variant="ghost" onClick={() => handleSort('retakeRequestStatus')}>
-                            <Translatable>Status</Translatable>
-                            <ArrowUpDown className="ml-2 h-4 w-4" />
-                        </Button>
-                      </TableHead>
-                      <TableHead className="text-right">
-                        <Translatable>Actions</Translatable>
-                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {sortedUsers.length > 0 ? (
                       sortedUsers.map((u) => (
-                        <TableRow key={u.uid} className={u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : ''}>
-                          <TableCell className="font-medium">{u.displayName}</TableCell>
-                          <TableCell>{u.email}</TableCell>
-                          <TableCell className="capitalize">{u.job}</TableCell>
-                          <TableCell>{formatDate(u.createdAt)}</TableCell>
-                          <TableCell>{formatDate(u.retakeRequestDate)}</TableCell>
-                          <TableCell>{getStatusBadge(u.retakeRequestStatus)}</TableCell>
-                          <TableCell className="text-right space-x-2">
-                            {isProcessing === u.uid ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> :
-                              u.retakeRequestStatus === 'pending' ? (
-                              <>
-                                <Button
-                                  size="sm"
-                                  onClick={() => handleApprove(u.uid)}
-                                  className="bg-green-600 hover:bg-green-700 text-white"
-                                >
-                                  <Translatable>Approve</Translatable>
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="destructive"
-                                  onClick={() => handleDecline(u.uid)}
-                                >
-                                  <Translatable>Decline</Translatable>
-                                </Button>
-                              </>
-                            ) : (
-                              <>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleResetPassword(u)}
-                                >
-                                  <KeyRound className="mr-2 h-4 w-4" />
-                                  <Translatable>Reset Password</Translatable>
-                                </Button>
-                                <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                        <Button
-                                            size="sm"
-                                            variant="destructive"
-                                            disabled={u.uid === user.uid}
-                                        >
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            <Translatable>Delete</Translatable>
-                                        </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                            <AlertDialogDescription>
-                                                This action cannot be undone. This will permanently delete the user account and all associated data.
-                                            </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                            <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
-                                            Delete
-                                            </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                </AlertDialog>
-                              </>
-                            )}
-                          </TableCell>
-                        </TableRow>
+                        <React.Fragment key={u.uid}>
+                          <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : '')}>
+                              <TableCell className="font-medium">{u.displayName}</TableCell>
+                              <TableCell>{u.email}</TableCell>
+                              <TableCell className="capitalize">{u.job}</TableCell>
+                              <TableCell>{formatDate(u.createdAt)}</TableCell>
+                          </TableRow>
+                          <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : '')}>
+                              <TableCell colSpan={4}>
+                                  <div className="flex items-center justify-between p-2 rounded-md bg-muted/50">
+                                      <div className="flex items-center gap-6">
+                                          <div className="flex flex-col">
+                                              <span className="text-xs text-muted-foreground">Retake Request</span>
+                                              <span className="font-medium">{formatDate(u.retakeRequestDate)}</span>
+                                          </div>
+                                          <div className="flex flex-col">
+                                              <span className="text-xs text-muted-foreground">Status</span>
+                                              <div className="font-medium">{getStatusBadge(u.retakeRequestStatus) || "N/A"}</div>
+                                          </div>
+                                      </div>
+                                      <div className="space-x-2">
+                                          {isProcessing === u.uid ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> :
+                                              u.retakeRequestStatus === 'pending' ? (
+                                              <>
+                                                  <Button
+                                                  size="sm"
+                                                  onClick={() => handleApprove(u.uid)}
+                                                  className="bg-green-600 hover:bg-green-700 text-white"
+                                                  >
+                                                  <Translatable>Approve</Translatable>
+                                                  </Button>
+                                                  <Button
+                                                  size="sm"
+                                                  variant="destructive"
+                                                  onClick={() => handleDecline(u.uid)}
+                                                  >
+                                                  <Translatable>Decline</Translatable>
+                                                  </Button>
+                                              </>
+                                              ) : (
+                                              <>
+                                                  <Button
+                                                  size="sm"
+                                                  variant="outline"
+                                                  onClick={() => handleResetPassword(u)}
+                                                  >
+                                                  <KeyRound className="mr-2 h-4 w-4" />
+                                                  <Translatable>Reset Password</Translatable>
+                                                  </Button>
+                                                  <AlertDialog>
+                                                      <AlertDialogTrigger asChild>
+                                                          <Button
+                                                              size="sm"
+                                                              variant="destructive"
+                                                              disabled={u.uid === user.uid}
+                                                          >
+                                                              <Trash2 className="mr-2 h-4 w-4" />
+                                                              <Translatable>Delete</Translatable>
+                                                          </Button>
+                                                      </AlertDialogTrigger>
+                                                      <AlertDialogContent>
+                                                          <AlertDialogHeader>
+                                                              <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                              <AlertDialogDescription>
+                                                                  This action cannot be undone. This will permanently delete the user account and all associated data.
+                                                              </AlertDialogDescription>
+                                                          </AlertDialogHeader>
+                                                          <AlertDialogFooter>
+                                                              <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                              <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
+                                                              Delete
+                                                              </AlertDialogAction>
+                                                          </AlertDialogFooter>
+                                                      </AlertDialogContent>
+                                                  </AlertDialog>
+                                              </>
+                                          )}
+                                      </div>
+                                  </div>
+                              </TableCell>
+                          </TableRow>
+                        </React.Fragment>
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center h-24">
+                        <TableCell colSpan={4} className="text-center h-24">
                           No users found.
                         </TableCell>
                       </TableRow>
@@ -477,3 +479,5 @@ export default function UsersPage() {
     </div>
   );
 }
+
+    
