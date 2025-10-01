@@ -15,7 +15,6 @@ import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
-import type { Message as GenkitMessage } from 'genkit';
 
 const IS_TEST_MODE = false;
 
@@ -52,7 +51,7 @@ function conversationReducer(state: ConversationState, action: ConversationActio
         messages: [...state.messages, action.payload],
         isLoading: false,
       };
-    case 'END_CONVERSATION_LOADING':
+    case 'END_CONversation_LOADING':
         return { ...state, isLoading: true };
     default:
       return state;
@@ -191,15 +190,9 @@ export default function RolePlayingPage() {
         setUserInput('');
         
         try {
-            // Convert history to the format expected by the AI flow
-            const formattedHistory: GenkitMessage[] = currentHistory.map(msg => ({
-              role: msg.role,
-              content: [{ text: msg.content }],
-            }));
-            
             const result = await continueConversation({
                 scenarioPrompt: scenario.prompt,
-                history: formattedHistory,
+                history: currentHistory, // Pass history directly
             });
 
             if (result.response) {
@@ -324,3 +317,4 @@ export default function RolePlayingPage() {
 }
 
     
+

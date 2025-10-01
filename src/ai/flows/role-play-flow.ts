@@ -14,7 +14,7 @@ import { z } from 'zod';
 // This defines the structure for a single message in the history.
 const HistoryMessageSchema = z.object({
   role: z.enum(['user', 'model']),
-  content: z.array(z.object({ text: z.string() })),
+  content: z.string(), // Changed from array to string to match front-end
 });
 
 const RolePlayInputSchema = z.object({
@@ -61,10 +61,16 @@ IMPORTANT INSTRUCTIONS:
     }
 
     try {
+      // Transform the history to the format expected by the generate call.
+      const formattedHistory: Message[] = history.map(msg => ({
+        role: msg.role,
+        content: [{ text: msg.content }],
+      }));
+
       const { text } = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
         system: systemInstruction,
-        messages: history, // Pass the already-formatted history directly.
+        messages: formattedHistory,
         config: {
           temperature: 0.9,
           maxOutputTokens: 150,
@@ -98,5 +104,3 @@ IMPORTANT INSTRUCTIONS:
     }
   }
 );
-
-    
