@@ -9,6 +9,7 @@ import { collection, getDocs, doc, setDoc, query, orderBy, where } from "firebas
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
@@ -45,6 +46,7 @@ interface TestTakerProps {
 }
 
 const getLevelFromScore = (score: number, total: number): 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2' => {
+  if (total === 0) return 'A1';
   const percentage = (score / total) * 100;
   if (percentage < 40) return 'A1';
   if (percentage < 60) return 'A2';
@@ -67,8 +69,8 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
     let score = 0;
     questions.forEach(q => {
-      const userAnswer = answers[q.id];
-      if (userAnswer && userAnswer.trim() === q.answer.trim()) {
+      const userAnswer = answers[q.id] || "";
+      if (userAnswer.trim() === q.answer.trim()) {
         score++;
       }
     });
@@ -88,7 +90,6 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         }, { merge: true });
       }
       
-      // Pass the results to the parent component
       onTestComplete({ answers, score, level });
       await reloadUser();
 
@@ -99,7 +100,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         title: "An error occurred",
         description: "Failed to submit your test. Please try again.",
       });
-      setIsSubmitting(false); // Re-enable submission on error
+      setIsSubmitting(false);
     }
   }, [isSubmitting, questions, answers, user, onTestComplete, reloadUser, toast]);
 
@@ -131,7 +132,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -165,17 +166,27 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
             </div>
         )}
         <p className="text-lg font-semibold mb-4">{currentQuestion.text}</p>
-        <RadioGroup
-          value={answers[currentQuestion.id] || ''}
-          onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
-        >
-          {currentQuestion.options.map(opt => (
-            <div key={opt.id} className="flex items-center space-x-2">
-              <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
-              <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base">{opt.text}</Label>
-            </div>
-          ))}
-        </RadioGroup>
+        
+        {currentQuestion.type === 'multiple-choice' ? (
+            <RadioGroup
+              value={answers[currentQuestion.id] || ''}
+              onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
+            >
+              {currentQuestion.options.map(opt => (
+                <div key={opt.id} className="flex items-center space-x-2">
+                  <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
+                  <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base">{opt.text}</Label>
+                </div>
+              ))}
+            </RadioGroup>
+        ) : (
+            <Input 
+                value={answers[currentQuestion.id] || ''}
+                onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
+                placeholder="Type your answer here..."
+            />
+        )}
+
       </CardContent>
       <CardFooter className="flex justify-between">
         <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
@@ -258,8 +269,8 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
         </CardHeader>
         <CardContent className="space-y-8">
             {questions.map((q) => {
-                const userAnswer = answers[q.id];
-                const isCorrect = userAnswer ? userAnswer.trim() === q.answer.trim() : false;
+                const userAnswer = answers[q.id] || "";
+                const isCorrect = userAnswer.trim() === q.answer.trim();
 
                 return (
                     <div key={q.id}>
@@ -419,7 +430,7 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">
-          The test consists of {questions.length > 0 ? questions.length : 'several'} multiple-choice questions and will help determine your CEFR level.
+          The test consists of {questions.length > 0 ? questions.length : 'several'} questions and will help determine your CEFR level.
         </p>
         {user.level && (
             <div className="mt-4">
@@ -595,3 +606,5 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
+    

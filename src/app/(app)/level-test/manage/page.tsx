@@ -89,17 +89,22 @@ const QuestionForm = ({
       ? {
           ...question,
           passage: question.passage || '',
-          options: question.type === 'multiple-choice' && question.options ? question.options.map(opt => ({ id: opt.id, text: opt.text })) : [],
+          options: question.type === 'multiple-choice' && question.options ? question.options.map(opt => ({ id: opt.id, text: opt.text })) : [
+            { id: '1', text: '' },
+            { id: '2', text: '' },
+            { id: '3', text: '' },
+            { id: '4', text: '' },
+          ],
         }
       : {
           passage: '',
           text: '',
           type: 'multiple-choice',
           options: [
-            { id: 'a', text: '' },
-            { id: 'b', text: '' },
-            { id: 'c', text: '' },
-            { id: 'd', text: '' },
+            { id: '1', text: '' },
+            { id: '2', text: '' },
+            { id: '3', text: '' },
+            { id: '4', text: '' },
           ],
           answer: '',
           explanation: '',
@@ -219,7 +224,7 @@ const QuestionForm = ({
                                 form.setValue('answer', '');
                             } else {
                                 form.setValue('options', [
-                                    { id: 'a', text: '' }, { id: 'b', text: '' }, { id: 'c', text: '' }, { id: 'd', text: '' }
+                                    { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' }
                                 ]);
                                 form.setValue('answer', '');
                             }
@@ -266,7 +271,7 @@ const QuestionForm = ({
                                         <RadioGroupItem value={optionField.id} id={optionField.id} />
                                     </FormControl>
                                     <Label htmlFor={optionField.id} className="font-normal w-full">
-                                        <Input {...optionText} placeholder={`Option ${optionField.id.toUpperCase()}`} />
+                                        <Input {...optionText} placeholder={`Option ${optionField.id}`} />
                                     </Label>
                                     </FormItem>
                                 )}
@@ -480,7 +485,7 @@ export default function ManageQuestionsPage() {
                 <li key={q.id} className="rounded-lg border p-4">
                   <div className="flex justify-between items-start">
                     <div className="flex-1">
-                      <p className="font-semibold">{q.order}. <Translatable>{q.text}</Translatable></p>
+                      <p className="font-semibold">{q.order}. {q.text}</p>
                       <p className="text-sm text-blue-500 font-mono mt-1">[{q.type}]</p>
                       <p className="text-sm text-green-600 mt-1">
                         <Translatable>Answer</Translatable>: {q.answer}
@@ -525,3 +530,5 @@ export default function ManageQuestionsPage() {
     </div>
   );
 }
+
+    
