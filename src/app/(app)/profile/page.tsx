@@ -20,7 +20,7 @@ import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updateP
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Translatable } from "@/components/translatable";
 
@@ -81,11 +81,11 @@ export default function ProfilePage() {
       // Update Firebase Auth profile
       await updateProfile(user, { displayName: values.name });
       
-      // Update Firestore document
+      // Update Firestore document (or create if it doesn't exist)
       const userDocRef = doc(db, "users", user.uid);
-      await updateDoc(userDocRef, {
+      await setDoc(userDocRef, {
         displayName: values.name,
-      });
+      }, { merge: true });
 
       // Reload user data in the app
       await reloadUser();
