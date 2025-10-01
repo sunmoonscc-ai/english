@@ -11,15 +11,14 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import * as admin from 'firebase-admin';
 
-// Initialize Firebase Admin SDK if not already initialized
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.applicationDefault(),
-  });
-}
+const ensureAdminInitialized = () => {
+  if (!admin.apps.length) {
+    admin.initializeApp({
+      credential: admin.credential.applicationDefault(),
+    });
+  }
+};
 
-const authAdmin = admin.auth();
-const dbAdmin = admin.firestore();
 
 // ======== Reset Password Flow ========
 
@@ -47,6 +46,8 @@ const resetUserPasswordFlow = ai.defineFlow(
   },
   async ({ uid, email }) => {
     try {
+      ensureAdminInitialized();
+      const authAdmin = admin.auth();
       await authAdmin.updateUser(uid, {
         password: email,
       });
@@ -84,6 +85,10 @@ const deleteUserFlow = ai.defineFlow(
     },
     async ({ uid }) => {
         try {
+            ensureAdminInitialized();
+            const dbAdmin = admin.firestore();
+            const authAdmin = admin.auth();
+            
             // Delete from Firestore using Admin SDK
             const userDocRef = dbAdmin.collection('users').doc(uid);
             await userDocRef.delete();
