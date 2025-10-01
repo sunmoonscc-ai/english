@@ -23,9 +23,11 @@ import { Logo } from "@/components/logo";
 import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, Users } from "lucide-react";
 import { Translatable } from "@/components/translatable";
 import { format } from "date-fns";
+import { useLoading } from "@/hooks/use-loading";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut } = useAuth();
+  const { showLoading } = useLoading();
   const router = useRouter();
   const pathname = usePathname();
   const [version, setVersion] = useState("");
@@ -68,6 +70,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       return !item.adminOnly;
   });
 
+  const handleMenuClick = (href: string) => {
+    if (pathname !== href) {
+        showLoading("페이지 이동 중...");
+    }
+  };
+
   return (
     <SidebarProvider>
       <Sidebar className="print:hidden">
@@ -83,7 +91,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
            <UserNav user={user} onSignOut={signOut} />
            <SidebarSeparator />
           <SidebarMenu>
-            {visibleNavItems.map((item, index) => (
+            {visibleNavItems.map((item) => (
                 <React.Fragment key={item.href}>
                     {item.separator && <SidebarSeparator />}
                     <SidebarMenuItem>
@@ -91,6 +99,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             asChild
                             isActive={pathname === item.href}
                             tooltip={{ children: item.label, side: "right" }}
+                            onClick={() => handleMenuClick(item.href)}
                         >
                             <Link href={item.href}>
                                 <item.icon />

@@ -4,6 +4,8 @@ import { AuthProvider } from '@/components/auth-provider';
 import { Toaster } from '@/components/ui/toaster';
 import { cn } from '@/lib/utils';
 import { LanguageProvider } from '@/components/language-provider';
+import { LoadingProvider } from '@/components/loading-provider';
+import { GlobalLoader } from '@/components/global-loader';
 
 export const metadata: Metadata = {
   title: 'EduSim English',
@@ -25,8 +27,11 @@ export default function RootLayout({
       <body className={cn("font-body antialiased", "min-h-screen bg-background font-sans")}>
         <AuthProvider>
           <LanguageProvider>
-            {children}
-            <Toaster />
+            <LoadingProvider>
+              <GlobalLoader />
+              {children}
+              <Toaster />
+            </LoadingProvider>
           </LanguageProvider>
         </AuthProvider>
       </body>

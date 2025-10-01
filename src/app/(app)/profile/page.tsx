@@ -23,7 +23,7 @@ import { useEffect, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Translatable } from "@/components/translatable";
-import Loading from "../loading";
+import { useLoading } from "@/hooks/use-loading";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -43,6 +43,7 @@ const passwordFormSchema = z.object({
 export default function ProfilePage() {
   const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
+  const { showLoading, hideLoading } = useLoading();
   const [isProfileSubmitting, setIsProfileSubmitting] = useState(false);
   const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
   
@@ -79,6 +80,7 @@ export default function ProfilePage() {
       return;
     }
     setIsProfileSubmitting(true);
+    showLoading("프로필 저장 중...");
     try {
       await updateProfile(user, { displayName: values.name });
       
@@ -102,6 +104,7 @@ export default function ProfilePage() {
       });
     } finally {
         setIsProfileSubmitting(false);
+        hideLoading();
     }
   }
 
@@ -111,6 +114,7 @@ export default function ProfilePage() {
       return;
     }
     setIsPasswordSubmitting(true);
+    showLoading("비밀번호 변경 중...");
     try {
       const credential = EmailAuthProvider.credential(user.email, values.currentPassword);
       await reauthenticateWithCredential(user, credential);
@@ -128,11 +132,12 @@ export default function ProfilePage() {
       });
     } finally {
         setIsPasswordSubmitting(false);
+        hideLoading();
     }
   }
 
   if (loading) {
-    return <Loading />;
+    return null; // The global loader will be shown via the layout
   }
 
   return (

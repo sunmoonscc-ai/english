@@ -27,9 +27,9 @@ import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Loader2 } from "lucide-react";
-import Loading from "@/app/(app)/loading";
 import { useState } from "react";
 import { Translatable } from "@/components/translatable";
+import { useLoading } from "@/hooks/use-loading";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -43,7 +43,9 @@ const formSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { showLoading, hideLoading } = useLoading();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -54,6 +56,7 @@ export default function LoginPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsSubmitting(true);
+    showLoading("로그인 중...");
     try {
       await signInWithEmailAndPassword(auth, values.email, values.password);
       toast({
@@ -68,11 +71,9 @@ export default function LoginPage() {
         description: "Please check your email and password.",
       });
       setIsSubmitting(false);
+    } finally {
+        hideLoading();
     }
-  }
-
-  if (isSubmitting) {
-    return <Loading />;
   }
 
   return (

@@ -29,9 +29,9 @@ import { auth, db } from "@/lib/firebase";
 import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import Loading from "@/app/(app)/loading";
 import { useState } from "react";
 import { Translatable } from "@/components/translatable";
+import { useLoading } from "@/hooks/use-loading";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -55,7 +55,9 @@ const formSchema = z.object({
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
+  const { showLoading, hideLoading } = useLoading();
   const [isSubmitting, setIsSubmitting] = useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -68,6 +70,7 @@ export default function SignupPage() {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsSubmitting(true);
+    showLoading("계정 생성 중...");
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
@@ -101,11 +104,9 @@ export default function SignupPage() {
         description: error.message || "An unexpected error occurred.",
       });
       setIsSubmitting(false);
+    } finally {
+        hideLoading();
     }
-  }
-
-  if (isSubmitting) {
-    return <Loading />;
   }
 
   return (
