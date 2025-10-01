@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -58,6 +59,14 @@ const TeacherView = () => {
                 const rolePlaysQuery = query(collection(db, `users/${docSnapshot.id}/rolePlays`), orderBy("date", "desc"));
                 const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
                 studentData.rolePlays = rolePlaysSnapshot.docs.map(rpDoc => ({id: rpDoc.id, ...rpDoc.data()}));
+                
+                // Also fetch level test data for the student
+                const userDoc = await getDoc(doc(db, "users", docSnapshot.id));
+                if(userDoc.exists()) {
+                    studentData.level = userDoc.data().level;
+                    studentData.levelTest = userDoc.data().levelTest;
+                }
+
                 return studentData;
             });
             const studentList = await Promise.all(studentListPromises);
@@ -102,8 +111,16 @@ const TeacherView = () => {
                                 <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
                                     {student.levelTest?.date && (
                                          <li className="p-4 rounded-lg border bg-background">
-                                            <p className="font-semibold"><Translatable>Level Test</Translatable> ({formatDate(student.levelTest.date)})</p>
-                                            <p className="text-muted-foreground"><Translatable>Completed level test with result</Translatable>: {student.level}</p>
+                                            <div className="flex justify-between items-center">
+                                                <div>
+                                                    <p className="font-semibold"><Translatable>Level Test</Translatable></p>
+                                                    <p className="text-sm text-muted-foreground">{formatDate(student.levelTest.date)}</p>
+                                                     <p className="mt-1"><Translatable>Result</Translatable>: <span className="font-bold text-primary">{student.level}</span></p>
+                                                </div>
+                                                <Button asChild variant="outline" size="sm">
+                                                    <Link href={`/level-test?studentId=${student.id}`}>View Report</Link>
+                                                </Button>
+                                            </div>
                                         </li>
                                     )}
                                     {student.rolePlays && student.rolePlays.length > 0 ? (
@@ -124,8 +141,8 @@ const TeacherView = () => {
                                             );
                                         })
                                     ) : (
-                                        <li className="p-4 rounded-lg border bg-background">
-                                            <p className="text-muted-foreground"><Translatable>No role-playing activities recorded yet.</Translatable></p>
+                                       !student.levelTest?.date && <li className="p-4 rounded-lg border bg-background">
+                                            <p className="text-muted-foreground"><Translatable>No activities recorded yet.</Translatable></p>
                                         </li>
                                     )}
                                 </ul>
@@ -149,19 +166,27 @@ const StudentView = ({ user }: { user: User }) => {
         if (!user.uid) return;
         setIsLoading(true);
         try {
+            // Combine level test and role plays into one history list
+            let fullHistory: any[] = [];
+            
+            // Fetch and add level test result if it exists
+            const userDoc = await getDoc(doc(db, "users", user.uid));
+            if (userDoc.exists() && userDoc.data().levelTest) {
+                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
+            }
+
+            // Fetch and add role plays
             const rolePlaysQuery = query(collection(db, `users/${user.uid}/rolePlays`), orderBy("date", "desc"));
             const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
             const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-            let fullHistory: any[] = [];
-            
-            // Add level test first if it exists
-            if (user.levelTest?.date) {
-                fullHistory.push({ type: 'levelTest', ...user.levelTest });
-            }
-            
-            // Then add role plays
             fullHistory = [...fullHistory, ...rolePlays];
+
+            // Sort by date, descending
+            fullHistory.sort((a, b) => {
+                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                return dateB - dateA;
+            });
             
             setHistory(fullHistory);
 
@@ -197,9 +222,16 @@ const StudentView = ({ user }: { user: User }) => {
                             if (item.type === 'levelTest') {
                                 return (
                                     <li key={`level-test-${index}`} className="p-4 rounded-lg border">
-                                        <p className="font-semibold"><Translatable>Level Test</Translatable></p>
-                                        <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                        <p className="mt-2"><Translatable>Completed with level</Translatable>: <span className="font-bold text-primary">{user.level}</span></p>
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <p className="font-semibold"><Translatable>Level Test</Translatable></p>
+                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                <p className="mt-2"><Translatable>Completed with level</Translatable>: <span className="font-bold text-primary">{item.level}</span></p>
+                                            </div>
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href="/level-test">View Report</Link>
+                                            </Button>
+                                        </div>
                                     </li>
                                 );
                             }
@@ -241,13 +273,16 @@ export default function LearningHistoryPage() {
       </div>
     );
   }
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight"><Translatable>Learning History</Translatable></h1>
-        {user?.job === 'teacher' ? <TeacherView /> : <StudentView user={user} />}
+        {user?.job === 'teacher' && !isAdmin ? <TeacherView /> : <StudentView user={user} />}
       </div>
     </div>
   );
 }
+
+    

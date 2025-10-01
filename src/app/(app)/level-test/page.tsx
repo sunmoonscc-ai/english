@@ -2,11 +2,11 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, query, orderBy } from "firebase/firestore";
+import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -65,22 +65,22 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: {
     });
 
     const level = getLevelFromScore(score, questions.length);
+    const testResultData = {
+        answers,
+        date: new Date(),
+        score,
+        level
+    };
 
     try {
       if (user) {
         const userDocRef = doc(db, "users", user.uid);
-        const testResultData = {
-            answers,
-            date: new Date(),
-            score,
-            level
-        };
         await updateDoc(userDocRef, {
           level,
           levelTest: testResultData,
         });
         await reloadUser();
-        onTestComplete({ answers, score, level });
+        onTestComplete(testResultData);
       }
     } catch (error) {
       console.error("Level test submission failed:", error);
@@ -136,10 +136,10 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: {
             onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
             className="space-y-2"
           >
-            {currentQuestion.options.map((opt, index) => (
+            {currentQuestion.options.map((opt) => (
               <div key={opt.id} className="flex items-center space-x-2">
                 <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
-                <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({index + 1}) {opt.text}</Label>
+                <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({opt.id}) {opt.text}</Label>
               </div>
             ))}
           </RadioGroup>
@@ -168,7 +168,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: {
   );
 };
 
-const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions: Question[], onRetake: () => void }) => {
+const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions: Question[], onRetake?: () => void }) => {
     const reportRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const router = useRouter();
@@ -186,9 +186,9 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
                 <CardContent>
                     <p><Translatable>Could not find your test results. Please try taking the test again.</Translatable></p>
                 </CardContent>
-                <CardFooter className="flex justify-center">
+                {onRetake && <CardFooter className="flex justify-center">
                     <Button onClick={onRetake}><Translatable>Take the Test</Translatable></Button>
-                </CardFooter>
+                </CardFooter>}
             </Card>
         );
     }
@@ -213,8 +213,9 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
     };
     
     const getOptionText = (question: Question, optionId: string) => {
+        if (!optionId || !question.options) return optionId; // For short answers or if something is wrong
         const option = question.options.find(opt => opt.id === optionId);
-        return option ? option.text : 'N/A';
+        return option ? `(${option.id}) ${option.text}` : 'N/A';
     };
 
     return (
@@ -222,7 +223,7 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
             <div className="flex items-center justify-between print:hidden">
                 <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test Results</Translatable></h1>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => router.push('/learning-history')}>
+                    <Button variant="outline" onClick={() => router.back()}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         <Translatable>Back</Translatable>
                     </Button>
@@ -245,6 +246,9 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
                         <p className="text-muted-foreground mt-4"><Translatable>Your Estimated Level</Translatable></p>
                         <p className="text-4xl font-bold text-primary mt-1">{level}</p>
                     </CardContent>
+                    {onRetake && <CardFooter className="justify-center">
+                        <Button variant="outline" onClick={onRetake}><Translatable>Retake Test</Translatable></Button>
+                    </CardFooter>}
                 </Card>
 
                 <Card className="print:shadow-none print:border-none">
@@ -255,7 +259,7 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
                     <CardContent className="space-y-6">
                         {questions.map((q, index) => {
                             const userAnswer = answers[q.id];
-                            const isCorrect = userAnswer?.toLowerCase() === q.answer.toLowerCase();
+                            const isCorrect = userAnswer?.trim().toLowerCase() === q.answer.trim().toLowerCase();
                             
                             return (
                                 <div key={q.id}>
@@ -265,8 +269,8 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
                                             <p className="font-semibold">{q.order}. {q.text}</p>
                                             {q.passage && <p className="text-sm text-muted-foreground mt-2 p-2 bg-muted rounded-md whitespace-pre-wrap">{q.passage}</p>}
                                             <div className="mt-2 space-y-1 text-sm">
-                                                <p><span className="font-medium"><Translatable>Your Answer</Translatable>:</span> <span className={isCorrect ? 'text-green-600' : 'text-red-600'}>{q.type === 'multiple-choice' ? getOptionText(q, userAnswer) : userAnswer}</span></p>
-                                                <p><span className="font-medium"><Translatable>Correct Answer</Translatable>:</span> <span className="text-green-600">{q.type === 'multiple-choice' ? getOptionText(q, q.answer) : q.answer}</span></p>
+                                                <p><span className="font-medium"><Translatable>Your Answer</Translatable>:</span> <span className={isCorrect ? 'text-green-600' : 'text-red-600'}>{getOptionText(q, userAnswer)}</span></p>
+                                                <p><span className="font-medium"><Translatable>Correct Answer</Translatable>:</span> <span className="text-green-600">{getOptionText(q, q.answer)}</span></p>
                                                 <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
                                                     <p className="font-bold text-blue-800"><Translatable>Explanation</Translatable></p>
                                                     <p className="text-blue-700 whitespace-pre-wrap">{q.explanation}</p>
@@ -286,93 +290,97 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
 };
 
 
-const TeacherView = () => {
-  const router = useRouter();
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle><Translatable>Students' Level Test Results</Translatable></CardTitle>
-        <CardDescription><Translatable>You can view individual student results via the Learning History page.</Translatable></CardDescription>
-      </CardHeader>
-      <CardFooter>
-        <Button onClick={() => router.push('/level-test/manage')}><Translatable>Manage Questions</Translatable></Button>
-      </CardFooter>
-    </Card>
-  );
-};
-
-
 export default function LevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
-  const [view, setView] = useState<'loading' | 'testing' | 'results' | 'no_questions' | 'teacher'>('loading');
+  const [view, setView] = useState<'loading' | 'testing' | 'results' | 'no_questions' | 'teacher_own' | 'student_report'>('loading');
+  const [targetUser, setTargetUser] = useState<User | null>(null);
   const { toast } = useToast();
+  
+  const studentId = searchParams.get('studentId');
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+
 
   const fetchQuestions = useCallback(async () => {
+    setIsLoadingQuestions(true);
     try {
       const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
       const querySnapshot = await getDocs(q);
       const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
       setQuestions(fetchedQuestions);
-      if (fetchedQuestions.length === 0) {
-          return [];
-      }
       return fetchedQuestions;
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
       return [];
+    } finally {
+        setIsLoadingQuestions(false);
     }
   }, [toast]);
-
+  
   useEffect(() => {
     if (loading || !user) return;
-
-    if (user.job === 'teacher') {
-        setView('teacher');
-        setIsLoadingQuestions(false);
-        return;
-    }
-
-    // Student flow
-    fetchQuestions().then(fetchedQuestions => {
+    
+    const determineView = async () => {
+        const fetchedQuestions = await fetchQuestions();
         if (fetchedQuestions.length === 0) {
             setView('no_questions');
-        } else if (user.level) {
-            setView('results');
-        } else {
-            setView('testing');
+            return;
         }
-        setIsLoadingQuestions(false);
-    });
-  }, [user, loading, fetchQuestions]);
 
-  const handleTestComplete = useCallback(async (result: { answers: Record<string, string>; score: number; level: string; }) => {
+        if (studentId && user.job === 'teacher') {
+            // Teacher viewing a specific student's report
+            const userDoc = await getDoc(doc(db, "users", studentId));
+            if (userDoc.exists()) {
+                setTargetUser({ uid: userDoc.id, ...userDoc.data() } as User);
+                setView('student_report');
+            } else {
+                toast({ variant: "destructive", title: "Error", description: "Student not found." });
+                router.push('/learning-history');
+            }
+        } else if (user.job === 'teacher') {
+            // Teacher's own view (manage questions)
+            setView('teacher_own');
+        } else {
+            // Student's view
+            if (user.levelTest) {
+                setView('results');
+            } else {
+                setView('testing');
+            }
+        }
+    };
+
+    determineView();
+
+  }, [user, loading, fetchQuestions, studentId, toast, router]);
+
+  const handleTestComplete = useCallback(async (result: any) => {
     await reloadUser();
     setView('results');
   }, [reloadUser]);
-
-  const handleRetake = () => {
-      setView('testing');
+  
+  const handleRetake = async () => {
+    // This functionality can be added later if needed.
+    // For now, we will just allow taking the test once.
+    // To implement, you would reset the level and levelTest fields in Firestore.
+    // For simplicity, we keep the results view.
+    toast({ description: "Retake functionality is not yet implemented."});
   };
   
-  if (view === 'loading' || isLoadingQuestions) {
+  if (view === 'loading' || isLoadingQuestions || !user) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
     );
   }
-
-  if (!user) return null;
   
-  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
-
-
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="w-full max-w-4xl mx-auto space-y-6">
-        {view === 'teacher' && <TeacherView />}
         
         {view === 'no_questions' && (
              <Card className="text-center">
@@ -384,29 +392,35 @@ export default function LevelTestPage() {
                 </CardContent>
             </Card>
         )}
+
+        {view === 'teacher_own' && (
+            <Card>
+                <CardHeader>
+                    <CardTitle><Translatable>Level Test Management</Translatable></CardTitle>
+                    <CardDescription><Translatable>You can manage test questions or view student results from the Learning History page.</Translatable></CardDescription>
+                </CardHeader>
+                <CardFooter className="gap-4">
+                    <Button onClick={() => router.push('/level-test/manage')}><Translatable>Manage Questions</Translatable></Button>
+                    <Button variant="outline" onClick={() => router.push('/learning-history')}><Translatable>View Student History</Translatable></Button>
+                </CardFooter>
+            </Card>
+        )}
         
-        {user.job === 'student' && !isAdmin && (
-            <>
-                {view === 'testing' && questions.length > 0 && (
-                    <TestTaker questions={questions} onTestComplete={handleTestComplete} user={user} reloadUser={reloadUser} />
-                )}
-                {view === 'results' && questions.length > 0 && user.levelTest && (
-                    <TestResultViewer user={user} questions={questions} onRetake={handleRetake} />
-                )}
-            </>
+        {view === 'testing' && user.job !== 'teacher' && (
+            <TestTaker questions={questions} onTestComplete={handleTestComplete} user={user} reloadUser={reloadUser} />
         )}
 
-        {isAdmin && user.job === 'student' && (
-             <Card className="text-center">
-                <CardHeader>
-                    <CardTitle><Translatable>Admin Account</Translatable></CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground"><Translatable>Admin accounts cannot take the level test. Please use a student account.</Translatable></p>
-                </CardContent>
-             </Card>
+        {view === 'results' && user.job !== 'teacher' && (
+            <TestResultViewer user={user} questions={questions} onRetake={handleRetake} />
         )}
+
+        {view === 'student_report' && targetUser && (
+             <TestResultViewer user={targetUser} questions={questions} />
+        )}
+
       </div>
     </div>
   );
 }
+
+    
