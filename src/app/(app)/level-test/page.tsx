@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -244,7 +245,7 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
         const userAnswer = answers[q.id]?.trim();
         const correctAnswer = q.answer.trim();
         if (q.type === 'multiple-choice') {
-            if (userAnswer === correctAnswer) {
+            if (userAnswer && userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
                 score++;
             }
         } else if (q.type === 'short-answer') {
@@ -308,7 +309,7 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
           <CardContent className="space-y-8">
             {questions.map((q) => {
               const userAnswer = answers[q.id];
-              const isCorrect = userAnswer?.trim().toLowerCase() === q.answer.trim().toLowerCase();
+              const isCorrect = userAnswer ? userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase() : false;
               return (
                 <div key={q.id}>
                   {q.passage && (
