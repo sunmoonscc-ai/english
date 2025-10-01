@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
@@ -88,7 +88,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
           }
         }, { merge: true });
       }
-  
+      
       onTestComplete({ answers, score, level });
       await reloadUser();
   
@@ -132,7 +132,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -187,7 +187,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         ) : (
           <Button onClick={handleSubmit} disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Submit
+            채점하기
           </Button>
         )}
       </CardFooter>
@@ -580,14 +580,14 @@ export default function LevelTestPage() {
   
   return (
     <div className="container mx-auto p-4 md:p-8">
-      <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test</Translatable></h1>
-        <p className="text-muted-foreground">
-          <Translatable>
+       <div className="space-y-4">
+         <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test</Translatable></h1>
+         <p className="text-muted-foreground">
+           <Translatable>
             Choose a category to test your English skills.
-          </Translatable>
-        </p>
-      </div>
+           </Translatable>
+         </p>
+       </div>
       <div className="mt-6 flex justify-center">
         <div className="w-full max-w-4xl">
             <PageView user={user} />
