@@ -14,7 +14,7 @@ import { z } from 'zod';
 // This defines the structure for a single message in the history.
 const HistoryMessageSchema = z.object({
   role: z.enum(['user', 'model']),
-  content: z.string(), // Changed from array to string to match front-end
+  content: z.string(),
 });
 
 const RolePlayInputSchema = z.object({
