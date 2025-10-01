@@ -7,6 +7,8 @@ import { Translatable } from "@/components/translatable";
 import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/use-auth";
+import { Badge } from "@/components/ui/badge";
 
 interface TestCategory {
   id: string;
@@ -69,6 +71,7 @@ const testCategories: TestCategory[] = [
 ];
 
 export default function LevelTestCategoryPage() {
+    const { user } = useAuth();
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
@@ -85,7 +88,7 @@ export default function LevelTestCategoryPage() {
           const CardComponent = (
             <Card 
               className={cn(
-                "h-full overflow-hidden transition-shadow duration-300 flex flex-col",
+                "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
                 category.disabled 
                   ? "bg-muted/50 cursor-not-allowed" 
                   : "hover:shadow-xl"
@@ -101,6 +104,11 @@ export default function LevelTestCategoryPage() {
                   <CardDescription className="mt-2 text-muted-foreground">
                     <Translatable>{category.description}</Translatable>
                   </CardDescription>
+                  {category.id === 'reading' && user?.level && (
+                    <Badge className="absolute top-4 right-4 text-lg font-bold p-2">
+                        {user.level}
+                    </Badge>
+                   )}
               </CardContent>
             </Card>
           );

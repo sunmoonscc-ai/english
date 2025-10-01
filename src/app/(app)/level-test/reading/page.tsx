@@ -368,10 +368,10 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
                         <CardTitle className="text-3xl"><Translatable>Test Completed!</Translatable></CardTitle>
                     </CardHeader>
                     <CardContent className="text-center">
-                        <p className="text-muted-foreground"><Translatable>Your Score</Translatable></p>
-                        <p className="text-5xl font-bold text-primary">{score} / {questions.length}</p>
-                        <p className="text-muted-foreground mt-4"><Translatable>Your Estimated Level</Translatable></p>
-                        <p className="text-4xl font-bold text-primary mt-1">{level}</p>
+                        <p className="text-muted-foreground"><Translatable>Your Estimated Level</Translatable></p>
+                        <p className="text-5xl font-bold text-primary">{level}</p>
+                        <p className="text-muted-foreground mt-4"><Translatable>Your Score</Translatable></p>
+                        <p className="text-2xl font-bold text-primary/70 mt-1">{score} / {questions.length}</p>
                     </CardContent>
                     <CardFooter className="justify-center">
                         {renderFooter()}
@@ -459,7 +459,7 @@ export default function ReadingLevelTestPage() {
     if (studentId) {
         const userDoc = await getDoc(doc(db, "users", studentId));
         if (userDoc.exists()) {
-            userForView = userDoc.data() as User;
+            userForView = { ...userDoc.data(), uid: userDoc.id } as User;
         }
     } else {
         userForView = currentUser;
@@ -511,7 +511,7 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
 
-  if (view === 'loading' || isLoadingQuestions || !user) {
+  if (view === 'loading' || isLoadingQuestions || !user || !targetUser) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
