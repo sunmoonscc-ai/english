@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,8 +9,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { useLanguage } from "@/hooks/use-language";
-import { cn } from "@/lib/utils";
 
 const languages = [
   { code: "en", name: "English", flag: "US" },
@@ -19,7 +18,7 @@ const languages = [
 ];
 
 export function LanguageSelector() {
-  const { language, setLanguage } = useLanguage();
+  const [language, setLanguage] = useState("en");
 
   const selectedLanguage = languages.find((l) => l.code === language) || languages[0];
 

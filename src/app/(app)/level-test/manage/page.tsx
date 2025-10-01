@@ -31,7 +31,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Loader2, Trash2, Edit, PlusCircle, ArrowLeft, Wand2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Translatable } from '@/components/translatable';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -364,7 +363,7 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
                     <p className="font-semibold">{q.order}. {q.text}</p>
                     <p className="text-sm text-blue-500 font-mono mt-1">[{q.type}]</p>
                     <p className="text-sm text-green-600 mt-1">
-                        <Translatable>Answer</Translatable>: {getCorrectOptionText(q)}
+                        Answer: {getCorrectOptionText(q)}
                     </p>
                 </div>
                 <div className="flex gap-2 ml-4">
@@ -397,7 +396,7 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
             </li>
         ))}
         {questions.length === 0 && (
-            <p className="text-center text-muted-foreground"><Translatable>No questions found. Add one to get started!</Translatable></p>
+            <p className="text-center text-muted-foreground">No questions found. Add one to get started!</p>
         )}
         </ul>
     );
@@ -525,17 +524,17 @@ export default function ManageQuestionsPage() {
       <Card>
         <CardHeader className="flex flex-row justify-between items-center">
           <div>
-            <CardTitle><Translatable>Manage Level Test Questions</Translatable></CardTitle>
-            <CardDescription><Translatable>Add, edit, or delete reading test questions.</Translatable></CardDescription>
+            <CardTitle>Manage Level Test Questions</CardTitle>
+            <CardDescription>Add, edit, or delete reading test questions.</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              <Translatable>Back to Categories</Translatable>
+              Back to Categories
             </Button>
             <Button onClick={() => setEditingQuestion(null)}>
               <PlusCircle className="mr-2 h-4 w-4" />
-              <Translatable>Add Question</Translatable>
+              Add Question
             </Button>
           </div>
         </CardHeader>

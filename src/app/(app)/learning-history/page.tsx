@@ -17,7 +17,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Translatable } from "@/components/translatable";
 import { Loader2 } from "lucide-react";
 import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -84,9 +83,9 @@ const TeacherView = () => {
     return (
         <Card>
           <CardHeader>
-            <CardTitle><Translatable>Students' Learning History</Translatable></CardTitle>
+            <CardTitle>Students' Learning History</CardTitle>
             <CardDescription>
-                <Translatable>Select a student to view their learning history.</Translatable>
+                Select a student to view their learning history.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -108,9 +107,9 @@ const TeacherView = () => {
                                          <li className="p-4 rounded-lg border bg-background">
                                             <div className="flex justify-between items-center">
                                                 <div>
-                                                    <p className="font-semibold"><Translatable>Level Test</Translatable></p>
+                                                    <p className="font-semibold">Level Test</p>
                                                     <p className="text-sm text-muted-foreground">{formatDate(student.levelTest.date)}</p>
-                                                     <p className="mt-1"><Translatable>Result</Translatable>: <span className="font-bold text-primary">{student.level}</span></p>
+                                                     <p className="mt-1">Result: <span className="font-bold text-primary">{student.level}</span></p>
                                                 </div>
                                                 <Button asChild variant="outline" size="sm">
                                                     <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
@@ -119,7 +118,7 @@ const TeacherView = () => {
                                         </li>
                                     ) : (
                                        <li className="p-4 rounded-lg border bg-background">
-                                            <p className="text-muted-foreground"><Translatable>No activities recorded yet.</Translatable></p>
+                                            <p className="text-muted-foreground">No activities recorded yet.</p>
                                         </li>
                                     )}
                                 </ul>
@@ -128,7 +127,7 @@ const TeacherView = () => {
                     ))}
                 </Accordion>
              ) : (
-                <p><Translatable>No students found.</Translatable></p>
+                <p>No students found.</p>
              )}
           </CardContent>
         </Card>
@@ -176,11 +175,9 @@ const StudentView = ({ user }: { user: User }) => {
     return (
         <Card>
             <CardHeader>
-                <CardTitle><Translatable>My Activities</Translatable></CardTitle>
+                <CardTitle>My Activities</CardTitle>
                 <CardDescription>
-                    <Translatable>
-                        Here is a list of your recent learning activities.
-                    </Translatable>
+                    Here is a list of your recent learning activities.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -192,9 +189,9 @@ const StudentView = ({ user }: { user: User }) => {
                                     <li key={`level-test-${index}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
-                                                <p className="font-semibold"><Translatable>Level Test</Translatable></p>
+                                                <p className="font-semibold">Level Test</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-2"><Translatable>Completed with level</Translatable>: <span className="font-bold text-primary">{item.level}</span></p>
+                                                <p className="mt-2">Completed with level: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
                                             <Button asChild variant="outline" size="sm">
                                                 <Link href="/level-test/reading">View Report</Link>
@@ -209,7 +206,7 @@ const StudentView = ({ user }: { user: User }) => {
                     </ul>
                 ) : (
                     <div className="p-4 rounded-lg border text-center">
-                        <p className="text-muted-foreground"><Translatable>No learning history found.</Translatable></p>
+                        <p className="text-muted-foreground">No learning history found.</p>
                     </div>
                 )}
             </CardContent>
@@ -233,7 +230,7 @@ export default function LearningHistoryPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Learning History</Translatable></h1>
+        <h1 className="text-3xl font-bold tracking-tight">Learning History</h1>
         {user?.job === 'teacher' && !isAdmin ? <TeacherView /> : <StudentView user={user} />}
       </div>
     </div>

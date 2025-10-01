@@ -3,7 +3,6 @@
 
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Translatable } from "@/components/translatable";
 import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -75,11 +74,9 @@ export default function LevelTestCategoryPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test</Translatable></h1>
+        <h1 className="text-3xl font-bold tracking-tight">Level Test</h1>
         <p className="text-muted-foreground">
-          <Translatable>
-            Choose an area to test your English skills. Currently, only the Reading test is available.
-          </Translatable>
+          Choose an area to test your English skills. Currently, only the Reading test is available.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
@@ -99,10 +96,10 @@ export default function LevelTestCategoryPage() {
               </CardHeader>
               <CardContent className="pt-6 flex-grow">
                   <CardTitle className="text-xl">
-                    <Translatable>{category.title}</Translatable>
+                    {category.title}
                   </CardTitle>
                   <CardDescription className="mt-2 text-muted-foreground">
-                    <Translatable>{category.description}</Translatable>
+                    {category.description}
                   </CardDescription>
                   {category.id === 'reading' && user?.level && (
                     <Badge className="absolute top-4 right-4 text-lg font-bold p-2">

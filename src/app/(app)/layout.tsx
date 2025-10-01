@@ -21,7 +21,6 @@ import {
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
 import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, Users } from "lucide-react";
-import { Translatable } from "@/components/translatable";
 import { format } from "date-fns";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -95,7 +94,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                         >
                             <Link href={item.href}>
                                 <item.icon />
-                                <Translatable as="span">{item.label}</Translatable>
+                                <span>{item.label}</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
