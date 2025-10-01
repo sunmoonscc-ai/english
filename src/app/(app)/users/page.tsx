@@ -33,11 +33,18 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Trash2, KeyRound, ArrowUpDown } from 'lucide-react';
+import { Loader2, Trash2, KeyRound, ArrowUpDown, MoreVertical } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
 import { resetUserPassword, deleteUserInServer } from '@/ai/flows/user-management-flow';
 import { Badge } from '@/components/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { cn } from '@/lib/utils';
 
 interface AppUser {
   uid: string;
@@ -45,11 +52,11 @@ interface AppUser {
   email: string;
   job: 'student' | 'teacher';
   createdAt: Timestamp;
-  retakeRequestStatus?: 'pending' | 'approved' | 'declined';
+  retakeRequestStatus?: 'none' | 'pending' | 'approved' | 'declined';
   retakeRequestDate?: Timestamp;
 }
 
-type SortKey = 'displayName' | 'createdAt';
+type SortKey = 'displayName' | 'email' | 'job' | 'createdAt' | 'retakeRequestDate' | 'retakeRequestStatus';
 type SortDirection = 'asc' | 'desc';
 
 const formatDate = (date: any) => {
@@ -193,10 +200,12 @@ export default function UsersPage() {
   };
   
   const getStatusBadge = (status?: string) => {
-    if (!status || status === 'none' || status === 'approved') return null;
+    if (!status || status === 'none') return null;
     switch(status) {
         case 'pending':
             return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+        case 'approved':
+            return <Badge variant="secondary" className="bg-green-100 text-green-800">Approved</Badge>;
         case 'declined':
             return <Badge variant="destructive">Declined</Badge>;
         default:
@@ -206,14 +215,14 @@ export default function UsersPage() {
 
   const sortedUsers = useMemo(() => {
     return [...users].sort((a, b) => {
-      let compareA = a[sortKey];
-      let compareB = b[sortKey];
-      
-      if (sortKey === 'createdAt') {
-        compareA = a.createdAt?.toMillis() || 0;
-        compareB = b.createdAt?.toMillis() || 0;
+      let compareA = a[sortKey as keyof AppUser] as any;
+      let compareB = b[sortKey as keyof AppUser] as any;
+
+      if (sortKey === 'createdAt' || sortKey === 'retakeRequestDate') {
+        compareA = a[sortKey]?.toMillis() || 0;
+        compareB = b[sortKey]?.toMillis() || 0;
       }
-      
+
       if (compareA < compareB) {
         return sortDirection === 'asc' ? -1 : 1;
       }
@@ -249,119 +258,219 @@ export default function UsersPage() {
               <Loader2 className="mx-auto h-8 w-8 animate-spin" />
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => handleSort('displayName')}>
-                      <Translatable>Name</Translatable>
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead>
-                    <Translatable>Email</Translatable>
-                  </TableHead>
-                  <TableHead>
-                    <Translatable>Role</Translatable>
-                  </TableHead>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => handleSort('createdAt')}>
-                      <Translatable>Joined Date</Translatable>
-                       <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead><Translatable>Retake Request</Translatable></TableHead>
-                  <TableHead><Translatable>Status</Translatable></TableHead>
-                  <TableHead className="text-right">
-                    <Translatable>Actions</Translatable>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sortedUsers.length > 0 ? (
-                  sortedUsers.map((u) => (
-                    <TableRow key={u.uid} className={u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : ''}>
-                      <TableCell className="font-medium">{u.displayName}</TableCell>
-                      <TableCell>{u.email}</TableCell>
-                      <TableCell className="capitalize">{u.job}</TableCell>
-                      <TableCell>{formatDate(u.createdAt)}</TableCell>
-                      <TableCell>{formatDate(u.retakeRequestDate)}</TableCell>
-                      <TableCell>{getStatusBadge(u.retakeRequestStatus)}</TableCell>
-                      <TableCell className="text-right space-x-2">
-                        {u.retakeRequestStatus === 'pending' ? (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => handleApprove(u.uid)}
-                              disabled={isProcessing === u.uid}
-                              className="bg-green-600 hover:bg-green-700 text-white"
-                            >
-                              {isProcessing === u.uid && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                              <Translatable>Approve</Translatable>
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              onClick={() => handleDecline(u.uid)}
-                              disabled={isProcessing === u.uid}
-                            >
-                              {isProcessing === u.uid && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                              <Translatable>Decline</Translatable>
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleResetPassword(u)}
-                              disabled={isProcessing === u.uid}
-                            >
-                              {isProcessing === u.uid && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                              <KeyRound className="mr-2 h-4 w-4" />
-                              <Translatable>Reset Password</Translatable>
-                            </Button>
-                            <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                    <Button
-                                        size="sm"
-                                        variant="destructive"
-                                        disabled={isProcessing === u.uid || u.uid === user.uid}
-                                    >
-                                        {isProcessing === u.uid && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        <Translatable>Delete</Translatable>
-                                    </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            This action cannot be undone. This will permanently delete the user account and all associated data.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
-                                        Delete
-                                        </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                          </>
-                        )}
-                      </TableCell>
+            <>
+              {/* Desktop Table View */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => handleSort('displayName')}>
+                          <Translatable>Name</Translatable>
+                          <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                         <Button variant="ghost" onClick={() => handleSort('email')}>
+                          <Translatable>Email</Translatable>
+                          <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => handleSort('job')}>
+                          <Translatable>Role</Translatable>
+                          <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => handleSort('createdAt')}>
+                          <Translatable>Joined Date</Translatable>
+                          <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => handleSort('retakeRequestDate')}>
+                          <Translatable>Retake Request</Translatable>
+                          <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => handleSort('retakeRequestStatus')}>
+                            <Translatable>Status</Translatable>
+                            <ArrowUpDown className="ml-2 h-4 w-4" />
+                        </Button>
+                      </TableHead>
+                      <TableHead className="text-right">
+                        <Translatable>Actions</Translatable>
+                      </TableHead>
                     </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedUsers.length > 0 ? (
+                      sortedUsers.map((u) => (
+                        <TableRow key={u.uid} className={u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : ''}>
+                          <TableCell className="font-medium">{u.displayName}</TableCell>
+                          <TableCell>{u.email}</TableCell>
+                          <TableCell className="capitalize">{u.job}</TableCell>
+                          <TableCell>{formatDate(u.createdAt)}</TableCell>
+                          <TableCell>{formatDate(u.retakeRequestDate)}</TableCell>
+                          <TableCell>{getStatusBadge(u.retakeRequestStatus)}</TableCell>
+                          <TableCell className="text-right space-x-2">
+                            {isProcessing === u.uid ? <Loader2 className="h-5 w-5 animate-spin mx-auto" /> :
+                              u.retakeRequestStatus === 'pending' ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleApprove(u.uid)}
+                                  className="bg-green-600 hover:bg-green-700 text-white"
+                                >
+                                  <Translatable>Approve</Translatable>
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => handleDecline(u.uid)}
+                                >
+                                  <Translatable>Decline</Translatable>
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleResetPassword(u)}
+                                >
+                                  <KeyRound className="mr-2 h-4 w-4" />
+                                  <Translatable>Reset Password</Translatable>
+                                </Button>
+                                <AlertDialog>
+                                    <AlertDialogTrigger asChild>
+                                        <Button
+                                            size="sm"
+                                            variant="destructive"
+                                            disabled={u.uid === user.uid}
+                                        >
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            <Translatable>Delete</Translatable>
+                                        </Button>
+                                    </AlertDialogTrigger>
+                                    <AlertDialogContent>
+                                        <AlertDialogHeader>
+                                            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                            <AlertDialogDescription>
+                                                This action cannot be undone. This will permanently delete the user account and all associated data.
+                                            </AlertDialogDescription>
+                                        </AlertDialogHeader>
+                                        <AlertDialogFooter>
+                                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                            <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
+                                            Delete
+                                            </AlertDialogAction>
+                                        </AlertDialogFooter>
+                                    </AlertDialogContent>
+                                </AlertDialog>
+                              </>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center h-24">
+                          No users found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              
+              {/* Mobile Card View */}
+              <div className="grid grid-cols-1 gap-4 md:hidden">
+                {sortedUsers.length > 0 ? (
+                  sortedUsers.map(u => (
+                    <Card key={u.uid} className={cn("w-full", u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : '')}>
+                      <CardHeader>
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <CardTitle>{u.displayName}</CardTitle>
+                            <CardDescription>{u.email}</CardDescription>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreVertical className="h-5 w-5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                             <DropdownMenuContent align="end">
+                              {u.retakeRequestStatus === 'pending' ? (
+                                <>
+                                  <DropdownMenuItem onClick={() => handleApprove(u.uid)} className="text-green-600 focus:text-green-700">Approve Request</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleDecline(u.uid)} className="text-red-600 focus:text-red-700">Decline Request</DropdownMenuItem>
+                                </>
+                              ) : (
+                                <>
+                                  <DropdownMenuItem onClick={() => handleResetPassword(u)}>Reset Password</DropdownMenuItem>
+                                  <AlertDialogTrigger asChild>
+                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} disabled={u.uid === user.uid} className="text-red-600 focus:text-red-700">Delete User</DropdownMenuItem>
+                                  </AlertDialogTrigger>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Role</span>
+                          <span className="font-medium capitalize">{u.job}</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">Joined</span>
+                          <span className="font-medium">{formatDate(u.createdAt)}</span>
+                        </div>
+                        <div className="p-3 bg-muted/50 rounded-lg space-y-3">
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted-foreground">Retake Request</span>
+                            <span className="font-medium">{formatDate(u.retakeRequestDate)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted-foreground">Status</span>
+                            {getStatusBadge(u.retakeRequestStatus) || <span className="font-medium">N/A</span>}
+                          </div>
+                        </div>
+                        
+                         {isProcessing === u.uid && 
+                          <div className="flex justify-center pt-4">
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                          </div>
+                        }
+                        
+                      </CardContent>
+                      <AlertDialog>
+                          <AlertDialogContent>
+                              <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                      This action cannot be undone. This will permanently delete the user account and all associated data.
+                                  </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
+                                  Delete
+                                  </AlertDialogAction>
+                              </AlertDialogFooter>
+                          </AlertDialogContent>
+                      </AlertDialog>
+                    </Card>
                   ))
                 ) : (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-center h-24">
-                      No users found.
-                    </TableCell>
-                  </TableRow>
+                  <p className="text-center text-muted-foreground py-10">No users found.</p>
                 )}
-              </TableBody>
-            </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
