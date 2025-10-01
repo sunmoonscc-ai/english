@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, PencilLine, Mic, Ear, SpellCheck, BookText, Edit } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, PencilLine, Mic, Ear, SpellCheck, BookText, Edit, Clock } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -107,6 +107,8 @@ const TestTaker = ({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     const { user, reloadUser } = useAuth();
+    const [timeLeft, setTimeLeft] = useState(60);
+    const timerRef = useRef<NodeJS.Timeout | null>(null);
     
     const getLevelFromScore = (score: number, total: number) => {
         if (total === 0) return 'A1'; // Avoid division by zero
@@ -116,24 +118,19 @@ const TestTaker = ({
         if (percentage < 80) return 'B1';
         return 'B2';
     };
-    
+
     const handleSubmit = useCallback(async () => {
         if (isSubmitting) return;
         setIsSubmitting(true);
+        if (timerRef.current) clearInterval(timerRef.current);
+
         try {
             let score = 0;
             questions.forEach(q => {
-                const userAnswer = answers[q.id]?.trim();
-                const correctAnswer = q.answer.trim();
-                if (q.type === 'multiple-choice') {
-                    if (userAnswer === correctAnswer) {
-                        score++;
-                    }
-                } else if (q.type === 'short-answer') {
-                    // Case-insensitive comparison for short answers
-                    if (userAnswer && userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
-                        score++;
-                    }
+                const userAnswer = answers[q.id]?.trim().toLowerCase();
+                const correctAnswer = q.answer.trim().toLowerCase();
+                if (userAnswer && userAnswer === correctAnswer) {
+                    score++;
                 }
             });
 
@@ -167,6 +164,23 @@ const TestTaker = ({
         }
     }, [answers, onTestComplete, toast, user, reloadUser, isSubmitting, questions]);
 
+    useEffect(() => {
+        timerRef.current = setInterval(() => {
+            setTimeLeft(prevTime => {
+                if (prevTime <= 1) {
+                    if(timerRef.current) clearInterval(timerRef.current);
+                    handleSubmit();
+                    return 0;
+                }
+                return prevTime - 1;
+            });
+        }, 1000);
+
+        return () => {
+            if (timerRef.current) clearInterval(timerRef.current);
+        };
+    }, [handleSubmit]);
+
     const handleAnswerChange = (questionId: string, value: string) => {
         setAnswers(prev => ({ ...prev, [questionId]: value }));
     };
@@ -179,6 +193,10 @@ const TestTaker = ({
                     <CardDescription><Translatable>The test is in progress.</Translatable></CardDescription>
                 </div>
                 <div className="flex items-center gap-4">
+                     <div className="flex items-center font-semibold text-lg">
+                        <Clock className="mr-2 h-5 w-5" />
+                        <Translatable>Time left</Translatable>: {timeLeft}s
+                    </div>
                     <Button variant="ghost" onClick={onBack}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         <Translatable>Back</Translatable>
@@ -214,7 +232,7 @@ const TestTaker = ({
                 ))}
             </CardContent>
             <CardFooter>
-                <Button onClick={handleSubmit} disabled={isSubmitting || Object.keys(answers).length < questions.length}>
+                <Button onClick={handleSubmit} disabled={isSubmitting}>
                     {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Translatable>Submit</Translatable>}
                 </Button>
             </CardFooter>
@@ -242,16 +260,10 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
   
   let score = 0;
     questions.forEach(q => {
-        const userAnswer = answers[q.id]?.trim();
-        const correctAnswer = q.answer.trim();
-        if (q.type === 'multiple-choice') {
-            if (userAnswer && userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
-                score++;
-            }
-        } else if (q.type === 'short-answer') {
-            if (userAnswer && userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
-                score++;
-            }
+        const userAnswer = answers[q.id]?.trim().toLowerCase();
+        const correctAnswer = q.answer.trim().toLowerCase();
+        if (userAnswer && userAnswer === correctAnswer) {
+            score++;
         }
     });
 
@@ -394,17 +406,15 @@ const StudentLevelTestView = () => {
     }, [fetchQuestions]);
 
     useEffect(() => {
-      // This effect should only run once on mount to check for previous results.
       if (user?.levelTest?.answers) {
         setLastAnswers(user.levelTest.answers);
         setTestState('results');
       }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [user]);
 
     const handleTestComplete = async (answers: Record<string, string>) => {
         setLastAnswers(answers);
-        await reloadUser(); // This ensures the user object has the latest test data
+        await reloadUser(); 
         setTestState('results');
     };
     
@@ -727,5 +737,3 @@ export default function LevelTestPage() {
     </div>
   );
 }
-
-    
