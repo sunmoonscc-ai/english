@@ -53,13 +53,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
-    { href: "/users", icon: Users, label: "Users", disabled: !isAdmin },
-    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isAdmin },
-    { href: "/learning", icon: BookOpen, label: "Learning", disabled: isAdmin || user?.job === "teacher" },
-    { href: "/learning-history", icon: History, label: "Learning History", disabled: isAdmin },
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", disabled: !isAdmin },
-    { href: "/retake-requests", icon: CheckSquare, label: "Retake Requests", disabled: !isAdmin },
+    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", adminOnly: false },
+    { href: "/learning", icon: BookOpen, label: "Learning", adminOnly: false },
+    { href: "/learning-history", icon: History, label: "Learning History", adminOnly: false },
   ];
+  
+  const adminNavItems = [
+      { href: "/level-test/manage", icon: Edit, label: "Manage Questions" },
+      { href: "/users", icon: Users, label: "Users" },
+  ]
 
   return (
     <SidebarProvider>
@@ -78,6 +80,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <SidebarMenu>
             {navItems.map((item) => {
               const isExactlyActive = pathname === item.href;
+              const isDisabled = isAdmin && !item.adminOnly;
 
               return (
                 <SidebarMenuItem key={item.href}>
@@ -85,9 +88,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     asChild
                     isActive={isExactlyActive}
                     tooltip={{ children: item.label, side: "right" }}
-                    disabled={item.disabled}
+                    disabled={isDisabled}
                   >
-                    <Link href={item.disabled ? "#" : item.href} aria-disabled={item.disabled} tabIndex={item.disabled ? -1 : undefined}>
+                    <Link href={isDisabled ? "#" : item.href} aria-disabled={isDisabled} tabIndex={isDisabled ? -1 : undefined}>
                       <item.icon />
                       <Translatable as="span">{item.label}</Translatable>
                     </Link>
@@ -96,6 +99,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               );
             })}
           </SidebarMenu>
+          {isAdmin && (
+            <>
+                <SidebarSeparator />
+                <SidebarMenu>
+                    {adminNavItems.map((item) => {
+                        const isExactlyActive = pathname === item.href;
+                        return (
+                            <SidebarMenuItem key={item.href}>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={isExactlyActive}
+                                    tooltip={{ children: item.label, side: "right" }}
+                                >
+                                    <Link href={item.href}>
+                                        <item.icon />
+                                        <Translatable as="span">{item.label}</Translatable>
+                                    </Link>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        );
+                    })}
+                </SidebarMenu>
+            </>
+          )}
         </SidebarContent>
         <SidebarFooter>
             <SidebarSeparator />
