@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
@@ -133,7 +134,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -150,14 +151,14 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center mb-4">
-          <CardTitle><Translatable>Level Test</Translatable></CardTitle>
+          <CardTitle>Level Test</CardTitle>
           <div className={`text-lg font-bold ${getTimerColor()}`}>
-            <Translatable>Time Left</Translatable>: {timeLeft}s
+            Time Left: {timeLeft}s
           </div>
         </div>
         <Progress value={progress} />
         <CardDescription>
-          <Translatable>Question</Translatable> {currentQuestionIndex + 1} <Translatable>of</Translatable> {questions.length}
+          Question {currentQuestionIndex + 1} of {questions.length}
         </CardDescription>
       </CardHeader>
       <CardContent className="min-h-[300px]">
@@ -192,14 +193,14 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
       </CardContent>
       <CardFooter className="flex justify-between">
         <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
-          <Translatable>Previous</Translatable>
+          Previous
         </Button>
         {currentQuestionIndex < questions.length - 1 ? (
-          <Button onClick={handleNext}><Translatable>Next</Translatable></Button>
+          <Button onClick={handleNext}>Next</Button>
         ) : (
           <Button onClick={handleSubmit} disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            <Translatable>Submit</Translatable>
+            Submit
           </Button>
         )}
       </CardFooter>
@@ -229,13 +230,13 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
         <CardHeader>
           <div className="flex justify-between items-start">
             <div>
-                <CardTitle className="text-3xl"><Translatable>Test Result</Translatable></CardTitle>
-                <CardDescription><Translatable>Here is your performance summary.</Translatable></CardDescription>
+                <CardTitle className="text-3xl">Test Result</CardTitle>
+                <CardDescription>Here is your performance summary.</CardDescription>
             </div>
             <div className="flex gap-2 print:hidden">
-                 <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> <Translatable>Back</Translatable></Button>
-                 <Button onClick={onRetake}><RotateCcw className="mr-2"/> <Translatable>Retake Test</Translatable></Button>
-                 <Button variant="outline" onClick={handlePrint}><Printer className="mr-2"/> <Translatable>Print</Translatable></Button>
+                 <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> Back</Button>
+                 <Button onClick={onRetake}><RotateCcw className="mr-2"/> Retake Test</Button>
+                 <Button variant="outline" onClick={handlePrint}><Printer className="mr-2"/> Print</Button>
             </div>
           </div>
         </CardHeader>
@@ -243,7 +244,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Score</Translatable></CardTitle>
+                <CardTitle className="text-lg text-muted-foreground">Your Score</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-4xl font-bold">{score} / {questions.length}</p>
@@ -251,7 +252,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground"><Translatable>Estimated Level</Translatable></CardTitle>
+                <CardTitle className="text-lg text-muted-foreground">Estimated Level</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-4xl font-bold text-primary">{level}</p>
@@ -259,7 +260,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             </Card>
              <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Name</Translatable></CardTitle>
+                <CardTitle className="text-lg text-muted-foreground">Your Name</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold truncate">{userForResults.displayName}</p>
@@ -271,8 +272,8 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
 
       <Card className="print:shadow-none print:border-none">
         <CardHeader>
-            <CardTitle><Translatable>Detailed Review</Translatable></CardTitle>
-            <CardDescription><Translatable>Review each question to understand your mistakes.</Translatable></CardDescription>
+            <CardTitle>Detailed Review</CardTitle>
+            <CardDescription>Review each question to understand your mistakes.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-8">
             {questions.map((q) => {
@@ -314,18 +315,18 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                                     <div className="space-y-2 text-sm mt-2">
                                         <div className={`flex items-center gap-2 ${isCorrect ? 'text-green-600' : 'text-red-600'}`}>
                                             {isCorrect ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-                                            <div><span className="font-bold"><Translatable>Your Answer</Translatable>:</span> {userAnswer || <span className="italic">No answer</span>}</div>
+                                            <div><span className="font-bold">Your Answer:</span> {userAnswer || <span className="italic">No answer</span>}</div>
                                         </div>
                                         {!isCorrect && (
                                             <div className="flex items-center gap-2 text-green-600">
                                                 <CheckCircle2 className="h-4 w-4" />
-                                                <div><span className="font-bold"><Translatable>Correct Answer</Translatable>:</span> {q.answer}</div>
+                                                <div><span className="font-bold">Correct Answer:</span> {q.answer}</div>
                                             </div>
                                         )}
                                     </div>
                                 )}
                                 <div className="mt-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-md">
-                                    <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/><Translatable>Explanation</Translatable></h4>
+                                    <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/>Explanation</h4>
                                     <p className="mt-2 whitespace-pre-wrap">{q.explanation}</p>
                                 </div>
                             </div>
@@ -430,18 +431,18 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
     <Card className="text-center">
       <CardHeader>
         <BrainCircuit className="mx-auto h-16 w-16 text-primary" />
-        <CardTitle className="text-3xl"><Translatable>English Level Test</Translatable></CardTitle>
+        <CardTitle className="text-3xl">English Level Test</CardTitle>
         <CardDescription>
-          <Translatable>Assess your current English proficiency with our comprehensive test.</Translatable>
+          Assess your current English proficiency with our comprehensive test.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">
-          <Translatable>The test consists of</Translatable> {questions.length > 0 ? questions.length : 'several'} <Translatable>questions and will help determine your CEFR level.</Translatable>
+          The test consists of {questions.length > 0 ? questions.length : 'several'} questions and will help determine your CEFR level.
         </p>
         {user.level && (
             <div className="mt-4">
-                <p><Translatable>Your last recorded level is</Translatable>: <span className="font-bold text-primary text-xl">{user.level}</span></p>
+                <p>Your last recorded level is: <span className="font-bold text-primary text-xl">{user.level}</span></p>
             </div>
         )}
       </CardContent>
@@ -450,24 +451,24 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
           <AlertDialogTrigger asChild>
             <Button size="lg" disabled={isLoading || questions.length === 0}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                <Translatable>Start New Test</Translatable>
+                Start New Test
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle><Translatable>Are you sure you want to start a new test?</Translatable></AlertDialogTitle>
+              <AlertDialogTitle>Are you sure you want to start a new test?</AlertDialogTitle>
               <AlertDialogDescription>
-                <Translatable>Starting a new test will overwrite your previous level test results.</Translatable>
+                Starting a new test will overwrite your previous level test results.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel><Translatable>Cancel</Translatable></AlertDialogCancel>
-              <AlertDialogAction onClick={handleStartTest}><Translatable>Continue</Translatable></AlertDialogAction>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleStartTest}>Continue</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
         {user.levelTest && (
-            <Button variant="secondary" onClick={handleViewLastResult}><Translatable>View Last Result</Translatable></Button>
+            <Button variant="secondary" onClick={handleViewLastResult}>View Last Result</Button>
         )}
       </CardFooter>
     </Card>
