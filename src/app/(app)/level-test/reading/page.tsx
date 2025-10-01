@@ -32,6 +32,8 @@ export interface Question {
   order: number;
 }
 
+const TIME_LIMIT_SECONDS = 60;
+
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (
         <Card className="text-center">
@@ -154,7 +156,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -421,76 +423,74 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     );
 };
 
-const TIME_LIMIT_SECONDS = 60;
-
 export default function ReadingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
   const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
   const [targetUser, setTargetUser] = useState<User | null>(null);
   const { toast } = useToast();
   
   const studentId = searchParams.get('studentId');
 
-  const fetchQuestions = useCallback(async () => {
-    setIsLoadingQuestions(true);
-    try {
-      const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
-      const querySnapshot = await getDocs(q);
-      const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-      setQuestions(fetchedQuestions);
-      return fetchedQuestions;
-    } catch (error) {
-      toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
-      return [];
-    } finally {
-        setIsLoadingQuestions(false);
-    }
-  }, [toast]);
-  
-  const determineView = useCallback(async (currentUser: User) => {
-    let userForView: User | null = null;
-    if (studentId) {
-        const userDoc = await getDoc(doc(db, "users", studentId));
-        if (userDoc.exists()) {
-            userForView = { ...userDoc.data(), uid: userDoc.id } as User;
-        }
-    } else {
-        userForView = currentUser;
-    }
-    
-    if (!userForView) {
-        toast({ variant: 'destructive', title: 'Error', description: 'User not found.' });
-        router.push('/dashboard');
-        return;
-    }
-    setTargetUser(userForView);
-
-    const fetchedQuestions = await fetchQuestions();
-    if (fetchedQuestions.length === 0) {
-        setView('no_questions');
-        return;
-    }
-
-    if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
-        setView('results');
-    } else {
-        // Teachers should not be able to take the test
-        if (currentUser.job === 'teacher' && !studentId) {
-            setView('no_questions'); // Or a specific view for teachers
-        } else {
-            setView('intro');
-        }
-    }
-  }, [fetchQuestions, studentId, toast, router]);
-
   useEffect(() => {
     if (loading || !user) return;
-    determineView(user);
-  }, [user, loading, determineView]);
+
+    const fetchAndDetermineView = async () => {
+        let userForView: User | null = null;
+        if (studentId) {
+            // Admin/Teacher is viewing a student's results
+            try {
+                const userDoc = await getDoc(doc(db, "users", studentId));
+                if (userDoc.exists()) {
+                    userForView = { ...userDoc.data(), uid: userDoc.id } as User;
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: 'Student not found.' });
+                    router.push('/dashboard');
+                    return;
+                }
+            } catch {
+                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load student data.' });
+                router.push('/dashboard');
+                return;
+            }
+        } else {
+            // User is viewing their own test/results
+            userForView = user;
+        }
+        
+        setTargetUser(userForView);
+
+        try {
+            const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+            const querySnapshot = await getDocs(q);
+            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+            setQuestions(fetchedQuestions);
+            
+            if (fetchedQuestions.length === 0) {
+                setView('no_questions');
+                return;
+            }
+
+            if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
+                setView('results');
+            } else {
+                if (user.job === 'teacher' && !studentId) {
+                    setView('no_questions'); // Teachers can't take the test themselves
+                } else {
+                    setView('intro');
+                }
+            }
+        } catch (error) {
+            toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
+            setView('no_questions');
+        }
+    };
+    
+    fetchAndDetermineView();
+
+  }, [user, loading, studentId, router, toast]);
 
   const handleTestComplete = useCallback(async () => {
     setView('loading');
@@ -508,7 +508,7 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
 
-  if (view === 'loading' || isLoadingQuestions || !user || !targetUser) {
+  if (view === 'loading' || !user) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />

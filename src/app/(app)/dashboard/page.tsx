@@ -16,7 +16,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-muted-foreground">
-              {user?.displayName ? `Hello, ${user.displayName}!` : "Hello!"} We're glad to have you here.
+              Hello{user?.displayName ? `, ${user.displayName}` : ""}! We're glad to have you here.
             </div>
             <div className="mt-2 text-muted-foreground">
               Use the navigation on the left to explore the features.

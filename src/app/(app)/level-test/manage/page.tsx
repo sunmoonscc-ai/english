@@ -1,11 +1,10 @@
-
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query } from 'firebase/firestore';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -317,7 +316,7 @@ const QuestionForm = ({
                     <FormLabel>Explanation</FormLabel>
                     <Button type="button" variant="outline" size="sm" onClick={handleGenerateExplanation} disabled={isAiLoading}>
                         {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
-                        Generate Explanation with AI
+                        Generate with AI
                     </Button>
                   </div>
                   <FormControl>
@@ -413,34 +412,33 @@ export default function ManageQuestionsPage() {
 
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
-  const fetchQuestions = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
-      const querySnapshot = await getDocs(q);
-      const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-      setQuestions(fetchedQuestions);
-    } catch (error) {
-      console.error("Error fetching questions:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Could not load questions."
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-  
   useEffect(() => {
     if (!loading && !isAdmin) {
       router.replace('/dashboard');
       return;
     }
     if (isAdmin) {
-      fetchQuestions();
+        const fetchQuestions = async () => {
+            setIsLoading(true);
+            try {
+              const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+              const querySnapshot = await getDocs(q);
+              const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+              setQuestions(fetchedQuestions);
+            } catch (error) {
+              console.error("Error fetching questions:", error);
+              toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Could not load questions."
+              });
+            } finally {
+              setIsLoading(false);
+            }
+        };
+        fetchQuestions();
     }
-  }, [user, loading, router, fetchQuestions, isAdmin]);
+  }, [user, loading, router, toast, isAdmin]);
 
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     setIsSaving(true);
@@ -457,7 +455,6 @@ export default function ManageQuestionsPage() {
         delete finalData.options;
     }
 
-
     try {
       if (questionId) {
         const questionDocRef = doc(db, "levelTestQuestions", questionId);
@@ -469,7 +466,12 @@ export default function ManageQuestionsPage() {
       }
 
       setEditingQuestion(undefined);
-      fetchQuestions();
+      // Refetch questions after saving
+       const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+       const querySnapshot = await getDocs(q);
+       const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+       setQuestions(fetchedQuestions);
+
     } catch (error) {
       console.error("Error saving question:", error);
       toast({
@@ -486,7 +488,11 @@ export default function ManageQuestionsPage() {
     try {
       await deleteDoc(doc(db, "levelTestQuestions", questionId));
       toast({ title: "Success", description: "Question deleted successfully." });
-      fetchQuestions();
+       // Refetch questions after deleting
+       const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+       const querySnapshot = await getDocs(q);
+       const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+       setQuestions(fetchedQuestions);
     } catch (error) {
       console.error("Error deleting question:", error);
       toast({

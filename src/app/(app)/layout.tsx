@@ -36,6 +36,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [user, loading, router]);
   
   useEffect(() => {
+    // This should only run on the client to avoid hydration errors.
     const now = new Date();
     setVersion(format(now, "yyyyMMdd_HHmm"));
   }, []);

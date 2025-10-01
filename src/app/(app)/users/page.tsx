@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
@@ -79,35 +78,35 @@ export default function UsersPage() {
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
 
-  const fetchUsers = useCallback(async () => {
-    if (!isAdmin) return;
-    setIsLoading(true);
-    try {
-      const querySnapshot = await getDocs(collection(db, 'users'));
-      const fetchedUsers = querySnapshot.docs.map(
-        (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
-      );
-      setUsers(fetchedUsers);
-    } catch (error) {
-      console.error('Error fetching users:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Could not load users.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAdmin, toast]);
-
   useEffect(() => {
+    const fetchUsers = async () => {
+      if (!isAdmin) return;
+      setIsLoading(true);
+      try {
+        const querySnapshot = await getDocs(collection(db, 'users'));
+        const fetchedUsers = querySnapshot.docs.map(
+          (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
+        );
+        setUsers(fetchedUsers);
+      } catch (error) {
+        console.error('Error fetching users:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Could not load users.',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    
     if (loading) return;
     if (!isAdmin) {
       router.replace('/dashboard');
       return;
     }
     fetchUsers();
-  }, [user, loading, router, isAdmin, fetchUsers]);
+  }, [user, loading, router, isAdmin, toast]);
 
   const withActionLoading = async (action: string, fn: () => Promise<void>) => {
     setActionLoading(prev => ({...prev, [action]: true}));
@@ -127,7 +126,8 @@ export default function UsersPage() {
           level: deleteField(),
           levelTest: deleteField(),
         });
-        await fetchUsers();
+        const updatedUsers = users.map(u => u.uid === studentId ? { ...u, retakeRequestStatus: 'approved', level: undefined, levelTest: undefined } : u);
+        setUsers(updatedUsers);
         toast({ title: "Success", description: "Retake request approved. The student can now retake the test." });
       } catch(error) {
         console.error("Error approving request:", error);
@@ -143,7 +143,8 @@ export default function UsersPage() {
         await updateDoc(studentDocRef, {
           retakeRequestStatus: 'declined',
         });
-        await fetchUsers();
+        const updatedUsers = users.map(u => u.uid === studentId ? { ...u, retakeRequestStatus: 'declined' } : u);
+        setUsers(updatedUsers);
         toast({ title: "Success", description: "Retake request has been declined." });
       } catch (error) {
         console.error("Error declining request:", error);
@@ -179,7 +180,7 @@ export default function UsersPage() {
       try {
           const result = await deleteUserInServer({ uid });
           if (result.success) {
-              await fetchUsers();
+              setUsers(prevUsers => prevUsers.filter(u => u.uid !== uid));
               toast({
                   title: "User Deleted",
                   description: "The user has been successfully deleted.",
