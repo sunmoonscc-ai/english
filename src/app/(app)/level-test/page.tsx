@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer, PlusCircle, MinusCircle } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from '@/components/translatable';
@@ -175,7 +175,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
             <CardTitle><Translatable>Level Test</Translatable></CardTitle>
-            <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeProgressColor().replace('bg-','text-'))}>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 20 ? 'text-red-500' : timeLeft <= 40 ? 'text-orange-500' : 'text-green-500')}>
                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
@@ -235,11 +235,24 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const reportRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [isRequesting, setIsRequesting] = useState(false);
+    const [expandedExplanations, setExpandedExplanations] = useState<Set<string>>(new Set());
     const router = useRouter();
     const { toast } = useToast();
 
     const { level, levelTest, retakeRequestStatus, displayName } = user;
     const { answers, score } = levelTest || {};
+    
+    const handleToggleExplanation = (questionId: string) => {
+        setExpandedExplanations(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(questionId)) {
+                newSet.delete(questionId);
+            } else {
+                newSet.add(questionId);
+            }
+            return newSet;
+        });
+    };
 
     if (!level || !levelTest || !answers) {
         return (
@@ -374,6 +387,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
                         {questions.map((q, index) => {
                             const userAnswer = answers[q.id];
                             const isCorrect = userAnswer?.trim().toLowerCase() === q.answer.trim().toLowerCase();
+                            const isExpanded = expandedExplanations.has(q.id);
                             
                             return (
                                 <div key={q.id}>
@@ -386,8 +400,15 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
                                                 <p><span className="font-medium"><Translatable>Your Answer</Translatable>:</span> <span className={isCorrect ? 'text-green-600' : 'text-red-600'}>{getOptionText(q, userAnswer)}</span></p>
                                                 <p><span className="font-medium"><Translatable>Correct Answer</Translatable>:</span> <span className="text-green-600">{getOptionText(q, q.answer)}</span></p>
                                                 <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
-                                                    <p className="font-bold text-blue-800"><Translatable>Explanation</Translatable></p>
-                                                    <p className="text-blue-700 whitespace-pre-wrap">{q.explanation}</p>
+                                                    <div className="flex items-center justify-between cursor-pointer" onClick={() => handleToggleExplanation(q.id)}>
+                                                        <p className="font-bold text-blue-800"><Translatable>Explanation</Translatable></p>
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-blue-800">
+                                                            {isExpanded ? <MinusCircle className="h-5 w-5" /> : <PlusCircle className="h-5 w-5" />}
+                                                        </Button>
+                                                    </div>
+                                                    {isExpanded && (
+                                                        <p className="text-blue-700 whitespace-pre-wrap mt-2">{q.explanation}</p>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>
@@ -529,7 +550,5 @@ export default function LevelTestPage() {
     </div>
   );
 }
-
-    
 
     
