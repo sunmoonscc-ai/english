@@ -128,10 +128,8 @@ const TestTaker = ({
             let score = 0;
             questions.forEach(q => {
                 const userAnswer = answers[q.id];
-                if (userAnswer) {
-                   if (userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
-                        score++;
-                    }
+                if (userAnswer && userAnswer.trim() === q.answer.trim()) {
+                    score++;
                 }
             });
 
@@ -305,7 +303,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
           <CardContent className="space-y-8">
             {questions.map((q) => {
               const userAnswer = answers[q.id];
-              const isCorrect = userAnswer ? userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase() : false;
+              const isCorrect = userAnswer ? userAnswer.trim() === q.answer.trim() : false;
               return (
                 <div key={q.id}>
                   {q.passage && (
@@ -396,6 +394,7 @@ const StudentLevelTestView = () => {
     }, [fetchQuestions]);
 
     useEffect(() => {
+      // This effect runs only once on mount to check for previous results.
       if (user?.levelTest?.answers) {
         const score = user.levelTest.score ?? 0;
         const level = user.level ?? getLevelFromScore(score, questions.length);
@@ -406,7 +405,8 @@ const StudentLevelTestView = () => {
         });
         setTestState('results');
       }
-    }, [user, questions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.uid, questions.length]); // Depend on user.uid to re-run if user logs in.
 
     const handleTestComplete = async (result: TestResult) => {
         setLastTestResult(result);
@@ -745,5 +745,6 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
 
 
