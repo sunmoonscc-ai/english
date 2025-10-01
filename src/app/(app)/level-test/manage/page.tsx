@@ -43,7 +43,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import type { Question } from '../page';
+import type { Question } from '../reading/page';
 import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
 
 const questionFormSchema = z.object({
@@ -531,7 +531,7 @@ export default function ManageQuestionsPage() {
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test')}>
               <ArrowLeft className="mr-2 h-4 w-4" />
-              <Translatable>Back to Results</Translatable>
+              <Translatable>Back to Categories</Translatable>
             </Button>
             <Button onClick={() => setEditingQuestion(null)}>
               <PlusCircle className="mr-2 h-4 w-4" />

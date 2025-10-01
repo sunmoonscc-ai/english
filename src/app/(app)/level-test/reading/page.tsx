@@ -1,0 +1,570 @@
+
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useAuth } from "@/hooks/use-auth";
+import { User } from "@/components/auth-provider";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, deleteField, Timestamp } from "firebase/firestore";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer, PlusCircle, MinusCircle } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
+import { Translatable } from '@/components/translatable';
+import { Separator } from '@/components/ui/separator';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+
+export interface Question {
+  id: string;
+  passage?: string;
+  text: string;
+  type: 'multiple-choice' | 'short-answer';
+  options: { id: string, text: string }[];
+  answer: string;
+  explanation: string;
+  order: number;
+}
+
+const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
+    return (
+        <Card className="text-center">
+            <CardHeader>
+                <Timer className="mx-auto h-16 w-16 text-primary" />
+                <CardTitle className="text-3xl"><Translatable>Reading Level Test</Translatable></CardTitle>
+                <CardDescription><Translatable>You are about to start the English reading level test.</Translatable></CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <p className="text-lg">
+                    <Translatable>
+                        The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{timeLimit}</span> seconds to complete it.
+                    </Translatable>
+                </p>
+                <p className="text-muted-foreground"><Translatable>Please press the button below when you are ready.</Translatable></p>
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+                <Button onClick={onStartTest} size="lg">
+                    <Translatable>Start Test</Translatable>
+                </Button>
+            </CardFooter>
+        </Card>
+    );
+};
+
+const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
+  questions: Question[];
+  onTestComplete: (result: { answers: Record<string, string>; score: number; level: string; }) => void;
+  user: User;
+  timeLimit: number;
+}) => {
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(timeLimit);
+  const { toast } = useToast();
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const getLevelFromScore = (score: number, total: number): string => {
+    if (total === 0) return 'A1';
+    const percentage = (score / total) * 100;
+    if (percentage < 40) return 'A1';
+    if (percentage < 60) return 'A2';
+    if (percentage < 80) return 'B1';
+    return 'B2';
+  };
+  
+  const handleSubmit = useCallback(async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    if (timerRef.current) clearInterval(timerRef.current);
+
+    let score = 0;
+    questions.forEach(q => {
+      const userAnswer = (answers[q.id] || "").trim();
+      const correctAnswer = (q.answer || "").trim();
+      if (userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+        score++;
+      }
+    });
+
+    const level = getLevelFromScore(score, questions.length);
+    const testResultData = {
+        answers,
+        date: new Date(),
+        score,
+        level,
+    };
+
+    try {
+      if (user) {
+        const userDocRef = doc(db, "users", user.uid);
+        await updateDoc(userDocRef, {
+          level,
+          levelTest: testResultData,
+          retakeRequestStatus: 'none', // Reset request status after test
+        });
+        onTestComplete(testResultData);
+      }
+    } catch (error) {
+      console.error("Level test submission failed:", error);
+      toast({
+        variant: "destructive",
+        title: "An error occurred",
+        description: "Failed to submit your test. Please try again.",
+      });
+    } finally {
+        setIsSubmitting(false);
+    }
+  }, [isSubmitting, questions, answers, user, onTestComplete, toast]);
+
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      setTimeLeft(prevTime => {
+        if (prevTime <= 1) {
+          if(timerRef.current) clearInterval(timerRef.current);
+          toast({
+            title: "Time's Up!",
+            description: "Submitting your test automatically."
+          });
+          handleSubmit();
+          return 0;
+        }
+        return prevTime - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [handleSubmit, toast]);
+
+  const handleAnswerChange = (questionId: string, answer: string) => {
+    setAnswers(prev => ({ ...prev, [questionId]: answer }));
+  };
+
+  const handleNext = () => {
+    if (currentQuestionIndex < questions.length - 1) {
+      setCurrentQuestionIndex(prev => prev + 1);
+    }
+  };
+
+  const handlePrev = () => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(prev => prev - 1);
+    }
+  };
+
+  const currentQuestion = questions[currentQuestionIndex];
+  
+  const timeProgress = (timeLeft / timeLimit) * 100;
+  const getTimeProgressColor = () => {
+    if (timeLeft <= 20) return "bg-red-500";
+    if (timeLeft <= 40) return "bg-orange-500";
+    return "bg-green-500";
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex justify-between items-center mb-2">
+            <CardTitle><Translatable>Reading Level Test</Translatable></CardTitle>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 20 ? 'text-red-500' : timeLeft <= 40 ? 'text-orange-500' : 'text-green-500')}>
+                <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
+                <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
+            </div>
+        </div>
+        <Progress value={timeProgress} className="h-2 [&>div]:bg-green-500" indicatorClassName={getTimeProgressColor()} />
+        <CardDescription className="mt-2">
+          <Translatable>Question</Translatable> {currentQuestionIndex + 1} <Translatable>of</Translatable> {questions.length}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="min-h-[300px]">
+        {currentQuestion.passage && (
+          <div className="mb-4 p-4 border rounded-md bg-muted text-muted-foreground">
+            <p className="whitespace-pre-wrap">{currentQuestion.passage}</p>
+          </div>
+        )}
+        <p className="text-lg font-semibold mb-4">{currentQuestion.order}. {currentQuestion.text}</p>
+        
+        {currentQuestion.type === 'multiple-choice' ? (
+          <RadioGroup
+            value={answers[currentQuestion.id] || ''}
+            onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
+            className="space-y-2"
+          >
+            {currentQuestion.options.map((opt) => (
+              <div key={opt.id} className="flex items-center space-x-2">
+                <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
+                <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({opt.id}) {opt.text}</Label>
+              </div>
+            ))}
+          </RadioGroup>
+        ) : (
+          <Input 
+            value={answers[currentQuestion.id] || ''}
+            onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
+            placeholder="Type your answer here..."
+          />
+        )}
+      </CardContent>
+      <CardFooter className="flex justify-between">
+        <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
+          <Translatable>Previous</Translatable>
+        </Button>
+        {currentQuestionIndex < questions.length - 1 ? (
+          <Button onClick={handleNext}><Translatable>Next</Translatable></Button>
+        ) : (
+          <Button onClick={handleSubmit} disabled={isSubmitting}>
+            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            <Translatable>Submit</Translatable>
+          </Button>
+        )}
+      </CardFooter>
+    </Card>
+  );
+};
+
+const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, questions: Question[], onRetakeRequest?: () => void }) => {
+    const reportRef = useRef<HTMLDivElement>(null);
+    const [isDownloading, setIsDownloading] = useState(false);
+    const [isRequesting, setIsRequesting] = useState(false);
+    const [expandedExplanations, setExpandedExplanations] = useState<Set<string>>(new Set());
+    const router = useRouter();
+    const { toast } = useToast();
+
+    const { level, levelTest, retakeRequestStatus, displayName } = user;
+    const { answers, score } = levelTest || {};
+    
+    const handleToggleExplanation = (questionId: string) => {
+        setExpandedExplanations(prev => {
+            const newSet = new Set(prev);
+            if (newSet.has(questionId)) {
+                newSet.delete(questionId);
+            } else {
+                newSet.add(questionId);
+            }
+            return newSet;
+        });
+    };
+
+    if (!level || !levelTest || !answers) {
+        return (
+            <Card className="text-center">
+                <CardHeader>
+                    <AlertTriangle className="mx-auto h-16 w-16 text-destructive" />
+                    <CardTitle><Translatable>Result Not Found</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p><Translatable>Could not find your test results. Please try taking the test again.</Translatable></p>
+                </CardContent>
+            </Card>
+        );
+    }
+    
+    const handleDownload = async () => {
+        if (!reportRef.current) return;
+        setIsDownloading(true);
+        try {
+            const canvas = await html2canvas(reportRef.current, { scale: 2 });
+            const imgData = canvas.toDataURL('image/png');
+            
+            const now = new Date();
+            const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${displayName || 'user'}.pdf`;
+
+            const pdf = new jsPDF({
+                orientation: 'p',
+                unit: 'px',
+                format: [canvas.width, canvas.height],
+            });
+            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+            pdf.save(fileName);
+        } catch (error) {
+            console.error("Error generating PDF:", error);
+        } finally {
+            setIsDownloading(false);
+        }
+    };
+    
+    const getOptionText = (question: Question, optionId: string) => {
+        if (!optionId || !question.options || question.type === 'short-answer') return optionId;
+        const option = question.options.find(opt => opt.id === optionId);
+        return option ? `(${option.id}) ${option.text}` : 'N/A';
+    };
+
+    const handleRetakeRequest = async () => {
+      if (!onRetakeRequest) return;
+      setIsRequesting(true);
+      try {
+        await onRetakeRequest();
+        toast({
+          title: "Request Sent",
+          description: "Your request to retake the test has been sent to the administrator."
+        });
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to send your request. Please try again."
+        });
+        console.error("Error sending retake request: ", error);
+      } finally {
+        setIsRequesting(false);
+      }
+    };
+
+    const renderFooter = () => {
+      if (!onRetakeRequest) return null;
+
+      switch(retakeRequestStatus) {
+        case 'pending':
+          return <p className="text-sm text-muted-foreground"><Translatable>Your request to retake the test is pending approval.</Translatable></p>;
+        case 'declined':
+          return (
+            <div className='flex flex-col items-center gap-2'>
+              <p className="text-sm text-destructive"><Translatable>Your retake request was declined.</Translatable></p>
+              <Button onClick={handleRetakeRequest} disabled={isRequesting}>
+                {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+                <Translatable>Request Again</Translatable>
+              </Button>
+            </div>
+          );
+        default: // 'none', 'approved', or undefined
+          return (
+            <Button onClick={handleRetakeRequest} disabled={isRequesting}>
+              {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+              <Translatable>Request Retake</Translatable>
+            </Button>
+          );
+      }
+    }
+
+    return (
+        <div className="space-y-6">
+            <div className="flex items-center justify-between print:hidden">
+                <h1 className="text-3xl font-bold tracking-tight"><Translatable>Reading Test Results</Translatable></h1>
+                <div className="flex gap-2">
+                    <Button variant="outline" onClick={() => router.push('/level-test')}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        <Translatable>Back to List</Translatable>
+                    </Button>
+                    <Button onClick={handleDownload} disabled={isDownloading}>
+                        {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
+                        <Translatable>Download</Translatable>
+                    </Button>
+                </div>
+            </div>
+
+            <div ref={reportRef} className="space-y-6 print:p-4">
+                 <Card className="print:shadow-none print:border-none">
+                    <CardHeader className="text-center">
+                        <BrainCircuit className="mx-auto h-16 w-16 text-primary" />
+                        <CardTitle className="text-3xl"><Translatable>Test Completed!</Translatable></CardTitle>
+                    </CardHeader>
+                    <CardContent className="text-center">
+                        <p className="text-muted-foreground"><Translatable>Your Score</Translatable></p>
+                        <p className="text-5xl font-bold text-primary">{score} / {questions.length}</p>
+                        <p className="text-muted-foreground mt-4"><Translatable>Your Estimated Level</Translatable></p>
+                        <p className="text-4xl font-bold text-primary mt-1">{level}</p>
+                    </CardContent>
+                    <CardFooter className="justify-center">
+                        {renderFooter()}
+                    </CardFooter>
+                </Card>
+
+                <Card className="print:shadow-none print:border-none">
+                    <CardHeader>
+                        <CardTitle><Translatable>Detailed Review</Translatable></CardTitle>
+                        <CardDescription><Translatable>Review each question and your answers.</Translatable></CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        {questions.map((q, index) => {
+                            const userAnswer = answers[q.id];
+                            const isCorrect = userAnswer?.trim().toLowerCase() === q.answer.trim().toLowerCase();
+                            const isExpanded = expandedExplanations.has(q.id);
+                            
+                            return (
+                                <div key={q.id}>
+                                    <div className="flex items-start gap-4">
+                                        {isCorrect ? <CheckCircle className="h-5 w-5 text-green-500 mt-1 shrink-0" /> : <XCircle className="h-5 w-5 text-red-500 mt-1 shrink-0" />}
+                                        <div className="flex-1">
+                                            <p className="font-semibold">{q.order}. {q.text}</p>
+                                            {q.passage && <p className="text-sm text-muted-foreground mt-2 p-2 bg-muted rounded-md whitespace-pre-wrap">{q.passage}</p>}
+                                            <div className="mt-2 space-y-1 text-sm">
+                                                <p><span className="font-medium"><Translatable>Your Answer</Translatable>:</span> <span className={isCorrect ? 'text-green-600' : 'text-red-600'}>{getOptionText(q, userAnswer)}</span></p>
+                                                <p><span className="font-medium"><Translatable>Correct Answer</Translatable>:</span> <span className="text-green-600">{getOptionText(q, q.answer)}</span></p>
+                                                <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-md">
+                                                    <div className="flex items-center justify-between cursor-pointer" onClick={() => handleToggleExplanation(q.id)}>
+                                                        <p className="font-bold text-blue-800"><Translatable>Explanation</Translatable></p>
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-blue-800">
+                                                            {isExpanded ? <MinusCircle className="h-5 w-5" /> : <PlusCircle className="h-5 w-5" />}
+                                                        </Button>
+                                                    </div>
+                                                    {isExpanded && (
+                                                        <p className="text-blue-700 whitespace-pre-wrap mt-2">{q.explanation}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {index < questions.length - 1 && <Separator className="my-6" />}
+                                </div>
+                            );
+                        })}
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+};
+
+const TIME_LIMIT_SECONDS = 60;
+
+export default function ReadingLevelTestPage() {
+  const { user, loading, reloadUser } = useAuth();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
+  const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
+  const [targetUser, setTargetUser] = useState<User | null>(null);
+  const { toast } = useToast();
+  
+  const studentId = searchParams.get('studentId');
+
+  const fetchQuestions = useCallback(async () => {
+    setIsLoadingQuestions(true);
+    try {
+      const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+      const querySnapshot = await getDocs(q);
+      const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+      setQuestions(fetchedQuestions);
+      return fetchedQuestions;
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
+      return [];
+    } finally {
+        setIsLoadingQuestions(false);
+    }
+  }, [toast]);
+  
+  const determineView = useCallback(async (currentUser: User) => {
+    let userForView: User | null = null;
+    if (studentId) {
+        const userDoc = await getDoc(doc(db, "users", studentId));
+        if (userDoc.exists()) {
+            userForView = userDoc.data() as User;
+        }
+    } else {
+        userForView = currentUser;
+    }
+    
+    if (!userForView) {
+        toast({ variant: 'destructive', title: 'Error', description: 'User not found.' });
+        router.push('/dashboard');
+        return;
+    }
+    setTargetUser(userForView);
+
+    const fetchedQuestions = await fetchQuestions();
+    if (fetchedQuestions.length === 0) {
+        setView('no_questions');
+        return;
+    }
+
+    if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
+        setView('results');
+    } else {
+        // Teachers should not be able to take the test
+        if (currentUser.job === 'teacher' && !studentId) {
+            setView('no_questions'); // Or a specific view for teachers
+        } else {
+            setView('intro');
+        }
+    }
+  }, [fetchQuestions, studentId, toast, router]);
+
+  useEffect(() => {
+    if (loading || !user) return;
+    determineView(user);
+  }, [user, loading, determineView]);
+
+  const handleTestComplete = useCallback(async () => {
+    setView('loading');
+    await reloadUser();
+    // The useEffect will re-run with the updated user data and determine the view.
+  }, [reloadUser]);
+
+  const handleRetakeRequest = useCallback(async () => {
+      if (!user?.uid) return;
+      const userDocRef = doc(db, "users", user.uid);
+      await updateDoc(userDocRef, {
+        retakeRequestStatus: 'pending',
+        retakeRequestDate: Timestamp.now(),
+      });
+      await reloadUser();
+  }, [user, reloadUser]);
+
+  if (view === 'loading' || isLoadingQuestions || !user) {
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+  
+  return (
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="w-full max-w-4xl mx-auto space-y-6">
+        
+        {view === 'no_questions' && (
+             <Card className="text-center">
+                <CardHeader>
+                    <CardTitle><Translatable>Test Unavailable</Translatable></CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground"><Translatable>The level test is not available at the moment. Please check back later.</Translatable></p>
+                     {user.job === 'teacher' && !studentId && (
+                        <Button className="mt-4" onClick={() => router.push('/level-test/manage')}>
+                            Manage Questions
+                        </Button>
+                     )}
+                </CardContent>
+            </Card>
+        )}
+
+        {view === 'intro' && !studentId && (
+            <TestIntroduction
+                onStartTest={() => setView('testing')}
+                totalQuestions={questions.length}
+                timeLimit={TIME_LIMIT_SECONDS}
+            />
+        )}
+
+        {view === 'testing' && !studentId &&(
+            <TestTaker 
+                questions={questions} 
+                onTestComplete={handleTestComplete} 
+                user={user} 
+                timeLimit={TIME_LIMIT_SECONDS}
+            />
+        )}
+
+        {view === 'results' && targetUser && (
+            <TestResultViewer 
+                user={targetUser} 
+                questions={questions} 
+                onRetakeRequest={studentId ? undefined : handleRetakeRequest}
+            />
+        )}
+
+      </div>
+    </div>
+  );
+}

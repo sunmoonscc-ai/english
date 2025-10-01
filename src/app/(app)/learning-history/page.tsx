@@ -118,7 +118,7 @@ const TeacherView = () => {
                                                      <p className="mt-1"><Translatable>Result</Translatable>: <span className="font-bold text-primary">{student.level}</span></p>
                                                 </div>
                                                 <Button asChild variant="outline" size="sm">
-                                                    <Link href={`/level-test?studentId=${student.id}`}>View Report</Link>
+                                                    <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
                                                 </Button>
                                             </div>
                                         </li>
@@ -229,7 +229,7 @@ const StudentView = ({ user }: { user: User }) => {
                                                 <p className="mt-2"><Translatable>Completed with level</Translatable>: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
                                             <Button asChild variant="outline" size="sm">
-                                                <Link href="/level-test">View Report</Link>
+                                                <Link href="/level-test/reading">View Report</Link>
                                             </Button>
                                         </div>
                                     </li>
@@ -284,5 +284,3 @@ export default function LearningHistoryPage() {
     </div>
   );
 }
-
-    
