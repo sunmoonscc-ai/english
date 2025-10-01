@@ -12,6 +12,7 @@ export interface User extends FirebaseUser {
   levelTest?: {
     answers: Record<string, string>;
     date: Date | Timestamp;
+    score?: number;
   } | null;
   rolePlays?: any[] | null;
 }

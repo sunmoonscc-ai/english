@@ -94,13 +94,22 @@ const testCategories = [
     },
 ];
 
+const getLevelFromScore = (score: number, total: number) => {
+    if (total === 0) return 'A1'; // Avoid division by zero
+    const percentage = (score / total) * 100;
+    if (percentage < 40) return 'A1';
+    if (percentage < 60) return 'A2';
+    if (percentage < 80) return 'B1';
+    return 'B2';
+};
+
 const TestTaker = ({ 
     questions, 
     onTestComplete, 
     onBack 
 }: { 
     questions: Question[]; 
-    onTestComplete: (answers: Record<string, string>) => void; 
+    onTestComplete: (result: {answers: Record<string, string>, score: number, level: string}) => void; 
     onBack: () => void; 
 }) => {
     const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -109,15 +118,6 @@ const TestTaker = ({
     const { user, reloadUser } = useAuth();
     const [timeLeft, setTimeLeft] = useState(60);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
-    
-    const getLevelFromScore = (score: number, total: number) => {
-        if (total === 0) return 'A1'; // Avoid division by zero
-        const percentage = (score / total) * 100;
-        if (percentage < 40) return 'A1';
-        if (percentage < 60) return 'A2';
-        if (percentage < 80) return 'B1';
-        return 'B2';
-    };
 
     const handleSubmit = useCallback(async () => {
         if (isSubmitting) return;
@@ -144,6 +144,7 @@ const TestTaker = ({
                   levelTest: {
                     answers,
                     date: new Date(),
+                    score,
                   }
                 }, { merge: true });
             }
@@ -153,7 +154,7 @@ const TestTaker = ({
                 description: `Your score is ${score}/${questions.length}. Your estimated level is ${level}.`,
             });
             await reloadUser();
-            onTestComplete(answers);
+            onTestComplete({answers, score, level});
         } catch (error) {
             console.error("Level test submission failed:", error);
             toast({
@@ -194,7 +195,7 @@ const TestTaker = ({
                     <CardDescription><Translatable>The test is in progress.</Translatable></CardDescription>
                 </div>
                 <div className="flex items-center gap-4">
-                     <div className="flex items-center font-semibold text-lg">
+                     <div className={cn("flex items-center font-semibold text-lg", timeLeft <= 10 && "text-red-500")}>
                         <Clock className="mr-2 h-5 w-5" />
                         <Translatable>Time left</Translatable>: {timeLeft}s
                     </div>
@@ -244,31 +245,14 @@ const TestTaker = ({
 interface TestResultViewerProps {
   userForResults: User;
   answers: Record<string, string>;
+  score: number;
+  level: string;
   questions: Question[];
   onBack?: () => void;
   onRetake?: () => void;
 }
 
-const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake }: TestResultViewerProps) => {
-  const getLevelFromScore = (score: number, total: number) => {
-      if (total === 0) return 'A1';
-      const percentage = (score / total) * 100;
-      if (percentage < 40) return 'A1';
-      if (percentage < 60) return 'A2';
-      if (percentage < 80) return 'B1';
-      return 'B2';
-  };
-  
-  let score = 0;
-    questions.forEach(q => {
-        const userAnswer = answers[q.id];
-        if (userAnswer && userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
-            score++;
-        }
-    });
-
-  const userLevel = userForResults.level || getLevelFromScore(score, questions.length);
-
+const TestResultViewer = ({ userForResults, answers, score, level, questions, onBack, onRetake }: TestResultViewerProps) => {
   const testDate = userForResults.levelTest?.date;
   let formattedDate = "";
   if (testDate) {
@@ -303,7 +287,7 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
           </CardHeader>
           <CardContent>
             <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
-            <p className="text-4xl font-bold text-primary mt-2">{userLevel}</p>
+            <p className="text-4xl font-bold text-primary mt-2">{level}</p>
             <p className="text-muted-foreground mt-4">
               <Translatable>Score</Translatable>: {score} / {questions.length}
             </p>
@@ -374,10 +358,16 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
   )
 }
 
+type TestResult = {
+    answers: Record<string, string>;
+    score: number;
+    level: string;
+};
+
 const StudentLevelTestView = () => {
     const { user, reloadUser } = useAuth();
     const [testState, setTestState] = useState<'menu' | 'instructions' | 'taking' | 'results'>('menu');
-    const [lastAnswers, setLastAnswers] = useState<Record<string, string> | null>(null);
+    const [lastTestResult, setLastTestResult] = useState<TestResult | null>(null);
     const { toast } = useToast();
     const [questions, setQuestions] = useState<Question[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -407,13 +397,19 @@ const StudentLevelTestView = () => {
 
     useEffect(() => {
       if (user?.levelTest?.answers) {
-        setLastAnswers(user.levelTest.answers);
+        const score = user.levelTest.score ?? 0;
+        const level = user.level ?? getLevelFromScore(score, questions.length);
+        setLastTestResult({
+            answers: user.levelTest.answers,
+            score: score,
+            level: level,
+        });
         setTestState('results');
       }
-    }, [user?.levelTest]);
+    }, [user, questions]);
 
-    const handleTestComplete = async (answers: Record<string, string>) => {
-        setLastAnswers(answers);
+    const handleTestComplete = async (result: TestResult) => {
+        setLastTestResult(result);
         await reloadUser(); 
         setTestState('results');
     };
@@ -422,10 +418,12 @@ const StudentLevelTestView = () => {
         return <div className="flex justify-center items-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
     }
 
-    if (testState === 'results' && user && lastAnswers) {
+    if (testState === 'results' && user && lastTestResult) {
         return <TestResultViewer 
             userForResults={user} 
-            answers={lastAnswers}
+            answers={lastTestResult.answers}
+            score={lastTestResult.score}
+            level={lastTestResult.level}
             questions={questions}
             onRetake={() => setTestState('instructions')}
             onBack={() => setTestState('menu')}
@@ -629,10 +627,20 @@ const TeacherView = () => {
   }
 
   if (selectedStudent) {
+    if (!selectedStudent.levelTest?.answers) {
+        return (
+            <div>
+                 <Button onClick={() => setSelectedStudent(null)}>Back</Button>
+                <p>{selectedStudent.displayName} has not taken the test.</p>
+            </div>
+        )
+    }
     return (
       <TestResultViewer 
         userForResults={selectedStudent} 
-        answers={selectedStudent.levelTest?.answers || {}}
+        answers={selectedStudent.levelTest.answers}
+        score={selectedStudent.levelTest.score ?? 0}
+        level={selectedStudent.level ?? 'N/A'}
         questions={questions}
         onBack={() => setSelectedStudent(null)}
       />
@@ -737,4 +745,5 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
 
