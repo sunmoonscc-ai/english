@@ -11,11 +11,11 @@ import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import * as admin from 'firebase-admin';
 
+// Helper to prevent multiple initializations
 const ensureAdminInitialized = () => {
   if (!admin.apps.length) {
-    admin.initializeApp({
-      credential: admin.credential.applicationDefault(),
-    });
+    // When running on App Hosting, the config is automatically provided.
+    admin.initializeApp();
   }
 };
 

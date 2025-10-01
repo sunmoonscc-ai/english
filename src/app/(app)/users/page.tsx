@@ -216,20 +216,27 @@ export default function UsersPage() {
 
   const sortedUsers = useMemo(() => {
     return [...users].sort((a, b) => {
-      let compareA = a[sortKey as keyof AppUser] as any;
-      let compareB = b[sortKey as keyof AppUser] as any;
+      const valA = a[sortKey as keyof AppUser] as any;
+      const valB = b[sortKey as keyof AppUser] as any;
 
-      if (sortKey === 'createdAt' || sortKey === 'retakeRequestDate') {
-        compareA = a[sortKey]?.toMillis() || 0;
-        compareB = b[sortKey]?.toMillis() || 0;
+      // Handle Timestamp objects
+      if (valA instanceof Timestamp && valB instanceof Timestamp) {
+        return sortDirection === 'asc' ? valA.toMillis() - valB.toMillis() : valB.toMillis() - valA.toMillis();
       }
 
-      if (compareA < compareB) {
-        return sortDirection === 'asc' ? -1 : 1;
+      // Handle undefined/null values
+      if (valA == null) return 1;
+      if (valB == null) return -1;
+
+      // Handle string comparison
+      if (typeof valA === 'string' && typeof valB === 'string') {
+        return sortDirection === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
       }
-      if (compareA > compareB) {
-        return sortDirection === 'asc' ? 1 : -1;
-      }
+
+      // Fallback for other types
+      if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+      if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+      
       return 0;
     });
   }, [users, sortKey, sortDirection]);
@@ -463,7 +470,7 @@ export default function UsersPage() {
                                   <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
                                   Delete
                                   </AlertDialogAction>
-                              </AlertDialogFooter>
+                              </Footer>
                           </AlertDialogContent>
                       </AlertDialog>
                     </Card>

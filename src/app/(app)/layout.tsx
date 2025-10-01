@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, CheckSquare, Users, BotMessageSquare } from "lucide-react";
+import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, Users } from "lucide-react";
 import { Translatable } from "@/components/translatable";
 import { format } from "date-fns";
 
@@ -51,18 +51,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
-  const navItems = [
-    { href: "/dashboard", icon: Home, label: "Dashboard" },
-    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", adminOnly: false },
-    { href: "/learning", icon: BookOpen, label: "Learning", adminOnly: false },
-    { href: "/learning-history", icon: History, label: "Learning History", adminOnly: false },
+  const allNavItems = [
+    // Common items
+    { href: "/dashboard", icon: Home, label: "Dashboard", adminOnly: false, userOnly: true },
+    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", adminOnly: false, userOnly: true },
+    { href: "/learning", icon: BookOpen, label: "Learning", adminOnly: false, userOnly: true },
+    { href: "/learning-history", icon: History, label: "Learning History", adminOnly: false, userOnly: true },
+    // Admin items
+    { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", adminOnly: true, userOnly: false, separator: true },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", adminOnly: true, userOnly: false },
+    { href: "/users", icon: Users, label: "Users", adminOnly: true, userOnly: false },
   ];
-  
-  const adminNavItems = [
-      { href: "/manage-learning", icon: BotMessageSquare, label: "Manage Learning" },
-      { href: "/level-test/manage", icon: Edit, label: "Manage Questions" },
-      { href: "/users", icon: Users, label: "Users" },
-  ]
+
+  const visibleNavItems = allNavItems.filter(item => {
+      if (isAdmin) return item.adminOnly || !item.userOnly;
+      return !item.adminOnly;
+  });
 
   return (
     <SidebarProvider>
@@ -79,51 +83,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
            <UserNav user={user} onSignOut={signOut} />
            <SidebarSeparator />
           <SidebarMenu>
-            {navItems.map((item) => {
-              const isExactlyActive = pathname === item.href;
-              const isDisabled = isAdmin && !item.adminOnly;
-
-              return (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isExactlyActive}
-                    tooltip={{ children: item.label, side: "right" }}
-                    disabled={isDisabled}
-                  >
-                    <Link href={isDisabled ? "#" : item.href} aria-disabled={isDisabled} tabIndex={isDisabled ? -1 : undefined}>
-                      <item.icon />
-                      <Translatable as="span">{item.label}</Translatable>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              );
-            })}
+            {visibleNavItems.map((item, index) => (
+                <React.Fragment key={item.href}>
+                    {item.separator && <SidebarSeparator />}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname === item.href}
+                            tooltip={{ children: item.label, side: "right" }}
+                        >
+                            <Link href={item.href}>
+                                <item.icon />
+                                <Translatable as="span">{item.label}</Translatable>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </React.Fragment>
+            ))}
           </SidebarMenu>
-          {isAdmin && (
-            <>
-                <SidebarSeparator />
-                <SidebarMenu>
-                    {adminNavItems.map((item) => {
-                        const isExactlyActive = pathname === item.href;
-                        return (
-                            <SidebarMenuItem key={item.href}>
-                                <SidebarMenuButton
-                                    asChild
-                                    isActive={isExactlyActive}
-                                    tooltip={{ children: item.label, side: "right" }}
-                                >
-                                    <Link href={item.href}>
-                                        <item.icon />
-                                        <Translatable as="span">{item.label}</Translatable>
-                                    </Link>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        );
-                    })}
-                </SidebarMenu>
-            </>
-          )}
         </SidebarContent>
         <SidebarFooter>
             <SidebarSeparator />
