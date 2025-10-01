@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, CheckCircle2, XCircle, BookOpen, User as UserIcon, BrainCircuit, ArrowLeft, RotateCcw, Printer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { Translatable } from '@/components/translatable';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +27,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Translatable } from '@/components/translatable';
 
 export interface Question {
   id: string;
@@ -71,7 +71,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     let score = 0;
     questions.forEach(q => {
       const userAnswer = answers[q.id] || "";
-      if (userAnswer.trim() === q.answer.trim()) {
+      if (userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
         score++;
       }
     });
@@ -106,6 +106,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     }
   }, [isSubmitting, questions, answers, user, onTestComplete, reloadUser, toast]);
 
+
   useEffect(() => {
     timerRef.current = setInterval(() => {
       setTimeLeft(prev => {
@@ -134,7 +135,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -151,7 +152,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center mb-4">
-          <CardTitle>Level Test</CardTitle>
+          <CardTitle><Translatable>Level Test</Translatable></CardTitle>
           <div className={`text-lg font-bold ${getTimerColor()}`}>
             Time Left: {timeLeft}s
           </div>
@@ -230,8 +231,8 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
         <CardHeader>
           <div className="flex justify-between items-start">
             <div>
-                <CardTitle className="text-3xl">Test Result</CardTitle>
-                <CardDescription>Here is your performance summary.</CardDescription>
+                <CardTitle className="text-3xl"><Translatable>Test Result</Translatable></CardTitle>
+                <CardDescription><Translatable>Here is your performance summary.</Translatable></CardDescription>
             </div>
             <div className="flex gap-2 print:hidden">
                  <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> Back</Button>
@@ -244,7 +245,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground">Your Score</CardTitle>
+                <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Score</Translatable></CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-4xl font-bold">{score} / {questions.length}</p>
@@ -252,7 +253,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground">Estimated Level</CardTitle>
+                <CardTitle className="text-lg text-muted-foreground"><Translatable>Estimated Level</Translatable></CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-4xl font-bold text-primary">{level}</p>
@@ -260,7 +261,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             </Card>
              <Card>
               <CardHeader>
-                <CardTitle className="text-lg text-muted-foreground">Your Name</CardTitle>
+                <CardTitle className="text-lg text-muted-foreground"><Translatable>Your Name</Translatable></CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold truncate">{userForResults.displayName}</p>
@@ -272,13 +273,13 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
 
       <Card className="print:shadow-none print:border-none">
         <CardHeader>
-            <CardTitle>Detailed Review</CardTitle>
-            <CardDescription>Review each question to understand your mistakes.</CardDescription>
+            <CardTitle><Translatable>Detailed Review</Translatable></CardTitle>
+            <CardDescription><Translatable>Review each question to understand your mistakes.</Translatable></CardDescription>
         </CardHeader>
         <CardContent className="space-y-8">
             {questions.map((q) => {
                 const userAnswer = answers[q.id] || "";
-                const isCorrect = userAnswer.trim() === q.answer.trim();
+                const isCorrect = userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase();
 
                 return (
                     <div key={q.id}>
@@ -326,7 +327,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                                     </div>
                                 )}
                                 <div className="mt-4 p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-md">
-                                    <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/>Explanation</h4>
+                                    <h4 className="font-bold flex items-center gap-2"><BookOpen className="h-4 w-4"/><Translatable>Explanation</Translatable></h4>
                                     <p className="mt-2 whitespace-pre-wrap">{q.explanation}</p>
                                 </div>
                             </div>
@@ -431,18 +432,18 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
     <Card className="text-center">
       <CardHeader>
         <BrainCircuit className="mx-auto h-16 w-16 text-primary" />
-        <CardTitle className="text-3xl">English Level Test</CardTitle>
+        <CardTitle className="text-3xl"><Translatable>English Level Test</Translatable></CardTitle>
         <CardDescription>
-          Assess your current English proficiency with our comprehensive test.
+          <Translatable>Assess your current English proficiency with our comprehensive test.</Translatable>
         </CardDescription>
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">
-          The test consists of {questions.length > 0 ? questions.length : 'several'} questions and will help determine your CEFR level.
+          <Translatable>The test consists of {questions.length > 0 ? questions.length : 'several'} questions and will help determine your CEFR level.</Translatable>
         </p>
         {user.level && (
             <div className="mt-4">
-                <p>Your last recorded level is: <span className="font-bold text-primary text-xl">{user.level}</span></p>
+                <p><Translatable>Your last recorded level is</Translatable>: <span className="font-bold text-primary text-xl">{user.level}</span></p>
             </div>
         )}
       </CardContent>
@@ -451,24 +452,24 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
           <AlertDialogTrigger asChild>
             <Button size="lg" disabled={isLoading || questions.length === 0}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
-                Start New Test
+                <Translatable>Start New Test</Translatable>
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Are you sure you want to start a new test?</AlertDialogTitle>
+              <AlertDialogTitle><Translatable>Are you sure you want to start a new test?</Translatable></AlertDialogTitle>
               <AlertDialogDescription>
-                Starting a new test will overwrite your previous level test results.
+                <Translatable>Starting a new test will overwrite your previous level test results.</Translatable>
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction onClick={handleStartTest}>Continue</AlertDialogAction>
+              <AlertDialogCancel><Translatable>Cancel</Translatable></AlertDialogCancel>
+              <AlertDialogAction onClick={handleStartTest}><Translatable>Continue</Translatable></AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
         {user.levelTest && (
-            <Button variant="secondary" onClick={handleViewLastResult}>View Last Result</Button>
+            <Button variant="secondary" onClick={handleViewLastResult}><Translatable>View Last Result</Translatable></Button>
         )}
       </CardFooter>
     </Card>
@@ -578,14 +579,28 @@ const TeacherView = () => {
 
 const PageView = ({ user }: { user: User }) => {
   const { reloadUser } = useAuth();
-  if (user.job === 'teacher') {
+  const searchParams = useSearchParams();
+  const studentId = searchParams.get('studentId');
+  
+  if (user.job === 'teacher' && studentId) {
+    // This case would be for viewing a specific student's result,
+    // but the current TeacherView handles selection internally.
+    // We can refine this later if needed.
     return <TeacherView />;
   }
+
+  if (user.job === 'teacher') {
+    // Let's show the teacher the test view by default,
+    // and they can navigate to see student results from another page or a button.
+    // For now, allowing teachers to take the test.
+    return <StudentLevelTestView user={user} reloadUser={reloadUser} />;
+  }
+  
   return <StudentLevelTestView user={user} reloadUser={reloadUser} />;
 }
 
 export default function LevelTestPage() {
-  const { user, loading, reloadUser } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
 
 
@@ -620,3 +635,5 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
+    
