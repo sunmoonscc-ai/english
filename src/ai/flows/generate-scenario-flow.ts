@@ -67,6 +67,9 @@ const generateScenarioFlow = ai.defineFlow(
   },
   async (input) => {
     const { output } = await generateScenarioPrompt(input);
-    return output!;
+    if (!output) {
+      throw new Error("AI failed to generate a scenario. The prompt output was null.");
+    }
+    return output;
   }
 );
