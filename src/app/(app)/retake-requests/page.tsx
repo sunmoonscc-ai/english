@@ -12,12 +12,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
+import { Badge } from '@/components/ui/badge';
 
 interface Request {
   id: string; // student's UID
   displayName: string;
   email: string;
   requestDate?: Timestamp;
+  retakeRequestStatus?: 'pending' | 'approved' | 'declined';
 }
 
 export default function RetakeRequestsPage() {
@@ -34,10 +36,10 @@ export default function RetakeRequestsPage() {
     if (!isAdmin) return;
     setIsLoading(true);
     try {
-      // Query without ordering first to avoid composite index requirement
+      // Query for users who have made a request. The 'in' operator can handle up to 10 items.
       const q = query(
         collection(db, "users"),
-        where("retakeRequestStatus", "==", "pending")
+        where("retakeRequestStatus", "in", ["pending", "approved", "declined"])
       );
       const querySnapshot = await getDocs(q);
       let fetchedRequests = querySnapshot.docs.map(doc => ({
@@ -45,7 +47,7 @@ export default function RetakeRequestsPage() {
         ...doc.data()
       } as Request));
 
-      // Sort manually in the client-side
+      // Sort manually in the client-side by date
       fetchedRequests.sort((a, b) => {
         const dateA = a.requestDate ? a.requestDate.toMillis() : 0;
         const dateB = b.requestDate ? b.requestDate.toMillis() : 0;
@@ -105,6 +107,19 @@ export default function RetakeRequestsPage() {
       setIsProcessing(null);
     }
   };
+  
+  const getStatusBadge = (status?: string) => {
+    switch(status) {
+        case 'pending':
+            return <Badge variant="secondary" className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+        case 'approved':
+            return <Badge variant="secondary" className="bg-green-100 text-green-800">Approved</Badge>;
+        case 'declined':
+            return <Badge variant="destructive">Declined</Badge>;
+        default:
+            return <Badge variant="outline">Unknown</Badge>;
+    }
+  }
 
   if (loading || (!isAdmin && !loading)) {
     return (
@@ -119,11 +134,13 @@ export default function RetakeRequestsPage() {
       <Card>
         <CardHeader>
           <CardTitle><Translatable>Level Test Retake Requests</Translatable></CardTitle>
-          <CardDescription><Translatable>Approve or decline requests from students to retake the level test.</Translatable></CardDescription>
+          <CardDescription><Translatable>Review and manage all student requests to retake the level test.</Translatable></CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
-            <Loader2 className="mx-auto h-8 w-8 animate-spin" />
+            <div className="flex justify-center p-8">
+                <Loader2 className="mx-auto h-8 w-8 animate-spin" />
+            </div>
           ) : (
             <Table>
               <TableHeader>
@@ -131,6 +148,7 @@ export default function RetakeRequestsPage() {
                   <TableHead><Translatable>Student Name</Translatable></TableHead>
                   <TableHead><Translatable>Email</Translatable></TableHead>
                   <TableHead><Translatable>Request Date</Translatable></TableHead>
+                  <TableHead><Translatable>Status</Translatable></TableHead>
                   <TableHead className="text-right"><Translatable>Actions</Translatable></TableHead>
                 </TableRow>
               </TableHeader>
@@ -141,31 +159,39 @@ export default function RetakeRequestsPage() {
                       <TableCell className="font-medium">{request.displayName}</TableCell>
                       <TableCell>{request.email}</TableCell>
                       <TableCell>{request.requestDate ? request.requestDate.toDate().toLocaleString() : 'N/A'}</TableCell>
+                      <TableCell>{getStatusBadge(request.retakeRequestStatus)}</TableCell>
                       <TableCell className="text-right space-x-2">
-                        <Button
-                          size="sm"
-                          onClick={() => handleApprove(request.id)}
-                          disabled={isProcessing === request.id}
-                        >
-                          {isProcessing === request.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                          <Translatable>Approve</Translatable>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDecline(request.id)}
-                          disabled={isProcessing === request.id}
-                        >
-                          {isProcessing === request.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                          <Translatable>Decline</Translatable>
-                        </Button>
+                        {request.retakeRequestStatus === 'pending' ? (
+                          <>
+                            <Button
+                              size="sm"
+                              onClick={() => handleApprove(request.id)}
+                              disabled={isProcessing === request.id}
+                              className="bg-green-600 hover:bg-green-700 text-white"
+                            >
+                              {isProcessing === request.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                              <Translatable>Approve</Translatable>
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => handleDecline(request.id)}
+                              disabled={isProcessing === request.id}
+                            >
+                              {isProcessing === request.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                              <Translatable>Decline</Translatable>
+                            </Button>
+                          </>
+                        ) : (
+                            <span className="text-sm text-muted-foreground italic"><Translatable>Processed</Translatable></span>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center h-24">
-                      <Translatable>No pending requests.</Translatable>
+                    <TableCell colSpan={5} className="text-center h-24">
+                      <Translatable>No retake requests found.</Translatable>
                     </TableCell>
                   </TableRow>
                 )}
