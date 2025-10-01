@@ -19,6 +19,7 @@ import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { cn } from '@/lib/utils';
 
 export interface Question {
   id: string;
@@ -160,21 +161,25 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   };
 
   const currentQuestion = questions[currentQuestionIndex];
-  const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
   
   const timeProgress = (timeLeft / timeLimit) * 100;
+  const getTimeProgressColor = () => {
+    if (timeLeft <= 20) return "bg-red-500";
+    if (timeLeft <= 40) return "bg-orange-500";
+    return "bg-green-500";
+  };
 
   return (
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
             <CardTitle><Translatable>Level Test</Translatable></CardTitle>
-            <div className="flex items-center gap-2 font-bold text-lg">
-                <Timer className="h-5 w-5"/>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeProgressColor().replace('bg-','text-'))}>
+                <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 1 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
-        <Progress value={timeProgress} className="h-2" />
+        <Progress value={timeProgress} className="h-2 [&>div]:bg-green-500" indicatorClassName={getTimeProgressColor()} />
         <CardDescription className="mt-2">
           <Translatable>Question</Translatable> {currentQuestionIndex + 1} <Translatable>of</Translatable> {questions.length}
         </CardDescription>
@@ -185,7 +190,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
             <p className="whitespace-pre-wrap">{currentQuestion.passage}</p>
           </div>
         )}
-        <p className="text-lg font-semibold mb-4">{currentQuestion.text}</p>
+        <p className="text-lg font-semibold mb-4">{currentQuestion.order}. {currentQuestion.text}</p>
         
         {currentQuestion.type === 'multiple-choice' ? (
           <RadioGroup
@@ -519,5 +524,7 @@ export default function LevelTestPage() {
     </div>
   );
 }
+
+    
 
     
