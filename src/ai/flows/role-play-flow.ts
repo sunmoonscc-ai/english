@@ -10,7 +10,7 @@
  */
 
 import {ai} from '@/ai/genkit';
-import {Message, Part} from 'genkit';
+import {Message} from 'genkit';
 import {z} from 'zod';
 
 // This defines the structure for a single message in the history.
@@ -53,13 +53,14 @@ IMPORTANT INSTRUCTIONS:
 - Do not break character or add any commentary outside of the role-play.
 - Respond in the same language the user is using.`;
 
+    // The history from the client is already in the correct format.
+    // We just need to prepend the system instruction.
     const fullHistory: Message[] = [
         { role: 'system', content: [{text: systemInstruction}]},
         ...history
     ];
 
     try {
-      // Generate the next message in the conversation using the provided history.
       const { text } = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
         messages: fullHistory,
