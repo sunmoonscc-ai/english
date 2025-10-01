@@ -39,6 +39,7 @@ import { useRouter } from "next/navigation";
 
 export interface Question {
     id: string;
+    passage?: string;
     text: string;
     type: 'multiple-choice' | 'short-answer';
     options: { id: string; text: string }[];
@@ -186,6 +187,11 @@ const TestTaker = ({
             <CardContent className="space-y-8">
                 {questions.map((q) => (
                     <div key={q.id}>
+                        {q.passage && (
+                          <div className="mb-4 p-4 border rounded-md bg-muted/50 whitespace-pre-wrap">
+                            <p className="text-muted-foreground"><Translatable>{q.passage}</Translatable></p>
+                          </div>
+                        )}
                         <p className="font-semibold mb-4">{q.order}. <Translatable>{q.text}</Translatable></p>
                         {q.type === 'multiple-choice' ? (
                             <RadioGroup onValueChange={(value) => handleAnswerChange(q.id, value)} value={answers[q.id]} className="space-y-2">
@@ -305,6 +311,11 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
               const isCorrect = userAnswer?.trim().toLowerCase() === q.answer.trim().toLowerCase();
               return (
                 <div key={q.id}>
+                  {q.passage && (
+                    <div className="mb-4 p-4 border rounded-md bg-muted/50 whitespace-pre-wrap">
+                      <p className="text-muted-foreground">{q.passage}</p>
+                    </div>
+                  )}
                   <p className="font-semibold mb-2">{q.order}. {q.text}</p>
                    {q.type === 'multiple-choice' ? (
                         <div className="space-y-2">
@@ -338,7 +349,7 @@ const TestResultViewer = ({ userForResults, answers, questions, onBack, onRetake
                    )}
                   <div className="mt-4 p-4 bg-muted/50 rounded-lg">
                     <p className="font-bold"><Translatable>Explanation</Translatable></p>
-                    <p className="text-sm text-muted-foreground"><Translatable>{q.explanation}</Translatable></p>
+                    <p className="text-sm text-muted-foreground whitespace-pre-wrap"><Translatable>{q.explanation}</Translatable></p>
                   </div>
                 </div>
               );
@@ -382,14 +393,13 @@ const StudentLevelTestView = () => {
     }, [fetchQuestions]);
 
     useEffect(() => {
-        if (user?.levelTest?.answers) {
-            setLastAnswers(user.levelTest.answers);
-            // If user has results, default to showing them, unless they are in the middle of taking a test
-            if (testState !== 'taking' && testState !== 'instructions') {
-                setTestState('results');
-            }
-        }
-    }, [user, testState]);
+      // This effect should only run once on mount to check for previous results.
+      if (user?.levelTest?.answers) {
+        setLastAnswers(user.levelTest.answers);
+        setTestState('results');
+      }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const handleTestComplete = async (answers: Record<string, string>) => {
         setLastAnswers(answers);

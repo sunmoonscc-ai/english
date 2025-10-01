@@ -47,6 +47,7 @@ import type { Question } from '../page';
 import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
 
 const questionFormSchema = z.object({
+  passage: z.string().optional(),
   text: z.string().min(1, 'Question text is required.'),
   type: z.enum(['multiple-choice', 'short-answer']),
   options: z.array(z.object({
@@ -87,9 +88,11 @@ const QuestionForm = ({
     defaultValues: question
       ? {
           ...question,
-          options: question.type === 'multiple-choice' ? question.options.map(opt => ({ id: opt.id, text: opt.text })) : [],
+          passage: question.passage || '',
+          options: question.type === 'multiple-choice' && question.options ? question.options.map(opt => ({ id: opt.id, text: opt.text })) : [],
         }
       : {
+          passage: '',
           text: '',
           type: 'multiple-choice',
           options: [
@@ -113,13 +116,13 @@ const QuestionForm = ({
 
   const handleGenerateExplanation = async () => {
     setIsAiLoading(true);
-    const { text, options, answer } = form.getValues();
+    const { passage, text, options, answer } = form.getValues();
 
     if (!text || !answer) {
         toast({
             variant: "destructive",
-            title: "오류",
-            description: "AI 해설을 생성하려면 문제와 정답을 먼저 입력해야 합니다.",
+            title: "Error",
+            description: "To generate an AI explanation, the question and answer must be entered first.",
         });
         setIsAiLoading(false);
         return;
@@ -127,18 +130,19 @@ const QuestionForm = ({
 
     try {
         const result = await generateExplanation({
+            passage: passage,
             questionText: text,
             options: questionType === 'multiple-choice' ? options : undefined,
             answer: answer
         });
         form.setValue('explanation', result.explanation, { shouldValidate: true });
-        toast({ title: "성공", description: "AI가 해설을 생성했습니다." });
+        toast({ title: "Success", description: "AI has generated an explanation." });
     } catch (error) {
         console.error("Error generating explanation:", error);
         toast({
             variant: "destructive",
-            title: "AI 해설 생성 실패",
-            description: "해설을 생성하는 중 오류가 발생했습니다. 다시 시도해주세요."
+            title: "AI Explanation Generation Failed",
+            description: "An error occurred while generating the explanation. Please try again."
         });
     } finally {
         setIsAiLoading(false);
@@ -170,6 +174,20 @@ const QuestionForm = ({
                     <FormMessage />
                 </FormItem>
                 )}
+            />
+
+            <FormField
+              control={form.control}
+              name="passage"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Passage (Optional)</FormLabel>
+                  <FormControl>
+                    <Textarea placeholder="Enter a passage or context for the question if needed." {...field} rows={5}/>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
 
             <FormField
@@ -285,11 +303,11 @@ const QuestionForm = ({
                     <FormLabel>Explanation</FormLabel>
                     <Button type="button" variant="outline" size="sm" onClick={handleGenerateExplanation} disabled={isAiLoading}>
                         {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
-                        AI로 해설 생성
+                        Generate Explanation with AI
                     </Button>
                   </div>
                   <FormControl>
-                    <Textarea placeholder="The correct answer is... or use AI generation." {...field} />
+                    <Textarea placeholder="The correct answer is... or use AI generation." {...field} rows={8}/>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
