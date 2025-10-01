@@ -322,6 +322,8 @@ export default function ManageQuestionsPage() {
   const [editingQuestion, setEditingQuestion] = useState<Question | null | undefined>(undefined); // undefined: list, null: new, Question: edit
   const { toast } = useToast();
 
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+
   const fetchQuestions = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -342,14 +344,14 @@ export default function ManageQuestionsPage() {
   }, [toast]);
   
   useEffect(() => {
-    if (!loading && user?.email !== 'Admin@gmail.com') {
+    if (!loading && !isAdmin) {
       router.replace('/level-test');
       return;
     }
-    if (user?.email === 'Admin@gmail.com') {
+    if (isAdmin) {
       fetchQuestions();
     }
-  }, [user, loading, router, fetchQuestions]);
+  }, [user, loading, router, fetchQuestions, isAdmin]);
 
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     setIsSaving(true);
@@ -411,7 +413,7 @@ export default function ManageQuestionsPage() {
   };
 
 
-  if (loading || user?.email !== 'Admin@gmail.com') {
+  if (loading || !isAdmin) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />

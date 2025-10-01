@@ -384,12 +384,16 @@ const StudentLevelTestView = () => {
     useEffect(() => {
         if (user?.levelTest?.answers) {
             setLastAnswers(user.levelTest.answers);
+            // If user has results, default to showing them, unless they are in the middle of taking a test
+            if (testState !== 'taking' && testState !== 'instructions') {
+                setTestState('results');
+            }
         }
-    }, []);
+    }, [user, testState]);
 
     const handleTestComplete = async (answers: Record<string, string>) => {
         setLastAnswers(answers);
-        await reloadUser();
+        await reloadUser(); // This ensures the user object has the latest test data
         setTestState('results');
     };
     
@@ -537,6 +541,8 @@ const TeacherView = () => {
   const router = useRouter();
   const { user } = useAuth();
 
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -626,7 +632,7 @@ const TeacherView = () => {
           <CardTitle><Translatable>Students' Level Test Results</Translatable></CardTitle>
           <CardDescription><Translatable>Here are the level test results of your students.</Translatable></CardDescription>
         </div>
-        {user?.email === 'Admin@gmail.com' && (
+        {isAdmin && (
             <Button onClick={() => router.push('/level-test/manage')}>
               <Edit className="mr-2 h-4 w-4" />
               <Translatable>Manage Questions</Translatable>

@@ -49,7 +49,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
   
-  const isAdmin = user?.email === 'Admin@gmail.com';
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
