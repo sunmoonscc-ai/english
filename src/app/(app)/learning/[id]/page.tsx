@@ -5,16 +5,17 @@ import { useState, useEffect, useRef, useCallback, useReducer, FormEvent } from 
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { scenarios, Scenario } from '../page';
-import { ArrowLeft, Loader2, Send, Bot } from 'lucide-react';
+import { ArrowLeft, Loader2, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { continueConversation, RolePlayInput } from '@/ai/flows/role-play-flow';
+import { continueConversation } from '@/ai/flows/role-play-flow';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { doc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { Translatable } from '@/components/translatable';
+import type { Message as GenkitMessage } from 'genkit';
 
 const IS_TEST_MODE = false;
 
@@ -65,7 +66,7 @@ export default function RolePlayingPage() {
     const { toast } = useToast();
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [userInput, setUserInput] = useState('');
-    const [timeLeft, setTimeLeft] = useState(600); // 10 minutes timer, will be changed back
+    const [timeLeft, setTimeLeft] = useState(600);
     const [isStarted, setIsStarted] = useState(false);
     
     const [{ messages, isLoading }, dispatch] = useReducer(conversationReducer, {
@@ -160,7 +161,7 @@ export default function RolePlayingPage() {
         if (scenario) {
             dispatch({ type: 'START_CONVERSATION', payload: { initialMessage: { role: 'model', content: scenario.welcomeMessage }} });
             setIsStarted(true);
-            setTimeLeft(60); // Set timer to 1 minute
+            setTimeLeft(600); 
         }
     };
 
@@ -191,7 +192,7 @@ export default function RolePlayingPage() {
         
         try {
             // Convert history to the format expected by the AI flow
-            const formattedHistory = currentHistory.map(msg => ({
+            const formattedHistory: GenkitMessage[] = currentHistory.map(msg => ({
               role: msg.role,
               content: [{ text: msg.content }],
             }));
@@ -317,3 +318,5 @@ export default function RolePlayingPage() {
         </div>
     );
 }
+
+    

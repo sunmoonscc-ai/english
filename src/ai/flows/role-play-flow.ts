@@ -53,16 +53,14 @@ IMPORTANT INSTRUCTIONS:
 - Do not break character or add any commentary outside of the role-play.
 - Respond in the same language the user is using.`;
 
-    // The history from the client is already in the correct format.
-    // We just need to prepend the system instruction.
     const fullHistory: Message[] = [
-        { role: 'system', content: [{text: systemInstruction}]},
         ...history
     ];
 
     try {
       const { text } = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
+        system: systemInstruction,
         messages: fullHistory,
         config: {
           temperature: 0.9,
@@ -92,3 +90,5 @@ IMPORTANT INSTRUCTIONS:
     }
   }
 );
+
+    
