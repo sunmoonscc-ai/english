@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit } from "lucide-react";
+import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, CheckSquare } from "lucide-react";
 import { Translatable } from "@/components/translatable";
 import { format } from "date-fns";
 
@@ -57,6 +57,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/learning", icon: BookOpen, label: "Learning", disabled: isAdmin || user?.job === "teacher" },
     { href: "/learning-history", icon: History, label: "Learning History", disabled: isAdmin },
     { href: "/level-test/manage", icon: Edit, label: "Manage Questions", disabled: !isAdmin },
+    { href: "/retake-requests", icon: CheckSquare, label: "Retake Requests", disabled: !isAdmin },
   ];
 
   return (

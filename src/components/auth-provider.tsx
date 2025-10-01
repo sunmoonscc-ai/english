@@ -15,6 +15,8 @@ export interface User extends FirebaseUser {
     score?: number;
   } | null;
   rolePlays?: any[] | null;
+  retakeRequestStatus?: 'none' | 'pending' | 'approved' | 'declined';
+  retakeRequestDate?: Timestamp;
 }
 
 interface AuthContextType {
@@ -39,6 +41,8 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User | nul
                 level: data.level,
                 levelTest: data.levelTest,
                 rolePlays: data.rolePlays,
+                retakeRequestStatus: data.retakeRequestStatus,
+                retakeRequestDate: data.retakeRequestDate,
             };
             return fullUser;
         } else {
