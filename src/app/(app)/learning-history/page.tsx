@@ -178,7 +178,7 @@ const StudentView = ({ user }: { user: User }) => {
             // Fetch and add role plays
             const rolePlaysQuery = query(collection(db, `users/${user.uid}/rolePlays`), orderBy("date", "desc"));
             const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
-            const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, type: 'rolePlay', ...doc.data() }));
             fullHistory = [...fullHistory, ...rolePlays];
 
             // Sort by date, descending

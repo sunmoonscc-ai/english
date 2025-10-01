@@ -23,6 +23,7 @@ import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
+import { format } from 'date-fns';
 
 type Message = {
   role: 'user' | 'model';
@@ -92,19 +93,21 @@ export default function ReportPage() {
   };
   
   const handleDownload = async () => {
-    if (!reportRef.current) return;
+    if (!reportRef.current || !user) return;
     setIsDownloading(true);
 
     try {
       const canvas = await html2canvas(reportRef.current, { scale: 2 });
       const imgData = canvas.toDataURL('image/png');
+      const now = new Date();
+      const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${user.displayName || 'user'}_roleplay.pdf`;
       const pdf = new jsPDF({
         orientation: 'p',
         unit: 'px',
         format: [canvas.width, canvas.height],
       });
       pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-      pdf.save('report.pdf');
+      pdf.save(fileName);
     } catch (error) {
       console.error("Error generating PDF:", error);
     } finally {
@@ -114,7 +117,7 @@ export default function ReportPage() {
 
   if (isLoading) {
     return (
-      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center">
+      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
         <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
         <h1 className="text-2xl font-bold"><Translatable>Generating Your Report...</Translatable></h1>
         <p className="text-muted-foreground"><Translatable>Please wait a moment.</Translatable></p>
@@ -124,7 +127,7 @@ export default function ReportPage() {
 
   if (error) {
     return (
-      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center">
+      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
         <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
         <h1 className="text-2xl font-bold text-destructive"><Translatable>Error</Translatable></h1>
         <p className="text-muted-foreground">{error}</p>

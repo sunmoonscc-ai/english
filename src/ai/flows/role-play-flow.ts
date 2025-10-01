@@ -57,7 +57,7 @@ IMPORTANT INSTRUCTIONS:
     // Validate history to prevent errors with empty or invalid arrays.
     if (!Array.isArray(history)) {
       console.error('Invalid history provided: not an array');
-      return { response: "죄송합니다. 대화 기록에 문제가 있어 응답할 수 없습니다." };
+      return { response: "I'm sorry, I can't respond due to an issue with the conversation history." };
     }
 
     try {
@@ -82,7 +82,7 @@ IMPORTANT INSTRUCTIONS:
       // If the model returns an empty or whitespace-only response, use a fallback.
       if (!response) {
         console.error('Empty response from AI model. History:', JSON.stringify(history, null, 2));
-        return { response: "죄송합니다. 지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
+        return { response: "I'm having a little trouble responding right now. Please try again." };
       }
       
       return { response };
@@ -100,7 +100,7 @@ IMPORTANT INSTRUCTIONS:
         console.error('Error stack:', error.stack);
       }
       
-      return { response: "죄송합니다. 지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
+      return { response: "I'm sorry, I'm having trouble responding at the moment. Please try again." };
     }
   }
 );
