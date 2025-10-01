@@ -17,7 +17,7 @@ interface Request {
   id: string; // student's UID
   displayName: string;
   email: string;
-  requestDate: Timestamp;
+  requestDate?: Timestamp;
 }
 
 export default function RetakeRequestsPage() {
@@ -46,7 +46,11 @@ export default function RetakeRequestsPage() {
       } as Request));
 
       // Sort manually in the client-side
-      fetchedRequests.sort((a, b) => b.requestDate.toMillis() - a.requestDate.toMillis());
+      fetchedRequests.sort((a, b) => {
+        const dateA = a.requestDate ? a.requestDate.toMillis() : 0;
+        const dateB = b.requestDate ? b.requestDate.toMillis() : 0;
+        return dateB - dateA;
+      });
 
       setRequests(fetchedRequests);
     } catch (error) {
@@ -136,7 +140,7 @@ export default function RetakeRequestsPage() {
                     <TableRow key={request.id}>
                       <TableCell className="font-medium">{request.displayName}</TableCell>
                       <TableCell>{request.email}</TableCell>
-                      <TableCell>{request.requestDate.toDate().toLocaleString()}</TableCell>
+                      <TableCell>{request.requestDate ? request.requestDate.toDate().toLocaleString() : 'N/A'}</TableCell>
                       <TableCell className="text-right space-x-2">
                         <Button
                           size="sm"
