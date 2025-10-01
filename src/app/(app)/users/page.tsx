@@ -470,7 +470,7 @@ export default function UsersPage() {
                                   <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">
                                   Delete
                                   </AlertDialogAction>
-                              </Footer>
+                              </AlertDialogFooter>
                           </AlertDialogContent>
                       </AlertDialog>
                     </Card>
@@ -486,5 +486,3 @@ export default function UsersPage() {
     </div>
   );
 }
-
-    
