@@ -18,7 +18,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil } from 'lucide-react';
+import { Loader2, ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil, Printer } from 'lucide-react';
 import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
 
@@ -85,6 +85,10 @@ export default function ReportPage() {
   const getFeedbackForMessage = (userMessage: string) => {
     return report?.feedbackItems.find(item => item.original.toLowerCase() === userMessage.toLowerCase());
   };
+  
+  const handlePrint = () => {
+    window.print();
+  };
 
   if (isLoading) {
     return (
@@ -114,17 +118,23 @@ export default function ReportPage() {
   }
 
   return (
-    <div className="container mx-auto p-4 md:p-8">
+    <div className="container mx-auto p-4 md:p-8 print:p-0">
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between print:hidden">
             <h1 className="text-3xl font-bold tracking-tight"><Translatable>Conversation Report</Translatable></h1>
-             <Button variant="outline" onClick={() => router.back()}>
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                <Translatable>Back</Translatable>
-            </Button>
+            <div className="flex gap-2">
+                <Button variant="outline" onClick={() => router.back()}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    <Translatable>Back</Translatable>
+                </Button>
+                <Button onClick={handlePrint}>
+                    <Printer className="mr-2 h-4 w-4" />
+                    <Translatable>Print Report</Translatable>
+                </Button>
+            </div>
         </div>
 
-        <Card>
+        <Card className="print:shadow-none print:border-none">
           <CardHeader>
             <CardTitle><Translatable>Overall Feedback</Translatable></CardTitle>
             <CardDescription><Translatable>A summary of your performance in the '{conversation.scenarioTitle}' scenario.</Translatable></CardDescription>
@@ -134,7 +144,7 @@ export default function ReportPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="print:shadow-none print:border-none">
             <CardHeader>
                 <CardTitle><Translatable>Detailed Analysis</Translatable></CardTitle>
                 <CardDescription><Translatable>Here's a turn-by-turn breakdown of your conversation.</Translatable></CardDescription>

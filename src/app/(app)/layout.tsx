@@ -61,7 +61,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider>
-      <Sidebar>
+      <Sidebar className="print:hidden">
         <SidebarHeader>
           <div className="flex h-10 items-center justify-between">
             <div className="group-data-[collapsible=icon]:hidden">
