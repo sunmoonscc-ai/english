@@ -29,7 +29,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { useLoading } from "@/hooks/use-loading";
+import { useState } from "react";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -53,7 +53,7 @@ const formSchema = z.object({
 export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { withLoading, isLoading: isSubmitting } = useLoading();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -66,41 +66,42 @@ export default function SignupPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    const signupAction = async () => {
-        const userCredential = await createUserWithEmailAndPassword(
-            auth,
-            values.email,
-            values.password
-        );
-        const user = userCredential.user;
+    setIsSubmitting(true);
+    try {
+      const userCredential = await createUserWithEmailAndPassword(
+          auth,
+          values.email,
+          values.password
+      );
+      const user = userCredential.user;
 
-        await updateProfile(user, {
-            displayName: values.name,
-        });
+      await updateProfile(user, {
+          displayName: values.name,
+      });
 
-        await setDoc(doc(db, "users", user.uid), {
-            uid: user.uid,
-            displayName: values.name,
-            email: values.email,
-            job: values.job,
-            createdAt: Timestamp.now(),
-            retakeRequestStatus: 'none',
-        });
-    };
+      await setDoc(doc(db, "users", user.uid), {
+          uid: user.uid,
+          displayName: values.name,
+          email: values.email,
+          job: values.job,
+          createdAt: Timestamp.now(),
+          retakeRequestStatus: 'none',
+      });
+      
+      toast({
+          title: "Signup Successful",
+          description: "Your account has been created.",
+      });
+      router.push("/dashboard");
 
-    await withLoading(signupAction, "Creating account...").then(() => {
-        toast({
-            title: "Signup Successful",
-            description: "Your account has been created.",
-        });
-        router.push("/dashboard");
-    }).catch((error: any) => {
+    } catch(error: any) {
         toast({
             variant: "destructive",
             title: "Signup Failed",
             description: error.message || "An unexpected error occurred.",
         });
-    });
+        setIsSubmitting(false);
+    }
   }
 
   return (

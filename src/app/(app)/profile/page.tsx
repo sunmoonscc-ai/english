@@ -19,10 +19,9 @@ import { useToast } from "@/hooks/use-toast";
 import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useLoading } from "@/hooks/use-loading";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -42,7 +41,7 @@ const passwordFormSchema = z.object({
 export default function ProfilePage() {
   const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
-  const { withLoading, isLoading: isSubmitting } = useLoading();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -76,8 +75,9 @@ export default function ProfilePage() {
       toast({ variant: "destructive", title: "Error", description: "You are not logged in." });
       return;
     }
-
-    const updateAction = async () => {
+    
+    setIsSubmitting(true);
+    try {
       await updateProfile(user, { displayName: values.name });
       
       const userDocRef = doc(db, "users", user.uid);
@@ -86,21 +86,20 @@ export default function ProfilePage() {
       }, { merge: true });
 
       await reloadUser();
-    };
-
-    await withLoading(updateAction, "Saving profile...").then(() => {
-        toast({
-            title: "Profile Updated",
-            description: "Your profile has been updated successfully.",
-        });
-    }).catch(error => {
-        console.error("Profile update failed:", error);
-        toast({
-            variant: "destructive",
-            title: "Update Failed",
-            description: "Could not update your profile. Please try again.",
-        });
-    });
+      toast({
+        title: "Profile Updated",
+        description: "Your profile has been updated successfully.",
+      });
+    } catch(error) {
+      console.error("Profile update failed:", error);
+      toast({
+          variant: "destructive",
+          title: "Update Failed",
+          description: "Could not update your profile. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   async function onPasswordSubmit(values: z.infer<typeof passwordFormSchema>) {
@@ -109,25 +108,25 @@ export default function ProfilePage() {
       return;
     }
 
-    const passwordAction = async () => {
-        const credential = EmailAuthProvider.credential(user.email!, values.currentPassword);
-        await reauthenticateWithCredential(user, credential);
-        await updatePassword(user, values.newPassword);
-    };
-
-    await withLoading(passwordAction, "Changing password...").then(() => {
-        toast({
-            title: "Password Updated",
-            description: "Your password has been changed successfully.",
-        });
-        passwordForm.reset();
-    }).catch(error => {
-        toast({
-            variant: "destructive",
-            title: "Password Change Failed",
-            description: "Could not change your password. Please check your current password and try again.",
-        });
-    });
+    setIsSubmitting(true);
+    try {
+      const credential = EmailAuthProvider.credential(user.email!, values.currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, values.newPassword);
+      toast({
+          title: "Password Updated",
+          description: "Your password has been changed successfully.",
+      });
+      passwordForm.reset();
+    } catch(error) {
+      toast({
+          variant: "destructive",
+          title: "Password Change Failed",
+          description: "Could not change your password. Please check your current password and try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   if (loading) {

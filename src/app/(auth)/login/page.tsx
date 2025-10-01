@@ -27,7 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Loader2 } from "lucide-react";
-import { useLoading } from "@/hooks/use-loading";
+import { useState } from "react";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -41,7 +41,7 @@ const formSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { withLoading, isLoading: isSubmitting } = useLoading();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -52,23 +52,22 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    const loginAction = async () => {
-        await signInWithEmailAndPassword(auth, values.email, values.password);
-    };
-
-    await withLoading(loginAction, "Logging in...").then(() => {
-        toast({
-            title: "Login Successful",
-            description: "Welcome back!",
-        });
-        router.push("/dashboard");
-    }).catch(error => {
-        toast({
-            variant: "destructive",
-            title: "Login Failed",
-            description: "Please check your email and password.",
-        });
-    });
+    setIsSubmitting(true);
+    try {
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+      toast({
+          title: "Login Successful",
+          description: "Welcome back!",
+      });
+      router.push("/dashboard");
+    } catch (error) {
+      toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: "Please check your email and password.",
+      });
+      setIsSubmitting(false);
+    }
   }
 
   return (

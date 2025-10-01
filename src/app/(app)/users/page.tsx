@@ -45,7 +45,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from '@/lib/utils';
 import React from 'react';
-import { useLoading } from '@/hooks/use-loading';
 
 interface AppUser {
   uid: string;
@@ -71,12 +70,12 @@ const formatDate = (date: any) => {
 export default function UsersPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const { withLoading } = useLoading();
   const [users, setUsers] = useState<AppUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
 
@@ -109,84 +108,89 @@ export default function UsersPage() {
     }
     fetchUsers();
   }, [user, loading, router, isAdmin, fetchUsers]);
+
+  const withActionLoading = async (action: string, fn: () => Promise<void>) => {
+    setActionLoading(prev => ({...prev, [action]: true}));
+    try {
+      await fn();
+    } finally {
+      setActionLoading(prev => ({...prev, [action]: false}));
+    }
+  }
   
   const handleApprove = async (studentId: string) => {
-    const action = async () => {
-      const studentDocRef = doc(db, "users", studentId);
-      await updateDoc(studentDocRef, {
-        retakeRequestStatus: 'approved',
-        level: deleteField(),
-        levelTest: deleteField(),
-      });
-      await fetchUsers();
-    };
-
-    await withLoading(action, 'Approving request...').then(() => {
-      toast({ title: "Success", description: "Retake request approved. The student can now retake the test." });
-    }).catch(error => {
-      console.error("Error approving request:", error);
-      toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
+    await withActionLoading(`approve-${studentId}`, async () => {
+      try {
+        const studentDocRef = doc(db, "users", studentId);
+        await updateDoc(studentDocRef, {
+          retakeRequestStatus: 'approved',
+          level: deleteField(),
+          levelTest: deleteField(),
+        });
+        await fetchUsers();
+        toast({ title: "Success", description: "Retake request approved. The student can now retake the test." });
+      } catch(error) {
+        console.error("Error approving request:", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
+      }
     });
   };
 
   const handleDecline = async (studentId: string) => {
-    const action = async () => {
-      const studentDocRef = doc(db, "users", studentId);
-      await updateDoc(studentDocRef, {
-        retakeRequestStatus: 'declined',
-      });
-      await fetchUsers();
-    };
-    
-    await withLoading(action, 'Declining request...').then(() => {
+    await withActionLoading(`decline-${studentId}`, async () => {
+      try {
+        const studentDocRef = doc(db, "users", studentId);
+        await updateDoc(studentDocRef, {
+          retakeRequestStatus: 'declined',
+        });
+        await fetchUsers();
         toast({ title: "Success", description: "Retake request has been declined." });
-    }).catch(error => {
+      } catch (error) {
         console.error("Error declining request:", error);
         toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
+      }
     });
   };
 
   const handleResetPassword = async (targetUser: AppUser) => {
-    const action = async () => {
-      const result = await resetUserPassword({ uid: targetUser.uid, email: targetUser.email });
-      if (!result.success) {
-        throw new Error(result.message);
-      }
-    };
-    
-    await withLoading(action, `Resetting password for ${targetUser.displayName}...`).then(() => {
+    await withActionLoading(`reset-${targetUser.uid}`, async () => {
+      try {
+        const result = await resetUserPassword({ uid: targetUser.uid, email: targetUser.email });
+        if (!result.success) {
+          throw new Error(result.message);
+        }
         toast({
           title: 'Password Reset',
           description: `${targetUser.displayName}'s password has been reset to their email address.`,
         });
-    }).catch(error => {
+      } catch(error) {
         console.error('Error resetting password:', error);
         toast({
             variant: 'destructive',
             title: 'Error',
             description: `Could not reset password for ${targetUser.displayName}.`,
         });
+      }
     });
   };
 
   const handleDeleteUser = async (uid: string) => {
-    const action = async () => {
-        const result = await deleteUserInServer({ uid });
-        if (result.success) {
-            await fetchUsers();
-        } else {
-            throw new Error(result.message);
-        }
-    };
-
-    await withLoading(action, 'Deleting user...').then(() => {
-        toast({
-            title: "User Deleted",
-            description: "The user has been successfully deleted.",
-        });
-    }).catch(error => {
-        console.error("Error deleting user:", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
+    await withActionLoading(`delete-${uid}`, async () => {
+      try {
+          const result = await deleteUserInServer({ uid });
+          if (result.success) {
+              await fetchUsers();
+              toast({
+                  title: "User Deleted",
+                  description: "The user has been successfully deleted.",
+              });
+          } else {
+              throw new Error(result.message);
+          }
+      } catch (error) {
+          console.error("Error deleting user:", error);
+          toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
+      }
     });
   };
 
@@ -315,18 +319,26 @@ export default function UsersPage() {
                                               {getStatusBadge(u.retakeRequestStatus)}
                                               <span>{formatDate(u.retakeRequestDate)}</span>
                                           </div>
-                                          <Button size="sm" onClick={() => handleApprove(u.uid)} className="bg-green-600 hover:bg-green-700 text-white">Approve</Button>
-                                          <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid)}>Decline</Button>
+                                          <Button size="sm" onClick={() => handleApprove(u.uid)} disabled={actionLoading[`approve-${u.uid}`]} className="bg-green-600 hover:bg-green-700 text-white">
+                                            {actionLoading[`approve-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            Approve
+                                          </Button>
+                                          <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid)} disabled={actionLoading[`decline-${u.uid}`]}>
+                                            {actionLoading[`decline-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            Decline
+                                          </Button>
                                       </>
                                   ) : (
                                       <>
-                                          <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)}>
-                                              <KeyRound className="mr-2 h-4 w-4" /> Reset Password
+                                          <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
+                                              {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
+                                              Reset Password
                                           </Button>
                                           <AlertDialog>
                                               <AlertDialogTrigger asChild>
-                                                  <Button size="sm" variant="destructive" disabled={u.uid === user.uid}>
-                                                      <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                                  <Button size="sm" variant="destructive" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
+                                                      {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
+                                                      Delete
                                                   </Button>
                                               </AlertDialogTrigger>
                                               <AlertDialogContent>
@@ -377,14 +389,14 @@ export default function UsersPage() {
                              <DropdownMenuContent align="end">
                               {u.retakeRequestStatus === 'pending' ? (
                                 <>
-                                  <DropdownMenuItem onClick={() => handleApprove(u.uid)} className="text-green-600 focus:text-green-700">Approve Request</DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleDecline(u.uid)} className="text-red-600 focus:text-red-700">Decline Request</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleApprove(u.uid)} disabled={actionLoading[`approve-${u.uid}`]} className="text-green-600 focus:text-green-700">Approve Request</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleDecline(u.uid)} disabled={actionLoading[`decline-${u.uid}`]} className="text-red-600 focus:text-red-700">Decline Request</DropdownMenuItem>
                                 </>
                               ) : (
                                 <>
-                                  <DropdownMenuItem onClick={() => handleResetPassword(u)}>Reset Password</DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>Reset Password</DropdownMenuItem>
                                   <AlertDialogTrigger asChild>
-                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} disabled={u.uid === user.uid} className="text-red-600 focus:text-red-700">Delete User</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={(e) => e.preventDefault()} disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]} className="text-red-600 focus:text-red-700">Delete User</DropdownMenuItem>
                                   </AlertDialogTrigger>
                                 </>
                               )}

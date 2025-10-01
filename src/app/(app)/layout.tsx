@@ -51,22 +51,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
-  const allNavItems = [
-    // Common items
-    { href: "/dashboard", icon: Home, label: "Dashboard", adminOnly: false, userOnly: true },
-    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", adminOnly: false, userOnly: true },
-    { href: "/learning", icon: BookOpen, label: "Learning", adminOnly: false, userOnly: true },
-    { href: "/learning-history", icon: History, label: "Learning History", adminOnly: false, userOnly: true },
-    // Admin items
-    { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", adminOnly: true, userOnly: false, separator: true },
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", adminOnly: true, userOnly: false },
-    { href: "/users", icon: Users, label: "Users", adminOnly: true, userOnly: false },
+  const navItems = [
+    // Common items for authenticated users
+    { href: "/dashboard", icon: Home, label: "Dashboard" },
+    { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
+    { href: "/learning", icon: BookOpen, label: "Learning" },
+    { href: "/learning-history", icon: History, label: "Learning History" },
   ];
 
-  const visibleNavItems = allNavItems.filter(item => {
-      if (isAdmin) return item.adminOnly || !item.userOnly;
-      return !item.adminOnly;
-  });
+  const adminNavItems = [
+    // Admin-only items
+    { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", separator: true },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Questions" },
+    { href: "/users", icon: Users, label: "Users" },
+  ];
+
+  const visibleNavItems = isAdmin ? [...navItems, ...adminNavItems] : navItems;
+
 
   return (
     <SidebarProvider>
