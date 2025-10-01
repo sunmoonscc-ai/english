@@ -20,6 +20,7 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 export interface Question {
   id: string;
@@ -156,7 +157,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -175,7 +176,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
         <div className="flex justify-between items-center mb-2">
             <CardTitle><Translatable>Level Test</Translatable></CardTitle>
             <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeProgressColor().replace('bg-','text-'))}>
-                <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 1 })}/>
+                <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
@@ -237,7 +238,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const router = useRouter();
     const { toast } = useToast();
 
-    const { level, levelTest, retakeRequestStatus } = user;
+    const { level, levelTest, retakeRequestStatus, displayName } = user;
     const { answers, score } = levelTest || {};
 
     if (!level || !levelTest || !answers) {
@@ -260,13 +261,17 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
         try {
             const canvas = await html2canvas(reportRef.current, { scale: 2 });
             const imgData = canvas.toDataURL('image/png');
+            
+            const now = new Date();
+            const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${displayName || 'user'}.pdf`;
+
             const pdf = new jsPDF({
                 orientation: 'p',
                 unit: 'px',
                 format: [canvas.width, canvas.height],
             });
             pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-            pdf.save('level-test-report.pdf');
+            pdf.save(fileName);
         } catch (error) {
             console.error("Error generating PDF:", error);
         } finally {
