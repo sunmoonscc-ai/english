@@ -30,6 +30,7 @@ import { auth, db } from "@/lib/firebase";
 import { doc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import Loading from "@/app/(app)/loading";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -93,6 +94,10 @@ export default function SignupPage() {
         description: error.message || "An unexpected error occurred.",
       });
     }
+  }
+
+  if (isSubmitting) {
+    return <Loading />;
   }
 
   return (

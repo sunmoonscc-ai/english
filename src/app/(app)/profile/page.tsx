@@ -22,6 +22,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
 import { doc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { Translatable } from "@/components/translatable";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -138,12 +139,12 @@ export default function ProfilePage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="max-w-2xl mx-auto space-y-8">
-        <h1 className="text-3xl font-bold tracking-tight">Profile</h1>
+        <h1 className="text-3xl font-bold tracking-tight"><Translatable>Profile</Translatable></h1>
         <Card>
           <CardHeader>
-            <CardTitle>Personal Information</CardTitle>
+            <CardTitle><Translatable>Personal Information</Translatable></CardTitle>
             <CardDescription>
-              Update your personal details here.
+              <Translatable>Update your personal details here.</Translatable>
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -154,7 +155,7 @@ export default function ProfilePage() {
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Name</FormLabel>
+                      <FormLabel><Translatable>Name</Translatable></FormLabel>
                       <FormControl>
                         <Input placeholder="Your name" {...field} />
                       </FormControl>
@@ -167,7 +168,7 @@ export default function ProfilePage() {
                   name="email"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Email</FormLabel>
+                      <FormLabel><Translatable>Email</Translatable></FormLabel>
                       <FormControl>
                         <Input disabled {...field} />
                       </FormControl>
@@ -177,7 +178,9 @@ export default function ProfilePage() {
                 />
                 <Button type="submit" disabled={isProfileSubmitting}>
                   {isProfileSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Save Changes
+                  <Translatable>
+                    {isProfileSubmitting ? "Saving..." : "Save Changes"}
+                  </Translatable>
                 </Button>
               </form>
             </Form>
@@ -186,9 +189,9 @@ export default function ProfilePage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Password</CardTitle>
+            <CardTitle><Translatable>Password</Translatable></CardTitle>
             <CardDescription>
-              Change your password here.
+              <Translatable>Change your password here.</Translatable>
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -199,7 +202,7 @@ export default function ProfilePage() {
                   name="currentPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Current Password</FormLabel>
+                      <FormLabel><Translatable>Current Password</Translatable></FormLabel>
                       <FormControl>
                         <Input type="password" placeholder="••••••••" {...field} />
                       </FormControl>
@@ -212,7 +215,7 @@ export default function ProfilePage() {
                   name="newPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>New Password</FormLabel>
+                      <FormLabel><Translatable>New Password</Translatable></FormLabel>
                       <FormControl>
                         <Input type="password" placeholder="••••••••" {...field} />
                       </FormControl>
@@ -225,7 +228,7 @@ export default function ProfilePage() {
                   name="confirmPassword"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Confirm New Password</FormLabel>
+                      <FormLabel><Translatable>Confirm New Password</Translatable></FormLabel>
                       <FormControl>
                         <Input type="password" placeholder="••••••••" {...field} />
                       </FormControl>
@@ -235,7 +238,9 @@ export default function ProfilePage() {
                 />
                 <Button type="submit" disabled={isPasswordSubmitting}>
                   {isPasswordSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Change Password
+                   <Translatable>
+                    {isPasswordSubmitting ? "Saving..." : "Change Password"}
+                  </Translatable>
                 </Button>
               </form>
             </Form>

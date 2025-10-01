@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { Loader2 } from "lucide-react";
+import Loading from "@/app/(app)/loading";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -65,6 +66,10 @@ export default function LoginPage() {
         description: "Please check your email and password.",
       });
     }
+  }
+
+  if (isSubmitting) {
+    return <Loading />;
   }
 
   return (
