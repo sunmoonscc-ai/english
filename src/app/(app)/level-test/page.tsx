@@ -22,6 +22,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Translatable } from '@/components/translatable';
 
@@ -63,20 +64,18 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
     if (isSubmitting) return;
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
-  
+
+    let score = 0;
+    questions.forEach(q => {
+      const userAnswer = answers[q.id];
+      if (userAnswer && userAnswer.trim() === q.answer.trim()) {
+        score++;
+      }
+    });
+
+    const level = getLevelFromScore(score, questions.length);
+
     try {
-      let score = 0;
-      questions.forEach(q => {
-        const userAnswer = answers[q.id];
-        if (userAnswer) {
-          if (userAnswer.trim() === q.answer.trim()) {
-            score++;
-          }
-        }
-      });
-  
-      const level = getLevelFromScore(score, questions.length);
-  
       if (user) {
         const userDocRef = doc(db, "users", user.uid);
         await setDoc(userDocRef, {
@@ -89,9 +88,10 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         }, { merge: true });
       }
       
+      // Pass the results to the parent component
       onTestComplete({ answers, score, level });
       await reloadUser();
-  
+
     } catch (error) {
       console.error("Level test submission failed:", error);
       toast({
@@ -99,10 +99,9 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         title: "An error occurred",
         description: "Failed to submit your test. Please try again.",
       });
-      setIsSubmitting(false);
+      setIsSubmitting(false); // Re-enable submission on error
     }
   }, [isSubmitting, questions, answers, user, onTestComplete, reloadUser, toast]);
-  
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -132,7 +131,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
