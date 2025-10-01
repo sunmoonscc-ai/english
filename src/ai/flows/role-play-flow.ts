@@ -1,6 +1,5 @@
 
 'use server';
-
 /**
  * @fileOverview This file defines a Genkit flow for continuing a role-playing conversation.
  *
@@ -8,10 +7,9 @@
  * - RolePlayInput - The input type for the continueConversation function.
  * - RolePlayOutput - The return type for the continueConversation function.
  */
-
-import {ai} from '@/ai/genkit';
-import {Message} from 'genkit';
-import {z} from 'zod';
+import { ai } from '@/ai/genkit';
+import { Message } from 'genkit';
+import { z } from 'zod';
 
 // This defines the structure for a single message in the history.
 const HistoryMessageSchema = z.object({
@@ -23,11 +21,13 @@ const RolePlayInputSchema = z.object({
   scenarioPrompt: z.string().describe("The initial prompt defining the AI's role and the situation."),
   history: z.array(HistoryMessageSchema).describe("The conversation history between the user and the model."),
 });
+
 export type RolePlayInput = z.infer<typeof RolePlayInputSchema>;
 
 const RolePlayOutputSchema = z.object({
   response: z.string().describe("The AI's next response in the conversation."),
 });
+
 export type RolePlayOutput = z.infer<typeof RolePlayOutputSchema>;
 
 export async function continueConversation(
@@ -43,7 +43,8 @@ const rolePlayFlow = ai.defineFlow(
     outputSchema: RolePlayOutputSchema,
   },
   async ({ scenarioPrompt, history }) => {
-
+    
+    // The system prompt sets the character and ground rules for the AI.
     const systemInstruction = `${scenarioPrompt}
 
 IMPORTANT INSTRUCTIONS:
@@ -53,15 +54,17 @@ IMPORTANT INSTRUCTIONS:
 - Do not break character or add any commentary outside of the role-play.
 - Respond in the same language the user is using.`;
 
-    const fullHistory: Message[] = [
-        ...history
-    ];
+    // Validate history to prevent errors with empty or invalid arrays.
+    if (!Array.isArray(history)) {
+      console.error('Invalid history provided: not an array');
+      return { response: "죄송합니다. 대화 기록에 문제가 있어 응답할 수 없습니다." };
+    }
 
     try {
       const { text } = await ai.generate({
         model: 'googleai/gemini-1.5-flash',
         system: systemInstruction,
-        messages: fullHistory,
+        messages: history, // Pass the already-formatted history directly.
         config: {
           temperature: 0.9,
           maxOutputTokens: 150,
@@ -69,24 +72,29 @@ IMPORTANT INSTRUCTIONS:
       });
       
       const response = text?.trim();
-
-      // If the model returns an empty response, use a fallback.
+      
+      // If the model returns an empty or whitespace-only response, use a fallback.
       if (!response) {
-        console.error('Empty response from AI model. History:', JSON.stringify(fullHistory, null, 2));
-        return { response: "I'm having trouble responding right now. Please try again." };
+        console.error('Empty response from AI model. History:', JSON.stringify(history, null, 2));
+        return { response: "죄송합니다. 지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
       }
-
+      
       return { response };
 
     } catch (error) {
       console.error('Error in rolePlayFlow:', error);
-      console.error('Input data:', { scenarioPrompt, historyLength: history.length, lastMessage: history.at(-1) });
+      console.error('Input data:', { 
+        scenarioPrompt, 
+        historyLength: history.length, 
+        lastMessage: history.at(-1) 
+      });
       
       if (error instanceof Error) {
         console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
       }
       
-      return { response: "I'm having trouble responding right now. Please try again." };
+      return { response: "죄송합니다. 지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
     }
   }
 );

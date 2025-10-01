@@ -205,10 +205,14 @@ export default function RolePlayingPage() {
             if (result.response) {
                 const modelMessage: Message = { role: 'model', content: result.response };
                 dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: modelMessage });
+            } else {
+                // This case handles when the AI returns an empty but valid response.
+                const errorMessage: Message = { role: 'model', content: "죄송합니다. 지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
+                dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: errorMessage });
             }
         } catch (error) {
             console.error('Error during AI turn:', error);
-            const errorMessage: Message = { role: 'model', content: 'Sorry, I encountered an error and cannot respond.' };
+            const errorMessage: Message = { role: 'model', content: "죄송합니다. 지금 응답하는 데 문제가 있습니다. 다시 시도해주세요." };
             dispatch({ type: 'ADD_MODEL_MESSAGE_AND_END_LOADING', payload: errorMessage });
         }
     };
