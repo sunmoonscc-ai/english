@@ -16,7 +16,7 @@ import { Loader2, CheckCircle2, XCircle, Trash2, ArrowLeft, BookOpenCheck, Penci
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { doc, setDoc, collection, query, getDocs, deleteField, orderBy, Timestamp } from "firebase/firestore";
+import { doc, setDoc, collection, query, getDocs, deleteField, orderBy, Timestamp, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from "@/components/translatable";
