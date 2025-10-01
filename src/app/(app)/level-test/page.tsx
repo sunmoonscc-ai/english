@@ -12,14 +12,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { Badge } from '@/components/ui/badge';
 
 export interface Question {
   id: string;
@@ -32,15 +31,43 @@ export interface Question {
   order: number;
 }
 
-const TestTaker = ({ questions, onTestComplete, user }: {
+const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
+    return (
+        <Card className="text-center">
+            <CardHeader>
+                <Timer className="mx-auto h-16 w-16 text-primary" />
+                <CardTitle className="text-3xl"><Translatable>Level Test</Translatable></CardTitle>
+                <CardDescription><Translatable>You are about to start the English level test.</Translatable></CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <p className="text-lg">
+                    <Translatable>
+                        The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{timeLimit}</span> seconds to complete it.
+                    </Translatable>
+                </p>
+                <p className="text-muted-foreground"><Translatable>Please press the button below when you are ready.</Translatable></p>
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+                <Button onClick={onStartTest} size="lg">
+                    <Translatable>Start Test</Translatable>
+                </Button>
+            </CardFooter>
+        </Card>
+    );
+};
+
+const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   questions: Question[];
   onTestComplete: (result: { answers: Record<string, string>; score: number; level: string; }) => void;
   user: User;
+  timeLimit: number;
 }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const getLevelFromScore = (score: number, total: number): string => {
     if (total === 0) return 'A1';
@@ -50,10 +77,11 @@ const TestTaker = ({ questions, onTestComplete, user }: {
     if (percentage < 80) return 'B1';
     return 'B2';
   };
-
-  const handleSubmit = async () => {
+  
+  const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
     setIsSubmitting(true);
+    if (timerRef.current) clearInterval(timerRef.current);
 
     let score = 0;
     questions.forEach(q => {
@@ -92,7 +120,28 @@ const TestTaker = ({ questions, onTestComplete, user }: {
     } finally {
         setIsSubmitting(false);
     }
-  };
+  }, [isSubmitting, questions, answers, user, onTestComplete, toast]);
+
+  useEffect(() => {
+    timerRef.current = setInterval(() => {
+      setTimeLeft(prevTime => {
+        if (prevTime <= 1) {
+          if(timerRef.current) clearInterval(timerRef.current);
+          toast({
+            title: "Time's Up!",
+            description: "Submitting your test automatically."
+          });
+          handleSubmit();
+          return 0;
+        }
+        return prevTime - 1;
+      });
+    }, 1000);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [handleSubmit, toast]);
 
   const handleAnswerChange = (questionId: string, answer: string) => {
     setAnswers(prev => ({ ...prev, [questionId]: answer }));
@@ -112,14 +161,22 @@ const TestTaker = ({ questions, onTestComplete, user }: {
 
   const currentQuestion = questions[currentQuestionIndex];
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
+  
+  const timeProgress = (timeLeft / timeLimit) * 100;
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle><Translatable>Level Test</Translatable></CardTitle>
-        <Progress value={progress} className="mt-2" />
-        <CardDescription>
-          Question {currentQuestionIndex + 1} of {questions.length}
+        <div className="flex justify-between items-center mb-2">
+            <CardTitle><Translatable>Level Test</Translatable></CardTitle>
+            <div className="flex items-center gap-2 font-bold text-lg">
+                <Timer className="h-5 w-5"/>
+                <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
+            </div>
+        </div>
+        <Progress value={timeProgress} className="h-2" />
+        <CardDescription className="mt-2">
+          <Translatable>Question</Translatable> {currentQuestionIndex + 1} <Translatable>of</Translatable> {questions.length}
         </CardDescription>
       </CardHeader>
       <CardContent className="min-h-[300px]">
@@ -153,14 +210,14 @@ const TestTaker = ({ questions, onTestComplete, user }: {
       </CardContent>
       <CardFooter className="flex justify-between">
         <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
-          Previous
+          <Translatable>Previous</Translatable>
         </Button>
         {currentQuestionIndex < questions.length - 1 ? (
-          <Button onClick={handleNext}>Next</Button>
+          <Button onClick={handleNext}><Translatable>Next</Translatable></Button>
         ) : (
           <Button onClick={handleSubmit} disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Submit
+            <Translatable>Submit</Translatable>
           </Button>
         )}
       </CardFooter>
@@ -168,7 +225,7 @@ const TestTaker = ({ questions, onTestComplete, user }: {
   );
 };
 
-const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions: Question[], onRetake?: () => void }) => {
+const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, questions: Question[], onRetakeRequest?: () => void }) => {
     const reportRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [isRequesting, setIsRequesting] = useState(false);
@@ -188,9 +245,6 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
                 <CardContent>
                     <p><Translatable>Could not find your test results. Please try taking the test again.</Translatable></p>
                 </CardContent>
-                 {onRetake && <CardFooter className="flex justify-center">
-                    <Button onClick={onRetake}><Translatable>Take the Test</Translatable></Button>
-                </CardFooter>}
             </Card>
         );
     }
@@ -199,14 +253,15 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
         if (!reportRef.current) return;
         setIsDownloading(true);
         try {
-            const canvas = await html2canvas(reportRef.current, { scale: 2, backgroundColor: null });
-            const doc = new jsPDF({
+            const canvas = await html2canvas(reportRef.current, { scale: 2 });
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
                 orientation: 'p',
                 unit: 'px',
                 format: [canvas.width, canvas.height],
             });
-            doc.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, canvas.width, canvas.height);
-            doc.save('level-test-report.pdf');
+            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+            pdf.save('level-test-report.pdf');
         } catch (error) {
             console.error("Error generating PDF:", error);
         } finally {
@@ -215,25 +270,20 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
     };
     
     const getOptionText = (question: Question, optionId: string) => {
-        if (!optionId || !question.options) return optionId; // For short answers or if something is wrong
+        if (!optionId || !question.options || question.type === 'short-answer') return optionId;
         const option = question.options.find(opt => opt.id === optionId);
         return option ? `(${option.id}) ${option.text}` : 'N/A';
     };
 
     const handleRetakeRequest = async () => {
-      if (!onRetake) return;
+      if (!onRetakeRequest) return;
       setIsRequesting(true);
       try {
-        const userDocRef = doc(db, "users", user.uid);
-        await updateDoc(userDocRef, {
-          retakeRequestStatus: 'pending',
-          retakeRequestDate: Timestamp.now(),
-        });
+        await onRetakeRequest();
         toast({
           title: "Request Sent",
           description: "Your request to retake the test has been sent to the administrator."
         });
-        onRetake(); // This will now trigger a state refresh in the parent
       } catch (error) {
         toast({
           variant: "destructive",
@@ -247,7 +297,7 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
     };
 
     const renderFooter = () => {
-      if (!onRetake) return null;
+      if (!onRetakeRequest) return null;
 
       switch(retakeRequestStatus) {
         case 'pending':
@@ -343,6 +393,7 @@ const TestResultViewer = ({ user, questions, onRetake }: { user: User, questions
     );
 };
 
+const TIME_LIMIT_SECONDS = 60;
 
 export default function LevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
@@ -350,13 +401,11 @@ export default function LevelTestPage() {
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isLoadingQuestions, setIsLoadingQuestions] = useState(true);
-  const [view, setView] = useState<'loading' | 'testing' | 'results' | 'no_questions'>('loading');
+  const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
   const [targetUser, setTargetUser] = useState<User | null>(null);
   const { toast } = useToast();
   
   const studentId = searchParams.get('studentId');
-  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
-
 
   const fetchQuestions = useCallback(async () => {
     setIsLoadingQuestions(true);
@@ -373,46 +422,52 @@ export default function LevelTestPage() {
         setIsLoadingQuestions(false);
     }
   }, [toast]);
-
+  
   const determineView = useCallback(async (currentUser: User) => {
+    const userForView = studentId ? (await getDoc(doc(db, "users", studentId))).data() as User : currentUser;
+    
+    if (!userForView) {
+        toast({ variant: 'destructive', title: 'Error', description: 'User not found.' });
+        router.push('/dashboard');
+        return;
+    }
+    setTargetUser(userForView);
+
     const fetchedQuestions = await fetchQuestions();
     if (fetchedQuestions.length === 0) {
         setView('no_questions');
         return;
     }
 
-    if (studentId) { // Teacher viewing a student report
-        const userDoc = await getDoc(doc(db, "users", studentId));
-        if (userDoc.exists()) {
-            setTargetUser({ uid: userDoc.id, ...userDoc.data() } as User);
-        } else {
-            toast({ variant: "destructive", title: "Error", description: "Student not found." });
-            router.push('/learning-history');
-        }
-    } else { // Student's own view
-        setTargetUser(currentUser);
-    }
-
-    const userForView = studentId ? targetUser : currentUser;
-
-    if (userForView?.levelTest && userForView?.retakeRequestStatus !== 'approved') {
+    if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
         setView('results');
     } else {
-        setView('testing');
+        setView('intro');
     }
-  }, [fetchQuestions, studentId, targetUser, toast, router]);
-  
+  }, [fetchQuestions, studentId, toast, router]);
+
   useEffect(() => {
     if (loading || !user) return;
     determineView(user);
   }, [user, loading, determineView]);
 
-  const handleTestOrRetake = useCallback(async () => {
+  const handleTestComplete = useCallback(async () => {
+    setView('loading');
     await reloadUser();
-    // The useEffect will re-run and determine the correct view.
+    // The useEffect will re-run with the updated user data and determine the view.
   }, [reloadUser]);
-  
-  if (view === 'loading' || isLoadingQuestions || !targetUser) {
+
+  const handleRetakeRequest = useCallback(async () => {
+      if (!user?.uid) return;
+      const userDocRef = doc(db, "users", user.uid);
+      await updateDoc(userDocRef, {
+        retakeRequestStatus: 'pending',
+        retakeRequestDate: Timestamp.now(),
+      });
+      await reloadUser();
+  }, [user, reloadUser]);
+
+  if (view === 'loading' || isLoadingQuestions || !user) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -435,15 +490,34 @@ export default function LevelTestPage() {
             </Card>
         )}
 
-        {view === 'testing' && (
-            <TestTaker questions={questions} onTestComplete={handleTestOrRetake} user={targetUser} />
+        {view === 'intro' && (
+            <TestIntroduction
+                onStartTest={() => setView('testing')}
+                totalQuestions={questions.length}
+                timeLimit={TIME_LIMIT_SECONDS}
+            />
         )}
 
-        {view === 'results' && (
-            <TestResultViewer user={targetUser} questions={questions} onRetake={handleTestOrRetake} />
+        {view === 'testing' && (
+            <TestTaker 
+                questions={questions} 
+                onTestComplete={handleTestComplete} 
+                user={user} 
+                timeLimit={TIME_LIMIT_SECONDS}
+            />
+        )}
+
+        {view === 'results' && targetUser && (
+            <TestResultViewer 
+                user={targetUser} 
+                questions={questions} 
+                onRetakeRequest={studentId ? undefined : handleRetakeRequest}
+            />
         )}
 
       </div>
     </div>
   );
 }
+
+    
