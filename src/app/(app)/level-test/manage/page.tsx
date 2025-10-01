@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query, writeBatch } from 'firebase/firestore';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
@@ -52,7 +52,7 @@ const questionFormSchema = z.object({
   type: z.enum(['multiple-choice', 'short-answer']),
   options: z.array(z.object({
     id: z.string(),
-    text: z.string(),
+    text: z.string().min(1, 'Option text cannot be empty.'),
   })).optional(),
   answer: z.string().min(1, 'An answer must be provided.'),
   explanation: z.string().min(1, 'Explanation is required.'),
@@ -63,7 +63,7 @@ const questionFormSchema = z.object({
     }
     return true;
 }, {
-    message: 'For multiple-choice questions, 4 options are required.',
+    message: 'For multiple-choice questions, 4 options are required and cannot be empty.',
     path: ['options'],
 });
 
@@ -112,18 +112,29 @@ const QuestionForm = ({
         },
   });
   
-  const { fields } = useFieldArray({
+  const { fields, replace } = useFieldArray({
     control: form.control,
     name: "options",
   });
 
   const questionType = form.watch('type');
 
+  useEffect(() => {
+    if (question?.type === 'multiple-choice' && question.options) {
+      replace(question.options);
+    } else {
+       replace([
+        { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' }
+      ]);
+    }
+  }, [question, questionType, replace]);
+  
+
   const handleGenerateExplanation = async () => {
     setIsAiLoading(true);
-    const { passage, text, options, answer } = form.getValues();
+    const values = form.getValues();
 
-    if (!text || !answer) {
+    if (!values.text || !values.answer) {
         toast({
             variant: "destructive",
             title: "Error",
@@ -135,10 +146,10 @@ const QuestionForm = ({
 
     try {
         const result = await generateExplanation({
-            passage: passage,
-            questionText: text,
-            options: questionType === 'multiple-choice' ? options : undefined,
-            answer: answer
+            passage: values.passage,
+            questionText: values.text,
+            options: values.type === 'multiple-choice' ? values.options : undefined,
+            answer: values.answer
         });
         form.setValue('explanation', result.explanation, { shouldValidate: true });
         toast({ title: "Success", description: "AI has generated an explanation." });
@@ -247,8 +258,8 @@ const QuestionForm = ({
                 )}
             />
             
-            {questionType === 'multiple-choice' ? (
-                 <FormField
+            {questionType === 'multiple-choice' && (
+                 <Controller
                     control={form.control}
                     name="answer"
                     render={({ field }) => (
@@ -260,33 +271,29 @@ const QuestionForm = ({
                             value={field.value}
                             className="space-y-4"
                             >
-                            {fields.map((optionField, index) => (
-                                <FormField
-                                key={optionField.id}
-                                control={form.control}
-                                name={`options.${index}.text`}
-                                render={({ field: optionText }) => {
-                                    const optionValue = String(index + 1);
-                                    return (
-                                    <FormItem className="flex items-center space-x-3">
-                                        <FormControl>
-                                            <RadioGroupItem value={optionValue} id={`option-${optionValue}`} />
-                                        </FormControl>
-                                        <Label htmlFor={`option-${optionValue}`} className="font-normal w-full flex items-center gap-2">
-                                            <span>({optionValue})</span>
-                                            <Input {...optionText} placeholder={`Option ${optionValue}`} />
-                                        </Label>
-                                    </FormItem>
-                                )}}
-                                />
-                            ))}
+                            {fields.map((optionField, index) => {
+                                const optionValue = String(index + 1);
+                                return (
+                                <FormItem key={optionField.id} className="flex items-center space-x-3">
+                                    <FormControl>
+                                        <RadioGroupItem value={optionValue} id={`option-${optionValue}`} />
+                                    </FormControl>
+                                    <Label htmlFor={`option-${optionValue}`} className="font-normal w-full flex items-center gap-2">
+                                        <span>({optionValue})</span>
+                                        <Input {...form.register(`options.${index}.text`)} placeholder={`Option ${optionValue}`} />
+                                    </Label>
+                                </FormItem>
+                                )
+                            })}
                             </RadioGroup>
                         </FormControl>
                         <FormMessage />
                         </FormItem>
                     )}
                 />
-            ) : (
+            )}
+
+            {questionType === 'short-answer' && (
                 <FormField
                     control={form.control}
                     name="answer"
@@ -341,11 +348,11 @@ const QuestionForm = ({
 const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: { questions: Question[], setEditingQuestion: (q: Question | null) => void, handleDeleteQuestion: (id: string) => void }) => {
 
     const getCorrectOptionText = (question: Question): string => {
-        if (question.type !== 'multiple-choice') {
+        if (question.type !== 'multiple-choice' || !question.options) {
             return question.answer;
         }
         const correctOption = question.options.find(opt => opt.id === question.answer);
-        return correctOption ? `(${question.answer}) ${correctOption.text}` : question.answer;
+        return correctOption ? `(${question.answer}) ${correctOption.text}` : `Invalid Answer ID: ${question.answer}`;
     };
 
     return (
@@ -428,7 +435,7 @@ export default function ManageQuestionsPage() {
   
   useEffect(() => {
     if (!loading && !isAdmin) {
-      router.replace('/level-test');
+      router.replace('/dashboard');
       return;
     }
     if (isAdmin) {
@@ -439,14 +446,13 @@ export default function ManageQuestionsPage() {
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     setIsSaving(true);
     
-    // Ensure options are correctly formatted for multiple-choice
     const finalData: any = { ...data };
     if (finalData.type === 'multiple-choice') {
         finalData.options = [
-            { id: '1', text: finalData.options?.[0]?.text || '' },
-            { id: '2', text: finalData.options?.[1]?.text || '' },
-            { id: '3', text: finalData.options?.[2]?.text || '' },
-            { id: '4', text: finalData.options?.[3]?.text || '' },
+            { id: '1', text: data.options?.[0]?.text || '' },
+            { id: '2', text: data.options?.[1]?.text || '' },
+            { id: '3', text: data.options?.[2]?.text || '' },
+            { id: '4', text: data.options?.[3]?.text || '' },
         ];
     } else {
         delete finalData.options;

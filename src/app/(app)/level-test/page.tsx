@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
@@ -50,7 +50,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(30);
+  const [timeLeft, setTimeLeft] = useState(1800); // 30 minutes
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const { toast } = useToast();
   
@@ -70,8 +70,9 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
     let score = 0;
     questions.forEach(q => {
-      const userAnswer = answers[q.id] || "";
-      if (userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase()) {
+      const userAnswer = (answers[q.id] || "").trim().toLowerCase();
+      const correctAnswer = (q.answer || "").trim().toLowerCase();
+      if (userAnswer === correctAnswer) {
         score++;
       }
     });
@@ -135,7 +136,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
@@ -143,9 +144,15 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
   const progress = ((currentQuestionIndex + 1) / questions.length) * 100;
   
   const getTimerColor = () => {
-    if (timeLeft <= 10) return 'text-red-500';
-    if (timeLeft <= 20) return 'text-orange-500';
+    if (timeLeft <= 60) return 'text-red-500';
+    if (timeLeft <= 300) return 'text-orange-500';
     return 'text-green-500';
+  };
+  
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
   return (
@@ -154,7 +161,7 @@ const TestTaker = ({ questions, onTestComplete, user, reloadUser }: TestTakerPro
         <div className="flex justify-between items-center mb-4">
           <CardTitle><Translatable>Level Test</Translatable></CardTitle>
           <div className={`text-lg font-bold ${getTimerColor()}`}>
-            Time Left: {timeLeft}s
+            Time Left: {formatTime(timeLeft)}
           </div>
         </div>
         <Progress value={progress} />
@@ -218,9 +225,10 @@ interface TestResultViewerProps {
   questions: Question[];
   onBack: () => void;
   onRetake: () => void;
+  isAdmin: boolean;
 }
 
-const TestResultViewer = ({ userForResults, answers, score, level, questions, onBack, onRetake }: TestResultViewerProps) => {
+const TestResultViewer = ({ userForResults, answers, score, level, questions, onBack, onRetake, isAdmin }: TestResultViewerProps) => {
   const handlePrint = () => {
     window.print();
   };
@@ -236,7 +244,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
             </div>
             <div className="flex gap-2 print:hidden">
                  <Button variant="outline" onClick={onBack}><ArrowLeft className="mr-2"/> Back</Button>
-                 <Button onClick={onRetake}><RotateCcw className="mr-2"/> Retake Test</Button>
+                 {!isAdmin && <Button onClick={onRetake}><RotateCcw className="mr-2"/> Retake Test</Button>}
                  <Button variant="outline" onClick={handlePrint}><Printer className="mr-2"/> Print</Button>
             </div>
           </div>
@@ -278,8 +286,8 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
         </CardHeader>
         <CardContent className="space-y-8">
             {questions.map((q) => {
-                const userAnswer = answers[q.id] || "";
-                const isCorrect = userAnswer.trim().toLowerCase() === q.answer.trim().toLowerCase();
+                const userAnswer = (answers[q.id] || "").trim().toLowerCase();
+                const isCorrect = userAnswer === (q.answer || "").trim().toLowerCase();
 
                 return (
                     <div key={q.id}>
@@ -293,17 +301,16 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                                 {isCorrect ? <CheckCircle2 /> : <XCircle />}
                             </div>
                             <div className="flex-1">
-                                <p className="font-semibold text-lg">{q.text}</p>
+                                <p className="font-semibold text-lg">{q.order}. {q.text}</p>
                                 {q.type === 'multiple-choice' ? (
                                     <div className="space-y-2 mt-2">
                                         {q.options.map((opt, index) => {
-                                            const isUserChoice = userAnswer === opt.id;
-                                            const isAnswer = q.answer === opt.id;
+                                            const isUserChoice = userAnswer === opt.id.toLowerCase();
+                                            const isAnswer = q.answer.toLowerCase() === opt.id.toLowerCase();
                                             let stateClass = "";
                                             if (isUserChoice && !isCorrect) stateClass = "text-red-600 font-bold";
                                             else if (isAnswer) stateClass = "text-green-600 font-bold";
-                                            else if (isUserChoice) stateClass = "font-semibold";
-
+                                            
                                             return (
                                                 <div key={opt.id} className={`flex items-center space-x-2 ${stateClass}`}>
                                                     {isAnswer ? <CheckCircle2 className="h-4 w-4" /> : isUserChoice ? <XCircle className="h-4 w-4" /> : <div className="w-4 h-4" />}
@@ -347,6 +354,8 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
   const [isLoading, setIsLoading] = useState(false);
   const [lastTestResult, setLastTestResult] = useState<{ answers: Record<string, string>, score: number, level: string } | null>(null);
   const { toast } = useToast();
+  
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
   const fetchQuestions = useCallback(async () => {
     setIsLoading(true);
@@ -378,6 +387,13 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
   }, [fetchQuestions]);
 
   const handleStartTest = async () => {
+    if (isAdmin) {
+        toast({
+            title: "Access Denied",
+            description: "Admin accounts cannot take the level test."
+        });
+        return;
+    }
     if (questions.length > 0) {
         setView('testing');
     } else {
@@ -423,8 +439,9 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
         onBack={() => setView('initial')}
         onRetake={() => {
             setView('initial');
-            handleStartTest();
+            setTimeout(handleStartTest, 100); // Ensure state updates before starting
         }}
+        isAdmin={isAdmin}
     />;
   }
 
@@ -441,16 +458,19 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
         <p className="text-muted-foreground">
           <Translatable>The test consists of {questions.length > 0 ? questions.length : 'several'} questions and will help determine your CEFR level.</Translatable>
         </p>
-        {user.level && (
+        {user.level && !isAdmin && (
             <div className="mt-4">
                 <p><Translatable>Your last recorded level is</Translatable>: <span className="font-bold text-primary text-xl">{user.level}</span></p>
             </div>
+        )}
+        {isAdmin && (
+            <p className="mt-4 font-semibold text-destructive"><Translatable>Admin accounts cannot take the level test.</Translatable></p>
         )}
       </CardContent>
       <CardFooter className="flex-col gap-4">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button size="lg" disabled={isLoading || questions.length === 0}>
+            <Button size="lg" disabled={isLoading || questions.length === 0 || isAdmin}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
                 <Translatable>Start New Test</Translatable>
             </Button>
@@ -468,7 +488,7 @@ const StudentLevelTestView = ({ user, reloadUser }: { user: User, reloadUser: ()
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        {user.levelTest && (
+        {user.levelTest && !isAdmin && (
             <Button variant="secondary" onClick={handleViewLastResult}><Translatable>View Last Result</Translatable></Button>
         )}
       </CardFooter>
@@ -529,6 +549,7 @@ const TeacherView = () => {
             questions={questions}
             onBack={() => setSelectedStudent(null)}
             onRetake={() => alert("Teachers cannot retake tests for students.")}
+            isAdmin={true} // Teachers viewing results are in an admin-like capacity
         />;
     }
 
@@ -579,23 +600,15 @@ const TeacherView = () => {
 
 const PageView = ({ user }: { user: User }) => {
   const { reloadUser } = useAuth();
-  const searchParams = useSearchParams();
-  const studentId = searchParams.get('studentId');
   
-  if (user.job === 'teacher' && studentId) {
-    // This case would be for viewing a specific student's result,
-    // but the current TeacherView handles selection internally.
-    // We can refine this later if needed.
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+
+  // Admin and Teacher both see the TeacherView (student list)
+  if (isAdmin || user.job === 'teacher') {
     return <TeacherView />;
   }
-
-  if (user.job === 'teacher') {
-    // Let's show the teacher the test view by default,
-    // and they can navigate to see student results from another page or a button.
-    // For now, allowing teachers to take the test.
-    return <StudentLevelTestView user={user} reloadUser={reloadUser} />;
-  }
   
+  // Students see the test-taking view
   return <StudentLevelTestView user={user} reloadUser={reloadUser} />;
 }
 
@@ -617,13 +630,22 @@ export default function LevelTestPage() {
     return null;
   }
   
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+
   return (
     <div className="container mx-auto p-4 md:p-8 print:p-0">
        <div className="space-y-4 print:hidden">
-         <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test</Translatable></h1>
+         <h1 className="text-3xl font-bold tracking-tight">
+            <Translatable>
+              {isAdmin || user.job === 'teacher' ? "Student Results" : "Level Test"}
+            </Translatable>
+         </h1>
          <p className="text-muted-foreground">
            <Translatable>
-            Choose a category to test your English skills.
+            {isAdmin || user.job === 'teacher' 
+             ? "Review your students' level test performance."
+             : "Assess your current English proficiency with our comprehensive test."
+            }
            </Translatable>
          </p>
        </div>
@@ -635,5 +657,3 @@ export default function LevelTestPage() {
     </div>
   );
 }
-
-    
