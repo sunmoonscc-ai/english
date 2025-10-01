@@ -20,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { doc, setDoc, collection, query, getDocs, deleteField, orderBy, Timestamp, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useToast } from "@/hooks/use-toast";
-import { Translatable } from "@/components/translatable";
 import { User } from "@/components/auth-provider";
 import {
   AlertDialog,
@@ -116,7 +115,7 @@ const TestTaker = ({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const { toast } = useToast();
     const { user, reloadUser } = useAuth();
-    const [timeLeft, setTimeLeft] = useState(60);
+    const [timeLeft, setTimeLeft] = useState(30);
     const timerRef = useRef<NodeJS.Timeout | null>(null);
 
     const handleSubmit = useCallback(async () => {
@@ -146,13 +145,10 @@ const TestTaker = ({
                   }
                 }, { merge: true });
             }
-
-            toast({
-                title: "Level Test Completed!",
-                description: `Your score is ${score}/${questions.length}. Your estimated level is ${level}.`,
-            });
+            
             onTestComplete({answers, score, level});
             await reloadUser();
+
         } catch (error) {
             console.error("Level test submission failed:", error);
             toast({
@@ -189,22 +185,22 @@ const TestTaker = ({
         <Card>
              <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                    <CardTitle><Translatable>Reading Level Test</Translatable></CardTitle>
-                    <CardDescription><Translatable>The test is in progress.</Translatable></CardDescription>
+                    <CardTitle>Reading Level Test</CardTitle>
+                    <CardDescription>The test is in progress.</CardDescription>
                 </div>
                 <div className="flex items-center gap-4">
                      <div className={cn(
                         "flex items-center font-semibold text-lg", 
                         timeLeft <= 10 && "text-red-500",
-                        timeLeft > 10 && timeLeft <= 30 && "text-orange-500",
-                        timeLeft > 30 && "text-yellow-500"
+                        timeLeft > 10 && timeLeft <= 20 && "text-orange-500",
+                        timeLeft > 20 && "text-green-500"
                         )}>
                         <Clock className="mr-2 h-5 w-5" />
-                        <Translatable>Time left</Translatable>: {timeLeft}s
+                        Time left: {timeLeft}s
                     </div>
                     <Button variant="ghost" onClick={onBack}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        <Translatable>Back</Translatable>
+                        Back
                     </Button>
                 </div>
             </CardHeader>
@@ -238,7 +234,7 @@ const TestTaker = ({
             </CardContent>
             <CardFooter>
                 <Button onClick={handleSubmit} disabled={isSubmitting}>
-                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Translatable>Submit</Translatable>}
+                    {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <>Submit</>}
                 </Button>
             </CardFooter>
         </Card>
@@ -267,11 +263,11 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
     <>
       <div className="space-y-6">
          <div className="flex justify-between items-center mb-4">
-            <h1 className="text-3xl font-bold tracking-tight"><Translatable>Level Test Result</Translatable></h1>
+            <h1 className="text-3xl font-bold tracking-tight">Level Test Result</h1>
              {onBack && (
               <Button variant="ghost" onClick={onBack}>
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                <Translatable>Back</Translatable>
+                Back
               </Button>
             )}
         </div>
@@ -279,31 +275,31 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
           <CardHeader>
             <CardTitle>
               {onBack && !onRetake
-                ? <Translatable>{`${userForResults.displayName}'s Level Test Result`}</Translatable>
-                : <Translatable>Your Reading Level Test Result</Translatable>}
+                ? <>{`${userForResults.displayName}'s Level Test Result`}</>
+                : <>Your Reading Level Test Result</>}
             </CardTitle>
              {formattedDate && (
               <CardDescription>
-                <Translatable>({formattedDate} Submitted)</Translatable>
+                ({formattedDate} Submitted)
               </CardDescription>
             )}
           </CardHeader>
           <CardContent>
-            <p className="text-lg"><Translatable>The estimated English proficiency level is:</Translatable></p>
+            <p className="text-lg">The estimated English proficiency level is:</p>
             <p className="text-4xl font-bold text-primary mt-2">{level}</p>
             <p className="text-muted-foreground mt-4">
-              <Translatable>Score</Translatable>: {score} / {questions.length}
+              Score: {score} / {questions.length}
             </p>
           </CardContent>
            {onRetake && (
             <CardFooter>
-              <Button onClick={onRetake}><Translatable>Retake Test</Translatable></Button>
+              <Button onClick={onRetake}>Retake Test</Button>
             </CardFooter>
           )}
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle><Translatable>Test Review</Translatable></CardTitle>
+            <CardTitle>Test Review</CardTitle>
           </CardHeader>
           <CardContent className="space-y-8">
             {questions.map((q) => {
@@ -348,7 +344,7 @@ const TestResultViewer = ({ userForResults, answers, score, level, questions, on
                     </div>
                    )}
                   <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-                    <p className="font-bold"><Translatable>Explanation</Translatable></p>
+                    <p className="font-bold">Explanation</p>
                     <p className="text-sm text-muted-foreground whitespace-pre-wrap">{q.explanation}</p>
                   </div>
                 </div>
@@ -399,7 +395,7 @@ const StudentLevelTestView = () => {
     }, [fetchQuestions]);
 
     useEffect(() => {
-      if (user?.levelTest?.answers && questions.length > 0) {
+      if (user?.levelTest?.answers && questions.length > 0 && testState !== 'taking') {
         const score = user.levelTest.score ?? 0;
         const level = user.level ?? getLevelFromScore(score, questions.length);
         setLastTestResult({
@@ -410,7 +406,7 @@ const StudentLevelTestView = () => {
         setTestState('results');
       }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user?.uid, questions.length]);
+    }, [user?.uid, questions.length, user?.levelTest]);
 
     const handleTestComplete = (result: TestResult) => {
         setLastTestResult(result);
@@ -438,13 +434,13 @@ const StudentLevelTestView = () => {
              return (
                 <Card>
                     <CardHeader>
-                        <CardTitle><Translatable>Reading Level Test</Translatable></CardTitle>
+                        <CardTitle>Reading Level Test</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p><Translatable>No questions available for the test right now. Please try again later.</Translatable></p>
+                        <p>No questions available for the test right now. Please try again later.</p>
                          <Button onClick={() => setTestState('menu')} className="mt-4">
                             <ArrowLeft className="mr-2 h-4 w-4" />
-                            <Translatable>Back to Menu</Translatable>
+                            Back to Menu
                         </Button>
                     </CardContent>
                 </Card>
@@ -457,24 +453,24 @@ const StudentLevelTestView = () => {
         return (
             <>
                  <div className="flex justify-between items-center mb-4">
-                    <h1 className="text-3xl font-bold tracking-tight"><Translatable>Reading Level Test</Translatable></h1>
+                    <h1 className="text-3xl font-bold tracking-tight">Reading Level Test</h1>
                      <Button variant="ghost" onClick={() => setTestState('menu')}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        <Translatable>Back</Translatable>
+                        Back
                     </Button>
                 </div>
                 <Card>
                     <CardHeader>
-                        <CardTitle><Translatable>Test Instructions</Translatable></CardTitle>
+                        <CardTitle>Test Instructions</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <p className="mb-4 text-muted-foreground">
-                            <Translatable>A word or phrase is missing in each of the sentences below. Four answer choices are given below each sentence. Select the best answer to complete the sentence. Then mark the letter (A), (B), (C), or (D) on your answer sheet.</Translatable>
+                            A word or phrase is missing in each of the sentences below. Four answer choices are given below each sentence. Select the best answer to complete the sentence. Then mark the letter (A), (B), (C), or (D) on your answer sheet.
                         </p>
                     </CardContent>
                     <CardFooter>
                         <Button onClick={() => setTestState('taking')}>
-                            <Translatable>Start Test</Translatable>
+                            Start Test
                         </Button>
                     </CardFooter>
                 </Card>
@@ -748,7 +744,4 @@ export default function LevelTestPage() {
     </div>
   );
 }
-
-
-
 
