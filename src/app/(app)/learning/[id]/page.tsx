@@ -7,7 +7,7 @@ import { continueConversation } from '@/ai/flows/role-play-flow';
 import { RolePlayInput } from '@/ai/flows/types';
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 
 import { Send, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,7 +61,7 @@ const scenarios: Scenario[] = [
 
 
 type Message = {
-    role: 'user' | 'model' | 'system';
+    role: 'user' | 'model' | 'system' | 'confirmation';
     content: string;
 };
 
@@ -106,6 +106,7 @@ export default function RolePlayingPage() {
     const [history, setHistory] = useState<Message[]>([]);
     const [userInput, setUserInput] = useState('');
     const [isSending, setIsSending] = useState(false);
+    const [isWaitingForContinuation, setIsWaitingForContinuation] = useState(false);
     const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
     const [docId, setDocId] = useState<string | null>(null);
 
@@ -133,12 +134,12 @@ export default function RolePlayingPage() {
     
     const finishConversation = useCallback(() => {
         if (timerRef.current) clearInterval(timerRef.current);
-        if (isSending || !docId) { 
-            if (!docId) router.push('/learning');
+        if (!docId) { 
+            router.push('/learning');
             return;
         }
         router.push(`/learning/report/${docId}`);
-    }, [docId, router, isSending]);
+    }, [docId, router]);
 
 
     useEffect(() => {
@@ -172,7 +173,7 @@ export default function RolePlayingPage() {
                 userId: user.uid,
                 scenarioId: scenario.id,
                 scenarioTitle: scenario.title,
-                history: initialHistory,
+                history: initialHistory.filter(m => m.role !== 'confirmation'),
                 date: serverTimestamp(),
             };
             const newDocRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), conversationData);
@@ -189,7 +190,7 @@ export default function RolePlayingPage() {
     };
 
     const handleSendMessage = async () => {
-        if (!userInput.trim() || isSending || !scenario || !docId) return;
+        if (!userInput.trim() || isSending || !docId) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput.trim() };
         const currentHistory = [...history, newUserMessage];
@@ -198,25 +199,58 @@ export default function RolePlayingPage() {
         setIsSending(true);
 
         try {
+            const docRef = doc(db, `users/${user.uid}/rolePlays`, docId);
+            await setDoc(docRef, { history: currentHistory.filter(m => m.role !== 'confirmation') }, { merge: true });
+
+            const confirmationMessage: Message = { role: 'confirmation', content: `Saved: ${newUserMessage.content}` };
+            setHistory([...currentHistory, confirmationMessage]);
+            setIsWaitingForContinuation(true);
+
+        } catch (error) {
+             console.error("Error saving message:", error);
+            const errorMessage: Message = {
+                role: 'model',
+                content: "An error occurred while saving your message. Please try again.",
+            };
+            setHistory([...currentHistory, errorMessage]);
+        } finally {
+            setIsSending(false);
+        }
+    };
+
+    const handleContinue = async () => {
+        if (isSending || !scenario || !docId) return;
+
+        setIsSending(true);
+        setIsWaitingForContinuation(false);
+
+        // Remove confirmation message before sending to AI
+        const historyForAI = history.filter(m => m.role !== 'confirmation');
+        
+        // Add a temporary "..." message for AI response
+        setHistory([...historyForAI, { role: 'model', content: '...' }]);
+
+        try {
             const input: RolePlayInput = {
                 scenarioPrompt: scenario.prompt,
-                history: currentHistory.map(m => ({role: m.role as 'user' | 'model', content: m.content})),
+                history: historyForAI.map(m => ({role: m.role as 'user' | 'model', content: m.content})),
             };
             
             const result = await continueConversation(input);
+            let finalHistory: Message[];
 
-            let finalHistory = currentHistory;
             if (result.response) {
                 const aiMessage: Message = { role: 'model', content: result.response };
-                finalHistory = [...currentHistory, aiMessage];
-                setHistory(finalHistory);
+                finalHistory = [...historyForAI, aiMessage];
             } else {
                 throw new Error("AI did not provide a response.");
             }
+            
+            setHistory(finalHistory);
 
-            // Update the document in Firestore
+            // Update the document in Firestore with the new AI response
             const docRef = doc(db, `users/${user.uid}/rolePlays`, docId);
-            await setDoc(docRef, { history: finalHistory }, { merge: true });
+            await setDoc(docRef, { history: finalHistory.filter(m => m.role !== 'confirmation') }, { merge: true });
 
         } catch (error) {
             console.error(error);
@@ -224,11 +258,12 @@ export default function RolePlayingPage() {
                 role: 'model',
                 content: "An error occurred while generating a response. Please try again.",
             };
-            setHistory([...currentHistory, errorMessage]);
+            // Replace the "..." with the error message
+            setHistory([...historyForAI, errorMessage]);
         } finally {
             setIsSending(false);
         }
-    };
+    }
     
     const timeProgress = (timeLeft / TIME_LIMIT_SECONDS) * 100;
     const getTimeProgressColor = () => {
@@ -259,7 +294,10 @@ export default function RolePlayingPage() {
                             <CardDescription>with {scenario.agentName}</CardDescription>
                         </div>
                         <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-primary')}>
-                            <Timer className={cn("h-5 w-5", { "animate-pulse": timeLeft <= 10 })}/>
+                            <div className="relative flex items-center">
+                                <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
+                                {timeLeft <= 10 && <Timer className="absolute h-5 w-5" />}
+                            </div>
                             <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
                         </div>
                     </div>
@@ -267,38 +305,44 @@ export default function RolePlayingPage() {
                 </CardHeader>
                 <CardContent ref={chatContainerRef} className="flex-1 space-y-4 overflow-y-auto p-4 md:p-6">
                     {history.map((msg, index) => (
-                        <div key={index} className={cn("flex", msg.role === 'user' ? 'justify-end' : 'justify-start')}>
-                            <div className={cn("max-w-[75%] rounded-lg px-4 py-2", msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted')}>
+                        <div key={index} className={cn("flex", msg.role === 'user' || msg.role === 'confirmation' ? 'justify-end' : 'justify-start')}>
+                           <div className={cn(
+                                "max-w-[75%] rounded-lg px-4 py-2",
+                                msg.role === 'user' ? 'bg-primary text-primary-foreground' :
+                                msg.role === 'confirmation' ? 'bg-green-100 text-green-800 text-sm italic' :
+                                msg.role === 'model' && msg.content === '...' ? 'bg-muted animate-pulse' : 'bg-muted'
+                            )}>
                                 {msg.content}
                             </div>
                         </div>
                     ))}
-                    {isSending && (
-                        <div className="flex justify-start">
-                            <div className="bg-muted rounded-lg px-4 py-2 flex items-center">
-                                ...
-                            </div>
-                        </div>
-                    )}
                 </CardContent>
                 <CardFooter className="border-t p-4 md:p-6">
-                    <div className="flex w-full items-center space-x-2">
-                         <Button onClick={finishConversation} variant="destructive" disabled={isSending}>
-                            Finish
-                        </Button>
-                        <Input
-                            type="text"
-                            placeholder="Type your message..."
-                            value={userInput}
-                            onChange={(e) => setUserInput(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                            disabled={isSending}
-                        />
-                        <Button onClick={handleSendMessage} disabled={isSending}>
-                            <Send className="h-4 w-4" />
-                            <span className="sr-only">Send</span>
-                        </Button>
-                    </div>
+                   {isWaitingForContinuation ? (
+                        <div className="flex w-full items-center justify-end">
+                            <Button onClick={handleContinue} disabled={isSending}>
+                                Continue
+                            </Button>
+                        </div>
+                    ) : (
+                        <div className="flex w-full items-center space-x-2">
+                             <Button onClick={finishConversation} variant="destructive" disabled={isSending}>
+                                Finish
+                            </Button>
+                            <Input
+                                type="text"
+                                placeholder="Type your message..."
+                                value={userInput}
+                                onChange={(e) => setUserInput(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+                                disabled={isSending}
+                            />
+                            <Button onClick={handleSendMessage} disabled={isSending || !userInput.trim()}>
+                                <Send className="h-4 w-4" />
+                                <span className="sr-only">Send</span>
+                            </Button>
+                        </div>
+                    )}
                 </CardFooter>
             </Card>
         </div>
