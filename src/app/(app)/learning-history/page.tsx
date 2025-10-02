@@ -138,9 +138,9 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                                             </div>
-                                                            <Link href={`/level-test/reading?studentId=${student.id}`} passHref>
-                                                              <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
-                                                            </Link>
+                                                            <Button asChild variant="outline" size="sm">
+                                                              <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
+                                                            </Button>
                                                         </div>
                                                     </li>
                                                 )
@@ -154,9 +154,9 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
-                                                            <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`} passHref>
-                                                              <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
-                                                            </Link>
+                                                            <Button asChild variant="outline" size="sm">
+                                                              <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`}>View Report</Link>
+                                                            </Button>
                                                         </div>
                                                     </li>
                                                 )
