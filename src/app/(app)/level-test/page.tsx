@@ -33,8 +33,8 @@ const testCategories: TestCategory[] = [
     title: "Writing",
     description: "Evaluate your skills in writing clear, structured text.",
     icon: PenSquare,
-    href: "#",
-    disabled: true, // This will be enabled in a future step. For now, keep as-is.
+    href: "/level-test/writing",
+    disabled: false,
   },
   {
     id: "speaking",
@@ -78,9 +78,6 @@ export default function LevelTestCategoryPage() {
   const handleCardClick = (href: string) => {
     withLoading(async () => {
       router.push(href);
-      // We add a small delay to ensure the loading screen is visible
-      // during the page transition.
-      await new Promise(resolve => setTimeout(resolve, 100));
     });
   };
 

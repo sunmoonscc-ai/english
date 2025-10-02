@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react';
 
 export function GlobalLoader() {
   const { isLoading } = useLoading();
-  const loadingMessage = 'Loading...';
+  const loadingMessage = 'Wait a moment...';
 
   if (!isLoading) {
     return null;
