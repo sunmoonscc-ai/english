@@ -21,7 +21,7 @@ import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "fireb
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 interface Student extends User {
   id: string;
@@ -139,7 +139,7 @@ const TeacherView = () => {
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                                             </div>
                                                             <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
+                                                              <Link href={`/level-test/reading?studentId=${student.id}&from=history`}>View Report</Link>
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -155,7 +155,7 @@ const TeacherView = () => {
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
                                                             <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`}>View Report</Link>
+                                                              <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}&from=history`}>View Report</Link>
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -182,12 +182,15 @@ const TeacherView = () => {
     );
 };
 
-const StudentView = ({ user }: { user: User }) => {
+const StudentView = () => {
     const [history, setHistory] = useState<any[]>([]);
     const router = useRouter();
+    const { user } = useAuth();
+    const searchParams = useSearchParams();
+    const from = searchParams.get('from');
 
     const fetchHistory = useCallback(async () => {
-        if (!user.uid) return;
+        if (!user?.uid) return;
         
         try {
             let fullHistory: any[] = [];
@@ -219,7 +222,7 @@ const StudentView = ({ user }: { user: User }) => {
     }, [fetchHistory]);
     
     const handleViewReport = (path: string) => {
-        router.push(path);
+        router.push(`${path}${path.includes('?') ? '&' : '?'}from=history`);
     };
 
     return (
@@ -288,14 +291,16 @@ export default function LearningHistoryPage() {
   if (loading || !user) {
     return null;
   }
-  const isAdmin = user?.job === 'teacher' || user.email?.toLowerCase() === 'admin@gmail.com';
+  const isTeacherOrAdmin = user?.job === 'teacher' || user.email?.toLowerCase() === 'admin@gmail.com';
 
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight">Learning History</h1>
-        {isAdmin ? <TeacherView /> : <StudentView user={user} />}
+        {isTeacherOrAdmin ? <TeacherView /> : <StudentView />}
       </div>
     </div>
   );
 }
+
+    

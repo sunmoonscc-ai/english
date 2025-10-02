@@ -49,8 +49,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard", disabled: false },
-    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isTeacher },
-    { href: "/learning", icon: BookOpen, label: "Learning", disabled: isTeacher },
+    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isTeacher && !isAdmin },
+    { href: "/learning", icon: BookOpen, label: "Learning", disabled: isTeacher && !isAdmin },
     { href: "/learning-history", icon: History, label: "Learning History", disabled: false },
   ];
 
