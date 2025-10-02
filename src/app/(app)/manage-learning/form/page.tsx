@@ -29,7 +29,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { generateScenario } from '@/ai/flows/generate-scenario-flow';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 const scenarioFormSchema = z.object({
@@ -90,6 +89,12 @@ export default function ManageLearningFormPage() {
         }
     }, [user, loading, router, isAdmin]);
 
+    const getIconForPlace = (place: string): string => {
+        const placeLower = place.toLowerCase();
+        const matchingImage = PlaceHolderImages.find(img => placeLower.includes(img.id));
+        return matchingImage ? matchingImage.id : 'office'; // Default icon
+    };
+
     const onSubmit = async (data: ScenarioFormValues) => {
         setIsSubmitting(true);
         try {
@@ -104,6 +109,7 @@ export default function ManageLearningFormPage() {
                 welcomeMessage: aiResult.welcomeMessage,
                 prompt: aiResult.prompt,
                 instruction: aiResult.instruction || data.instruction, // Use AI instruction if available
+                icon: getIconForPlace(data.place),
                 createdAt: serverTimestamp(),
             };
 
@@ -183,30 +189,6 @@ export default function ManageLearningFormPage() {
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="icon"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Icon</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                        <SelectValue placeholder="Select an icon for the scenario card" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {PlaceHolderImages.map(image => (
-                                            <SelectItem key={image.id} value={image.id}>
-                                                {image.description}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
                                 )}
                             />
 
