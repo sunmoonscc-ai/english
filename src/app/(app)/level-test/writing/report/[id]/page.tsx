@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, getDoc, DocumentData } from 'firebase/firestore';
+import { doc, getDoc, DocumentData, updateDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -12,25 +12,29 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, MessageSquareWarning, Download, CheckCircle, BrainCircuit } from 'lucide-react';
+import { Loader2, ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { useLoading } from '@/contexts/loading-context';
+import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
+import { WritingAssessmentOutput } from '@/ai/flows/types';
 
 export default function WritingReportPage() {
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, reloadUser } = useAuth();
   const { withLoading } = useLoading();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isRequesting, setIsRequesting] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
 
@@ -70,26 +74,76 @@ export default function WritingReportPage() {
   
   const handleDownload = async () => {
     if (!reportRef.current || !user) return;
-    setIsDownloading(true);
-
-    try {
-      const canvas = await html2canvas(reportRef.current, { scale: 2 });
-      const imgData = canvas.toDataURL('image/png');
-      const now = new Date();
-      const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${user.displayName || 'user'}_writing_report.pdf`;
-      const pdf = new jsPDF({
-        orientation: 'p',
-        unit: 'px',
-        format: [canvas.width, canvas.height],
-      });
-      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-      pdf.save(fileName);
-    } catch (error) {
-      console.error("Error generating PDF:", error);
-    } finally {
-      setIsDownloading(false);
-    }
+    
+    await withLoading(async () => {
+      setIsDownloading(true);
+      try {
+        const canvas = await html2canvas(reportRef.current, { scale: 2 });
+        const imgData = canvas.toDataURL('image/png');
+        const now = new Date();
+        const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${user.displayName || 'user'}_writing_report.pdf`;
+        const pdf = new jsPDF({
+          orientation: 'p',
+          unit: 'px',
+          format: [canvas.width, canvas.height],
+        });
+        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+        pdf.save(fileName);
+      } catch (error) {
+        console.error("Error generating PDF:", error);
+      } finally {
+        setIsDownloading(false);
+      }
+    });
   };
+
+  const handleRetakeRequest = async () => {
+      if (!user?.uid) return;
+       await withLoading(async () => {
+        setIsRequesting(true);
+        try {
+            const userDocRef = doc(db, "users", user.uid);
+            await updateDoc(userDocRef, {
+                retakeRequestStatus: 'pending',
+                retakeRequestDate: Timestamp.now(),
+            });
+            await reloadUser();
+        } catch (error) {
+            console.error("Error requesting retake:", error);
+        } finally {
+            setIsRequesting(false);
+        }
+      });
+  };
+  
+  const renderRetakeFooter = () => {
+    if (studentId) return null; // Teachers/admins don't see retake button on student reports
+
+    const status = user?.retakeRequestStatus;
+
+    switch(status) {
+        case 'pending':
+          return <p className="text-sm text-muted-foreground">Your request to retake the test is pending approval.</p>;
+        case 'declined':
+          return (
+            <div className='flex flex-col items-center gap-2'>
+              <p className="text-sm text-destructive">Your retake request was declined.</p>
+              <Button onClick={handleRetakeRequest} disabled={isRequesting}>
+                {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+                Request Again
+              </Button>
+            </div>
+          );
+        default: // 'none', 'approved', or undefined
+          return (
+            <Button onClick={handleRetakeRequest} disabled={isRequesting}>
+              {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+              Request Retake
+            </Button>
+          );
+      }
+  }
+
 
   if (isLoading) {
     return (
@@ -153,6 +207,9 @@ export default function WritingReportPage() {
              <p className="text-5xl font-bold text-primary">(Unknown)</p>
              <p className="text-xs text-muted-foreground pt-2">AI assessment will be available soon.</p>
           </CardContent>
+          <CardFooter className="flex-col gap-4">
+            {renderRetakeFooter()}
+          </CardFooter>
         </Card>
 
         <Card className="print:shadow-none print:border-none">

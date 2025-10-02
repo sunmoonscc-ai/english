@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, addDoc, Timestamp } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, addDoc, Timestamp, limit } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -116,6 +116,12 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     }
   };
 
+  const handlePrev = () => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(prev => prev - 1);
+    }
+  };
+
   const currentQuestion = questions[currentQuestionIndex];
   
   const timeProgress = (timeLeft / timeLimit) * 100;
@@ -214,14 +220,17 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       </CardContent>
       <CardFooter className="flex justify-between">
         <div className="flex gap-2">
-          {currentQuestionIndex < questions.length - 1 ? (
+            <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
+                Previous
+            </Button>
+            {currentQuestionIndex < questions.length - 1 ? (
               <Button onClick={handleNext} disabled={isSubmitting}>Next</Button>
-          ) : (
+            ) : (
               <Button onClick={() => handleSubmit(false)} disabled={isSubmitting}>
                   {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Submit
               </Button>
-          )}
+            )}
         </div>
         
         {currentQuestionIndex < questions.length - 1 && (
@@ -238,12 +247,12 @@ enum View {
   Loading = 'loading',
   Intro = 'intro',
   Testing = 'testing',
-  NoQuestions = 'no_questions'
+  NoQuestions = 'no_questions',
 }
 
 
 export default function WritingLevelTestPage() {
-  const { user, loading } = useAuth();
+  const { user, loading, reloadUser } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<View>(View.Loading);
@@ -255,21 +264,36 @@ export default function WritingLevelTestPage() {
     if (loading || !user) return;
 
     const fetchAndDetermineView = async () => {
-        withLoading(async () => {
+        await withLoading(async () => {
           try {
+              // Check for existing submissions first
+              const submissionsQuery = query(
+                collection(db, `users/${user.uid}/writingTests`),
+                orderBy('date', 'desc'),
+                limit(1)
+              );
+              const submissionSnapshot = await getDocs(submissionsQuery);
+
+              if (!submissionSnapshot.empty && user.retakeRequestStatus !== 'approved') {
+                const latestSubmissionId = submissionSnapshot.docs[0].id;
+                router.replace(`/level-test/writing/report/${latestSubmissionId}`);
+                return;
+              }
+
+              // If no submission or retake is approved, fetch questions to start test
               const q = query(collection(db, questionsCollection), orderBy("order"));
               const querySnapshot = await getDocs(q);
               const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-              setQuestions(fetchedQuestions);
               
               if (fetchedQuestions.length === 0) {
                   setView(View.NoQuestions);
                   return;
               }
-
+              setQuestions(fetchedQuestions);
               setView(View.Intro);
 
           } catch (error) {
+              console.error("Error in writing test page:", error);
               setView(View.NoQuestions);
           }
         });
@@ -277,19 +301,20 @@ export default function WritingLevelTestPage() {
     
     fetchAndDetermineView();
 
-  }, [user, loading, withLoading]);
+  }, [user, loading, router, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
     await withLoading(async () => {
        try {
             const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
+            await reloadUser(); // Reload user to clear retake status
             router.push(`/level-test/writing/report/${docRef.id}`);
        } catch (error) {
            console.error("Writing test submission failed:", error);
        }
     });
-  }, [user, router, withLoading]);
+  }, [user, router, withLoading, reloadUser]);
 
   if (view === View.Loading || !user) {
     return (
