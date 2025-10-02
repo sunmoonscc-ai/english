@@ -57,17 +57,13 @@ const TeacherView = () => {
                 let fullHistory: any[] = [];
                 
                 if (studentData.levelTest) {
-                    fullHistory.push({ type: 'levelTest', ...studentData.levelTest });
+                    fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', order: 1, ...studentData.levelTest });
                 }
                 if (studentData.writingTest) {
-                    fullHistory.push({ type: 'writingTest', ...studentData.writingTest });
+                    fullHistory.push({ type: 'writingTest', title: 'Level Test - Writing', order: 2, ...studentData.writingTest });
                 }
 
-                fullHistory.sort((a, b) => {
-                    const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                    const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                    return dateB - dateA;
-                });
+                fullHistory.sort((a, b) => a.order - b.order);
                 
                 setStudentHistories(prev => ({...prev, [studentData.id]: fullHistory}));
                 
@@ -136,7 +132,7 @@ const TeacherView = () => {
                                                     <li key={`level-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
                                                         <div className="flex justify-between items-center">
                                                             <div>
-                                                                <p className="font-semibold">Level Test - Reading</p>
+                                                                <p className="font-semibold">{item.title}</p>
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                                             </div>
@@ -152,7 +148,7 @@ const TeacherView = () => {
                                                     <li key={`writing-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
                                                         <div className="flex justify-between items-center">
                                                             <div>
-                                                                <p className="font-semibold">Writing Test</p>
+                                                                <p className="font-semibold">{item.title}</p>
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
                                                             </div>
@@ -198,18 +194,14 @@ const StudentView = () => {
             let fullHistory: any[] = [];
             
             if (user.levelTest) {
-                fullHistory.push({ type: 'levelTest', ...user.levelTest });
+                fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', order: 1, ...user.levelTest });
             }
 
             if (user.writingTest) {
-                fullHistory.push({ type: 'writingTest', ...user.writingTest });
+                fullHistory.push({ type: 'writingTest', title: 'Level Test - Writing', order: 2, ...user.writingTest });
             }
 
-            fullHistory.sort((a, b) => {
-                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                return dateB - dateA;
-            });
+            fullHistory.sort((a, b) => a.order - b.order);
             
             setHistory(fullHistory);
         } catch (error) {
@@ -242,7 +234,7 @@ const StudentView = () => {
                                     <li key={`level-test-${index}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
-                                                <p className="font-semibold">Level Test - Reading</p>
+                                                <p className="font-semibold">{item.title}</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
@@ -259,7 +251,7 @@ const StudentView = () => {
                                     <li key={`writing-test-${index}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
-                                                <p className="font-semibold">Writing Test</p>
+                                                <p className="font-semibold">{item.title}</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
                                             </div>
