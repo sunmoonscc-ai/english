@@ -185,9 +185,9 @@ const QuestionForm = ({
               answer: values.answer || "A good essay for this topic would discuss...",
           };
           
-          const result = await generateExplanation(input);
+          const { explanation } = await generateExplanation(input);
 
-          form.setValue('explanation', result.explanation, { shouldValidate: true });
+          form.setValue('explanation', explanation, { shouldValidate: true });
           toast({ title: "Success", description: "AI has generated an explanation." });
       } catch (error) {
           console.error("Error generating explanation:", error);
@@ -655,5 +655,7 @@ export default function ManageReadingQuestionsPage() {
     </div>
   );
 }
+
+    
 
     

@@ -21,7 +21,7 @@ import type { Question } from '../reading/page';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
-const TIME_LIMIT_SECONDS = 60; 
+const TIME_LIMIT_SECONDS = 60 * 20; // 20 minutes
 
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (
@@ -113,8 +113,8 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   
   const timeProgress = (timeLeft / timeLimit) * 100;
   const getTimeTextColor = () => {
-    if (timeLeft <= 20) return "text-red-500";
-    if (timeLeft <= 40) return "text-orange-500";
+    if (timeLeft <= timeLimit * 0.1) return "text-red-500";
+    if (timeLeft <= timeLimit * 0.3) return "text-orange-500";
     return "text-green-500";
   };
   
@@ -188,7 +188,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
-        <Progress value={timeProgress} className="h-2" indicatorClassName={cn(timeLeft <= 20 ? "bg-red-500" : timeLeft <= 40 ? "bg-orange-500" : "bg-green-500")} />
+        <Progress value={timeProgress} className="h-2" indicatorClassName={cn(timeLeft <= timeLimit * 0.1 ? "bg-red-500" : timeLeft <= timeLimit * 0.3 ? "bg-orange-500" : "bg-green-500")} />
         <CardDescription className="mt-2">
           Question {currentQuestionIndex + 1} of {questions.length}
         </CardDescription>
@@ -351,5 +351,7 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
+
+    
 
     
