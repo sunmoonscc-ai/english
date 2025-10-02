@@ -75,7 +75,7 @@ export default function UsersPage() {
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
 
   const fetchUsers = useCallback(async () => {
-    await withLoading(async () => {
+    withLoading(async () => {
       try {
         const querySnapshot = await getDocs(collection(db, 'users'));
         const fetchedUsers = querySnapshot.docs.map(
@@ -293,7 +293,7 @@ export default function UsersPage() {
                         </TableRow>
                           <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : '')}>
                             <TableCell colSpan={4} className="py-2">
-                                <div className="flex items-center justify-end gap-2 text-sm pl-2">
+                                <div className="flex items-center justify-start gap-2 text-sm pl-2">
                                   {u.retakeRequestStatus === 'pending' ? (
                                       <>
                                           <div className='flex items-center gap-2 text-xs text-muted-foreground'>
