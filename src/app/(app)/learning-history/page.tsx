@@ -287,9 +287,6 @@ const StudentView = () => {
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
-                                            <Button onClick={() => handleViewReport('/level-test/reading')} variant="outline" size="sm">
-                                                View Report
-                                            </Button>
                                         </div>
                                     </li>
                                 );
@@ -344,3 +341,5 @@ export default function LearningHistoryPage() {
     </div>
   );
 }
+
+    

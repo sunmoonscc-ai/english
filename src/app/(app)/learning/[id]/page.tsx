@@ -130,6 +130,7 @@ export default function RolePlayingPage() {
     }, [history]);
     
     const finishConversation = useCallback(async () => {
+        if (isSending) return; // Prevent multiple submissions
         if (timerRef.current) clearInterval(timerRef.current);
         if (!user || !scenario || history.length <= 1) { // 1 for the initial welcome message
             router.push('/learning');
@@ -161,7 +162,7 @@ export default function RolePlayingPage() {
             setIsSending(false);
             router.push('/learning');
         }
-    }, [user, scenario, history, router, toast]);
+    }, [user, scenario, history, router, toast, isSending]);
 
     useEffect(() => {
         if (view !== 'chatting') return;
@@ -180,7 +181,7 @@ export default function RolePlayingPage() {
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
-    }, [view, finishConversation]);
+    }, [view]);
 
 
     const handleStart = () => {
@@ -299,3 +300,5 @@ export default function RolePlayingPage() {
         </div>
     );
 }
+
+    
