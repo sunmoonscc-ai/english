@@ -558,9 +558,12 @@ export default function ReadingLevelTestPage() {
             
             const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
 
-            if (userForView.levelTest && !readingRetakeApproved) {
+            if (userForView.levelTest && !readingRetakeApproved && from !== 'history') {
                 setView('results');
-            } else {
+            } else if (from === 'history') {
+                setView('results');
+            }
+            else {
                 const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
                 const isTeacherOnly = user.job === 'teacher' && !isAdmin;
 
@@ -579,7 +582,7 @@ export default function ReadingLevelTestPage() {
 
     initializePage();
 
-  }, [user, loading, studentId, router]);
+  }, [user, loading, studentId, router, from]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -587,9 +590,12 @@ export default function ReadingLevelTestPage() {
         await setDoc(doc(db, "users", user.uid), {
             level: testResultData.level,
             levelTest: testResultData,
-            'retakeRequests.reading': {
-              status: 'none',
-              date: Timestamp.now()
+            retakeRequests: {
+              ...user.retakeRequests,
+              reading: {
+                status: 'none',
+                date: Timestamp.now()
+              }
             }
         }, { merge: true });
         await reloadUser();
@@ -602,9 +608,12 @@ export default function ReadingLevelTestPage() {
   const handleRetakeRequest = useCallback(async () => {
       if (!user?.uid) return;
       await setDoc(doc(db, "users", user.uid), {
-        'retakeRequests.reading': {
-          status: 'pending',
-          date: Timestamp.now(),
+        retakeRequests: {
+          ...user.retakeRequests,
+          reading: {
+            status: 'pending',
+            date: Timestamp.now(),
+          }
         }
       }, { merge: true });
       await reloadUser();
@@ -667,5 +676,3 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
-
-    

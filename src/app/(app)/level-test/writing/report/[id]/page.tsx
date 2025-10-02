@@ -129,10 +129,13 @@ export default function WritingReportPage() {
       try {
           const userDocRef = doc(db, "users", user.uid);
           await setDoc(userDocRef, {
-              'retakeRequests.writing': {
-                  status: 'pending',
-                  date: Timestamp.now()
+            retakeRequests: {
+              ...user.retakeRequests,
+              writing: {
+                status: 'pending',
+                date: Timestamp.now()
               }
+            }
           }, { merge: true });
           await reloadUser();
       } catch (error) {
@@ -341,5 +344,3 @@ export default function WritingReportPage() {
     </div>
   );
 }
-
-    
