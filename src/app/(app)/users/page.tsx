@@ -67,31 +67,29 @@ export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<AppUser[]>([]);
   const { toast } = useToast();
+  const { withLoading } = useLoading();
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
-  const { withLoading } = useLoading();
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
 
   const fetchUsers = useCallback(async () => {
-    withLoading(async () => {
-      try {
-        const querySnapshot = await getDocs(collection(db, 'users'));
-        const fetchedUsers = querySnapshot.docs.map(
-          (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
-        );
-        setUsers(fetchedUsers);
-      } catch (error) {
-        console.error('Error fetching users:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Could not load users.',
-        });
-      }
-    });
-  }, [toast, withLoading]);
+    try {
+      const querySnapshot = await getDocs(collection(db, 'users'));
+      const fetchedUsers = querySnapshot.docs.map(
+        (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
+      );
+      setUsers(fetchedUsers);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not load users.',
+      });
+    }
+  }, [toast]);
 
   useEffect(() => {
     if (loading) return;
@@ -99,8 +97,8 @@ export default function UsersPage() {
       router.replace('/dashboard');
       return;
     }
-    fetchUsers();
-  }, [user, loading, router, isAdmin, fetchUsers]);
+    withLoading(fetchUsers);
+  }, [user, loading, router, isAdmin, fetchUsers, withLoading]);
 
   const runAction = async (actionId: string, fn: () => Promise<void>) => {
     setActionLoading(prev => ({...prev, [actionId]: true}));
@@ -231,11 +229,7 @@ export default function UsersPage() {
   }, [users, sortKey, sortDirection]);
 
   if (loading || !isAdmin) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return null; // The global loader will be shown via withLoading
   }
 
   return (
@@ -285,61 +279,63 @@ export default function UsersPage() {
                 {sortedUsers.length > 0 ? (
                   sortedUsers.map((u) => (
                     <Fragment key={u.uid}>
-                        <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : '', 'border-b-0')}>
+                        <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50/50' : '', 'border-b-0')}>
                             <TableCell className="font-medium">{u.displayName}</TableCell>
                             <TableCell>{u.email}</TableCell>
                             <TableCell className="capitalize">{u.job}</TableCell>
                             <TableCell>{formatDate(u.createdAt)}</TableCell>
                         </TableRow>
-                          <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50' : '')}>
+                        
+                        <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50/50' : '', u.retakeRequestStatus === 'pending' ? 'border-b-0' : '')}>
                             <TableCell colSpan={4} className="py-2">
-                                <div className="flex items-center justify-start gap-2 text-sm pl-2">
-                                  {u.retakeRequestStatus === 'pending' ? (
-                                      <>
-                                          <div className='flex items-center gap-2 text-xs text-muted-foreground'>
-                                              <span className="font-bold">Retake Request:</span>
-                                              {getStatusBadge(u.retakeRequestStatus)}
-                                              <span>{formatDate(u.retakeRequestDate)}</span>
-                                          </div>
-                                          <Button size="sm" onClick={() => handleApprove(u.uid)} disabled={actionLoading[`approve-${u.uid}`]} className="bg-green-600 hover:bg-green-700 text-white">
-                                            {actionLoading[`approve-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                            Approve
-                                          </Button>
-                                          <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid)} disabled={actionLoading[`decline-${u.uid}`]}>
-                                            {actionLoading[`decline-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                            Decline
-                                          </Button>
-                                      </>
-                                  ) : (
-                                      <>
-                                          <span className="font-semibold mr-auto">Actions:</span>
-                                          <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
-                                              {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
-                                              Reset Password
-                                          </Button>
-                                          <AlertDialog>
-                                              <AlertDialogTrigger asChild>
-                                                  <Button size="sm" variant="destructive" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
-                                                      {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
-                                                      Delete User
-                                                  </Button>
-                                              </AlertDialogTrigger>
-                                              <AlertDialogContent>
-                                                  <AlertDialogHeader>
-                                                      <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                      <AlertDialogDescription>This action cannot be undone. This will permanently delete the user account and all associated data.</AlertDialogDescription>
-                                                  </AlertDialogHeader>
-                                                  <AlertDialogFooter>
-                                                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                      <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
-                                                  </AlertDialogFooter>
-                                              </AlertDialogContent>
-                                          </AlertDialog>
-                                      </>
-                                  )}
+                                <div className="flex items-center justify-end gap-2 text-sm">
+                                    <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
+                                        {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
+                                        Reset Password
+                                    </Button>
+                                    <AlertDialog>
+                                        <AlertDialogTrigger asChild>
+                                            <Button size="sm" variant="destructive" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
+                                                {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
+                                                Delete User
+                                            </Button>
+                                        </AlertDialogTrigger>
+                                        <AlertDialogContent>
+                                            <AlertDialogHeader>
+                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                <AlertDialogDescription>This action cannot be undone. This will permanently delete the user account and all associated data.</AlertDialogDescription>
+                                            </AlertDialogHeader>
+                                            <AlertDialogFooter>
+                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                                            </AlertDialogFooter>
+                                        </AlertDialogContent>
+                                    </AlertDialog>
                                 </div>
                             </TableCell>
                         </TableRow>
+
+                        {u.retakeRequestStatus === 'pending' && (
+                           <TableRow className='bg-yellow-50/50'>
+                                <TableCell colSpan={4} className="py-2">
+                                    <div className="flex items-center justify-end gap-2 text-sm">
+                                        <div className='flex items-center gap-2 text-xs text-muted-foreground mr-auto'>
+                                            <span className="font-bold">Retake Request:</span>
+                                            {getStatusBadge(u.retakeRequestStatus)}
+                                            <span>{formatDate(u.retakeRequestDate)}</span>
+                                        </div>
+                                        <Button size="sm" onClick={() => handleApprove(u.uid)} disabled={actionLoading[`approve-${u.uid}`]} className="bg-green-600 hover:bg-green-700 text-white">
+                                        {actionLoading[`approve-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                        Approve
+                                        </Button>
+                                        <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid)} disabled={actionLoading[`decline-${u.uid}`]}>
+                                        {actionLoading[`decline-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                        Decline
+                                        </Button>
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        )}
                     </Fragment>
                   ))
                 ) : (
@@ -371,57 +367,55 @@ export default function UsersPage() {
                     <div className="text-sm text-muted-foreground">
                       Joined on {formatDate(u.createdAt)}
                     </div>
+                    
+                    {u.retakeRequestStatus === 'pending' ? (
                       <div className="p-3 bg-muted/50 rounded-lg space-y-3">
-                        <p className="font-semibold text-sm">Actions</p>
-                        
-                          {u.retakeRequestStatus === 'pending' ? (
-                            <div className="space-y-2">
-                                  <div className="flex justify-between items-center text-sm">
-                                    <span className="text-muted-foreground">Retake Request</span>
-                                    <span className="font-medium">{formatDate(u.retakeRequestDate)}</span>
-                                </div>
-                                <div className="flex justify-between items-center text-sm">
-                                    <span className="text-muted-foreground">Status</span>
-                                    {getStatusBadge(u.retakeRequestStatus) || <span className="font-medium">N/A</span>}
-                                </div>
-                                <div className="flex gap-2 pt-2">
-                                      <Button size="sm" onClick={() => handleApprove(u.uid)} disabled={actionLoading[`approve-${u.uid}`]} className="w-full bg-green-600 hover:bg-green-700 text-white">
-                                        {actionLoading[`approve-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                        Approve
-                                      </Button>
-                                      <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid)} disabled={actionLoading[`decline-${u.uid}`]} className="w-full">
-                                        {actionLoading[`decline-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
-                                        Decline
-                                      </Button>
-                                </div>
-                            </div>
-                          ) : (
-                            <div className="flex gap-2">
-                              <Button size="sm" variant="outline" className="w-full" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
-                                  {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
-                                  Reset Password
-                              </Button>
-                              <AlertDialog>
-                                  <AlertDialogTrigger asChild>
-                                      <Button size="sm" variant="destructive" className="w-full" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
-                                          {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
-                                          Delete
-                                      </Button>
-                                  </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                          <AlertDialogDescription>This action cannot be undone. This will permanently delete the user account and all associated data.</AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter>
-                                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                          <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
-                                      </AlertDialogFooter>
-                                  </AlertDialogContent>
-                              </AlertDialog>
-                            </div>
-                          )}
-                    </div>
+                          <p className="font-semibold text-sm">Retake Request</p>
+                          <div className="flex justify-between items-center text-sm">
+                            <span className="text-muted-foreground">Date</span>
+                            <span className="font-medium">{formatDate(u.retakeRequestDate)}</span>
+                          </div>
+                          <div className="flex justify-between items-center text-sm">
+                              <span className="text-muted-foreground">Status</span>
+                              {getStatusBadge(u.retakeRequestStatus) || <span className="font-medium">N/A</span>}
+                          </div>
+                          <div className="flex gap-2 pt-2">
+                                <Button size="sm" onClick={() => handleApprove(u.uid)} disabled={actionLoading[`approve-${u.uid}`]} className="w-full bg-green-600 hover:bg-green-700 text-white">
+                                  {actionLoading[`approve-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                  Approve
+                                </Button>
+                                <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid)} disabled={actionLoading[`decline-${u.uid}`]} className="w-full">
+                                  {actionLoading[`decline-${u.uid}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                  Decline
+                                </Button>
+                          </div>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2 pt-2">
+                        <Button size="sm" variant="outline" className="w-full" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
+                            {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
+                            Reset Password
+                        </Button>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button size="sm" variant="destructive" className="w-full" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
+                                    {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
+                                    Delete
+                                </Button>
+                            </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>This action cannot be undone. This will permanently delete the user account and all associated data.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteUser(u.uid)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               ))
