@@ -229,7 +229,7 @@ export default function RolePlayingPage() {
     const getTimeProgressColor = () => {
         if (timeLeft <= 10) return "bg-red-500";
         if (timeLeft <= 20) return "bg-orange-500";
-        return "bg-green-500";
+        return "bg-primary";
     };
 
     if (!scenario) {
@@ -253,7 +253,7 @@ export default function RolePlayingPage() {
                             <CardTitle>{scenario.title}</CardTitle>
                             <CardDescription>with {scenario.agentName}</CardDescription>
                         </div>
-                        <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500')}>
+                        <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-primary')}>
                             <Timer className={cn("h-5 w-5", { "animate-pulse": timeLeft <= 10 })}/>
                             <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
                         </div>
