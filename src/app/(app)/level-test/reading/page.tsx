@@ -226,7 +226,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
-        <Progress value={timeProgress} className="h-2 [&>div]:bg-green-500" indicatorClassName={getTimeProgressColor()} />
+        <Progress value={timeProgress} indicatorClassName={getTimeProgressColor()} />
         <CardDescription className="mt-2">
           Question {currentQuestionIndex + 1} of {questions.length}
         </CardDescription>
@@ -284,11 +284,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
     }, [questions, answers]);
 
     const handleBack = () => {
-        if (viewingUser.job === 'teacher' || viewingUser.email?.toLowerCase() === 'admin@gmail.com') {
-            router.push('/learning-history');
-        } else {
-            router.push('/level-test');
-        }
+        router.push('/learning-history');
     }
 
 
@@ -516,7 +512,6 @@ export default function ReadingLevelTestPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<'intro' | 'testing' | 'results' | 'no_questions'>('intro');
   const [targetUser, setTargetUser] = useState<User | null>(null);
-  const [isPageLoading, setIsPageLoading] = useState(true);
   
   const studentId = searchParams.get('studentId');
   const questionsCollection = "levelTestQuestions";
@@ -534,12 +529,10 @@ export default function ReadingLevelTestPage() {
                     userForView = { ...userDoc.data(), uid: userDoc.id } as User;
                 } else {
                     setView('no_questions');
-                    setIsPageLoading(false);
                     return;
                 }
             } catch {
                  setView('no_questions');
-                 setIsPageLoading(false);
                 return;
             }
         } else {
@@ -557,7 +550,6 @@ export default function ReadingLevelTestPage() {
             
             if (fetchedQuestions.length === 0) {
                 setView('no_questions');
-                setIsPageLoading(false);
                 return;
             }
             
@@ -574,8 +566,6 @@ export default function ReadingLevelTestPage() {
             }
         } catch (error) {
             setView('no_questions');
-        } finally {
-            setIsPageLoading(false);
         }
     };
 
@@ -614,7 +604,7 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
   
-  if (isPageLoading || loading || !user) {
+  if (!user) {
     return null;
   }
   
