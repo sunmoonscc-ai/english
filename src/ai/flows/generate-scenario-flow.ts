@@ -50,7 +50,13 @@ const generateScenarioFlow = ai.defineFlow(
     outputSchema: GenerateScenarioOutputSchema,
   },
   async (input) => {
-    const { output } = await generateScenarioPrompt(input);
+    const { output } = await ai.generate({
+        prompt: {
+            ...generateScenarioPrompt,
+            input,
+        },
+        model: 'gemini-1.5-flash-latest'
+    });
     if (!output) {
       throw new Error("AI failed to generate a scenario. The prompt output was null.");
     }

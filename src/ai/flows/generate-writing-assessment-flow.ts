@@ -73,10 +73,14 @@ const generateWritingAssessmentFlow = ai.defineFlow(
       }))
     };
 
-    const { output } = await assessmentPrompt(promptInput);
+    const { output } = await ai.generate({
+        prompt: {
+            ...assessmentPrompt,
+            input: promptInput,
+        },
+        model: 'gemini-1.5-flash-latest'
+    });
 
-    // The original questions are already available in the client-side context.
-    // Adding them back here was causing a schema validation error.
     if (output) {
       output.assessments.forEach((assessment, index) => {
         // The `question` field is NOT part of the Zod schema, so we don't add it.

@@ -65,6 +65,7 @@ const rolePlayFlow = ai.defineFlow(
 
     try {
       const result = await ai.generate({
+        model: 'gemini-1.5-flash-latest',
         messages,
         config: {
           temperature: 0.7,

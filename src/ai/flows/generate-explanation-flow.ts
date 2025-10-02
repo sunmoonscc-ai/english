@@ -59,7 +59,13 @@ const generateExplanationFlow = ai.defineFlow(
     outputSchema: GenerateExplanationOutputSchema,
   },
   async (input) => {
-    const { output } = await generateExplanationPrompt(input);
+    const { output } = await ai.generate({
+        prompt: {
+            ...generateExplanationPrompt,
+            input,
+        },
+        model: 'gemini-1.5-flash-latest'
+    });
     return output!;
   }
 );
