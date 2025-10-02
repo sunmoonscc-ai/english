@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
@@ -189,7 +189,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
             <CardTitle>Writing Test</CardTitle>
-            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 20 ? 'text-red-500' : timeLeft <= 40 ? 'text-orange-500' : 'text-green-500')}>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeProgressColor())}>
                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
@@ -211,16 +211,24 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
 
       </CardContent>
       <CardFooter className="flex justify-between">
-        <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
-          Previous
-        </Button>
-        {currentQuestionIndex < questions.length - 1 ? (
-          <Button onClick={handleNext}>Next</Button>
-        ) : (
-          <Button onClick={() => handleSubmit(false)} disabled={isSubmitting}>
-            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Submit
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0 || isSubmitting}>
+            Previous
           </Button>
+          {currentQuestionIndex < questions.length - 1 ? (
+              <Button onClick={handleNext} disabled={isSubmitting}>Next</Button>
+          ) : (
+              <Button onClick={() => handleSubmit(false)} disabled={isSubmitting}>
+                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Submit
+              </Button>
+          )}
+        </div>
+        
+        {currentQuestionIndex < questions.length - 1 && (
+            <Button variant="destructive" onClick={() => handleSubmit(false)} disabled={isSubmitting}>
+                Finish Test
+            </Button>
         )}
       </CardFooter>
     </Card>
@@ -241,7 +249,7 @@ export default function WritingLevelTestPage() {
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<View>(View.Loading);
-  const { withLoading, showLoading, hideLoading } = useLoading();
+  const { withLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
 
@@ -249,30 +257,29 @@ export default function WritingLevelTestPage() {
     if (loading || !user) return;
 
     const fetchAndDetermineView = async () => {
-        showLoading();
-        try {
-            const q = query(collection(db, questionsCollection), orderBy("order"));
-            const querySnapshot = await getDocs(q);
-            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-            setQuestions(fetchedQuestions);
-            
-            if (fetchedQuestions.length === 0) {
-                setView(View.NoQuestions);
-                return;
-            }
+        withLoading(async () => {
+          try {
+              const q = query(collection(db, questionsCollection), orderBy("order"));
+              const querySnapshot = await getDocs(q);
+              const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+              setQuestions(fetchedQuestions);
+              
+              if (fetchedQuestions.length === 0) {
+                  setView(View.NoQuestions);
+                  return;
+              }
 
-            setView(View.Intro);
+              setView(View.Intro);
 
-        } catch (error) {
-            setView(View.NoQuestions);
-        } finally {
-            hideLoading();
-        }
+          } catch (error) {
+              setView(View.NoQuestions);
+          }
+        });
     };
     
     fetchAndDetermineView();
 
-  }, [user, loading, showLoading, hideLoading]);
+  }, [user, loading, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -333,6 +340,21 @@ export default function WritingLevelTestPage() {
             />
         )}
 
+        {view === View.Finished && (
+          <Card className="text-center">
+              <CardHeader>
+                  <CardTitle>Test Submitted!</CardTitle>
+                  <CardDescription>Your writing test has been submitted for assessment.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                  <p className="text-muted-foreground">The AI is now analyzing your answers. Your report will be ready shortly.</p>
+              </CardContent>
+              <CardFooter className="flex-col gap-4">
+                  <p className="text-sm text-muted-foreground">Redirecting to report...</p>
+                  <Loader2 className="h-6 w-6 animate-spin" />
+              </CardFooter>
+          </Card>
+        )}
       </div>
     </div>
   );

@@ -82,11 +82,12 @@ const questionFormSchema = z.object({
     path: ['answer'],
 }).refine(data => {
     if (data.type === 'essay') {
-      const filledPrompts = data.essayPrompts?.filter(p => p.type.trim() && p.prompt.trim()) || [];
-      const partiallyFilled = data.essayPrompts?.some(p => (p.type.trim() && !p.prompt.trim()) || (!p.type.trim() && p.prompt.trim()));
+      const prompts = data.essayPrompts || [];
+      const filledPrompts = prompts.filter(p => p.type.trim() && p.prompt.trim());
+      const partiallyFilled = prompts.some(p => (p.type.trim() && !p.prompt.trim()) || (!p.type.trim() && p.prompt.trim()));
       
-      if (partiallyFilled) return false; // Incomplete prompt
-      if (filledPrompts.length === 0) return false; // At least one prompt is required
+      if (partiallyFilled) return false; 
+      if (filledPrompts.length === 0) return false;
     }
     return true;
 }, {
@@ -160,7 +161,8 @@ const QuestionForm = ({
     } else if (values.type === 'short-answer') {
         isReady = !!(values.text && values.answer);
     } else if (values.type === 'essay') {
-        isReady = !!(values.text);
+        const filledPrompts = values.essayPrompts?.filter(p => p.type.trim() && p.prompt.trim()) || [];
+        isReady = !!(values.text && filledPrompts.length > 0);
     }
 
 
@@ -588,7 +590,6 @@ export default function ManageWritingQuestionsPage() {
       try {
         await deleteDoc(doc(db, questionsCollection, questionId));
         toast({ title: "Success", description: "Question deleted successfully." });
-        await fetchQuestions();
         setQuestions(prev => prev.filter(q => q.id !== questionId));
       } catch (error) {
         console.error("Error deleting question:", error);
