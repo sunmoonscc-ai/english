@@ -21,7 +21,7 @@ export async function generateWritingAssessment(
   return generateWritingAssessmentFlow(input);
 }
 
-const assessmentPrompt = `You are an expert English teacher, specialized in assessing written tests for language learners.
+const assessmentPromptText = `You are an expert English teacher, specialized in assessing written tests for language learners.
 Your task is to provide a detailed, fair, and encouraging assessment for a series of answers provided by a student.
 
 Here are the questions and the student's answers:
@@ -50,6 +50,16 @@ After assessing each question individually, provide:
 Your entire response MUST be in the JSON format defined by the output schema.
 `;
 
+const generateWritingAssessmentPrompt = ai.definePrompt({
+  name: 'generateWritingAssessmentPrompt',
+  input: { schema: GenerateWritingAssessmentInputSchema },
+  output: { schema: WritingAssessmentOutputSchema },
+  prompt: assessmentPromptText,
+  config: {
+    temperature: 0.3,
+  },
+});
+
 
 const generateWritingAssessmentFlow = ai.defineFlow(
   {
@@ -66,17 +76,7 @@ const generateWritingAssessmentFlow = ai.defineFlow(
       }))
     };
     
-    const { output } = await ai.generate({
-        model: 'gemini-pro',
-        prompt: assessmentPrompt,
-        input: promptInput,
-        output: {
-            schema: WritingAssessmentOutputSchema,
-        },
-        config: {
-          temperature: 0.3,
-        }
-    });
+    const { output } = await generateWritingAssessmentPrompt(promptInput);
     
     if (!output) {
         throw new Error("AI assessment returned null or undefined.");
