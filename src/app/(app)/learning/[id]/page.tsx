@@ -66,7 +66,6 @@ type Message = {
 };
 
 const TIME_LIMIT_SECONDS = 60;
-const AI_TURN_INTERVAL_MS = 5000;
 
 const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
     return (
@@ -111,9 +110,7 @@ export default function RolePlayingPage() {
     const [docId, setDocId] = useState<string | null>(null);
 
     const mainTimerRef = useRef<NodeJS.Timeout | null>(null);
-    const aiTurnTimerRef = useRef<NodeJS.Timeout | null>(null);
     const chatContainerRef = useRef<HTMLDivElement>(null);
-    const isAiRespondingRef = useRef(false);
 
     const scenarioId = params.id as string;
 
@@ -135,50 +132,13 @@ export default function RolePlayingPage() {
     
     const finishConversation = useCallback(() => {
         if (mainTimerRef.current) clearInterval(mainTimerRef.current);
-        if (aiTurnTimerRef.current) clearInterval(aiTurnTimerRef.current);
+        if (isSending) return; // Prevent finishing if a message is being sent.
         if (!docId) { 
             router.push('/learning');
             return;
         }
         router.push(`/learning/report/${docId}`);
-    }, [docId, router]);
-
-
-    const handleAiTurn = useCallback(async () => {
-        if (isAiRespondingRef.current || !scenario || !docId) return;
-
-        isAiRespondingRef.current = true;
-        
-        try {
-            const currentHistory = (await getDoc(doc(db, `users/${user!.uid}/rolePlays`, docId))).data()?.history || [];
-            
-            const input: RolePlayInput = {
-                scenarioPrompt: scenario.prompt,
-                history: currentHistory.map((m: any) => ({role: m.role as 'user' | 'model', content: m.content})),
-            };
-            
-            const result = await continueConversation(input);
-            let finalHistory: Message[];
-
-            if (result.response) {
-                const aiMessage: Message = { role: 'model', content: result.response };
-                finalHistory = [...currentHistory, aiMessage];
-            } else {
-                throw new Error("AI did not provide a response.");
-            }
-            
-            setHistory(finalHistory);
-
-            const docRef = doc(db, `users/${user!.uid}/rolePlays`, docId);
-            await setDoc(docRef, { history: finalHistory }, { merge: true });
-
-        } catch (error) {
-            console.error(error);
-        } finally {
-            isAiRespondingRef.current = false;
-        }
-    }, [docId, scenario, user]);
-
+    }, [docId, router, isSending]);
 
     useEffect(() => {
         if (view !== 'chatting') return;
@@ -194,13 +154,10 @@ export default function RolePlayingPage() {
             });
         }, 1000);
 
-        aiTurnTimerRef.current = setInterval(handleAiTurn, AI_TURN_INTERVAL_MS);
-
         return () => {
             if (mainTimerRef.current) clearInterval(mainTimerRef.current);
-            if (aiTurnTimerRef.current) clearInterval(aiTurnTimerRef.current);
         };
-    }, [view, finishConversation, handleAiTurn]);
+    }, [view, finishConversation]);
 
 
     const handleStart = async () => {
@@ -231,24 +188,44 @@ export default function RolePlayingPage() {
     };
 
     const handleSendMessage = async () => {
-        if (!userInput.trim() || isSending || !docId) return;
+        if (!userInput.trim() || isSending || !docId || !scenario) return;
 
-        const newUserMessage: Message = { role: 'user', content: userInput.trim() };
-        const currentHistory = [...history, newUserMessage];
-        setHistory(currentHistory);
-        setUserInput('');
         setIsSending(true);
 
+        const newUserMessage: Message = { role: 'user', content: userInput.trim() };
+        const newHistory = [...history, newUserMessage];
+        setHistory(newHistory);
+        setUserInput('');
+        
         try {
-            const docRef = doc(db, `users/${user.uid}/rolePlays`, docId);
-            await setDoc(docRef, { history: currentHistory }, { merge: true });
-        } catch (error) {
-             console.error("Error saving message:", error);
-            const errorMessage: Message = {
-                role: 'model',
-                content: "An error occurred while saving your message. Please try again.",
+            const input: RolePlayInput = {
+                scenarioPrompt: scenario.prompt,
+                history: newHistory,
             };
-            setHistory(prev => [...prev.slice(0, -1), errorMessage]);
+
+            const result = await continueConversation(input);
+            let finalHistory: Message[] = newHistory;
+
+            if (result.response) {
+                const aiMessage: Message = { role: 'model', content: result.response };
+                finalHistory = [...newHistory, aiMessage];
+                setHistory(finalHistory);
+            } else {
+                throw new Error("AI did not provide a response.");
+            }
+
+            const docRef = doc(db, `users/${user!.uid}/rolePlays`, docId);
+            await setDoc(docRef, { history: finalHistory }, { merge: true });
+
+        } catch (error) {
+            console.error("Error during conversation:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Failed to get a response. Please try again."
+            });
+            // Optionally, remove the user's message if AI fails
+            setHistory(history);
         } finally {
             setIsSending(false);
         }
@@ -283,7 +260,7 @@ export default function RolePlayingPage() {
                             <CardDescription>with {scenario.agentName}</CardDescription>
                         </div>
                         <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-primary')}>
-                            <div className="relative flex items-center">
+                             <div className="relative flex items-center">
                                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                                 {timeLeft <= 10 && <Timer className="absolute h-5 w-5" />}
                             </div>
@@ -297,13 +274,17 @@ export default function RolePlayingPage() {
                         <div key={index} className={cn("flex", msg.role === 'user' ? 'justify-end' : 'justify-start')}>
                            <div className={cn(
                                 "max-w-[75%] rounded-lg px-4 py-2",
-                                msg.role === 'user' ? 'bg-primary text-primary-foreground' :
-                                msg.content === '...' ? 'bg-muted animate-pulse' : 'bg-muted'
+                                msg.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'
                             )}>
                                 {msg.content}
                             </div>
                         </div>
                     ))}
+                     {isSending && (
+                        <div className="flex justify-start">
+                            <div className="max-w-[75%] rounded-lg px-4 py-2 bg-muted animate-pulse">...</div>
+                        </div>
+                    )}
                 </CardContent>
                 <CardFooter className="border-t p-4 md:p-6">
                     <div className="flex w-full items-center space-x-2">
@@ -328,5 +309,3 @@ export default function RolePlayingPage() {
         </div>
     );
 }
-
-    
