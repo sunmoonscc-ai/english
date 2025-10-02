@@ -1,7 +1,8 @@
 
 'use client';
 
-import React, { createContext, useState, useContext, ReactNode, useCallback } from 'react';
+import React, { createContext, useState, useContext, ReactNode, useCallback, useEffect } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 interface LoadingContextType {
   isLoading: boolean;
@@ -14,6 +15,12 @@ const LoadingContext = createContext<LoadingContextType | undefined>(undefined);
 
 export const LoadingProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(false);
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    hideLoading();
+  }, [pathname, searchParams]);
 
   const showLoading = useCallback(() => {
     setIsLoading(true);
