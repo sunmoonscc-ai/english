@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, addDoc, setDoc, deleteDoc, doc, orderBy, query } from 'firebase/firestore';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -546,7 +546,7 @@ export default function ManageReadingQuestionsPage() {
     try {
       if (questionId) {
         const questionDocRef = doc(db, questionsCollection, questionId);
-        await updateDoc(questionDocRef, finalData);
+        await setDoc(questionDocRef, finalData, { merge: true });
         toast({ title: "Success", description: "Question updated successfully." });
       } else {
         await addDoc(collection(db, questionsCollection), finalData);
@@ -632,3 +632,5 @@ export default function ManageReadingQuestionsPage() {
     </div>
   );
 }
+
+    

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback, Fragment } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, Timestamp, doc, updateDoc, deleteField, writeBatch, getDocs as getSubDocs } from 'firebase/firestore';
+import { collection, getDocs, Timestamp, doc, setDoc, deleteField, writeBatch, getDocs as getSubDocs } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -133,9 +133,9 @@ export default function UsersPage() {
   const handleDecline = async (studentId: string, testId: 'reading' | 'writing') => {
     try {
       const studentDocRef = doc(db, "users", studentId);
-      await updateDoc(studentDocRef, {
+      await setDoc(studentDocRef, {
         [`retakeRequests.${testId}.status`]: 'declined',
-      });
+      }, { merge: true });
       await fetchUsers();
       toast({ title: "Success", description: `Retake request for ${testId} test has been declined.` });
     } catch (error) {
@@ -406,3 +406,5 @@ export default function UsersPage() {
     </div>
   );
 }
+
+    

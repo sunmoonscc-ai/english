@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, deleteField, Timestamp, addDoc } from "firebase/firestore";
+import { collection, getDocs, doc, setDoc, query, orderBy, getDoc, deleteField, Timestamp, addDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -260,11 +260,9 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
 const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { user: User, questions: Question[], onRetakeRequest?: () => Promise<void>, viewingUser: User }) => {
     const reportRef = useRef<HTMLDivElement>(null);
-    const [isDownloading, setIsDownloading] = useState(false);
-    const [isRequesting, setIsRequesting] = useState(false);
-    const [expandedExplanations, setExpandedExplanations] = useState<Set<string>>(new Set());
     const router = useRouter();
     const { toast } = useToast();
+    const searchParams = useSearchParams();
 
     const { level, levelTest, retakeRequests, displayName } = user;
     const { answers } = levelTest || {};
@@ -284,7 +282,12 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
     }, [questions, answers]);
 
     const handleBack = () => {
-        router.push('/learning-history');
+        const from = searchParams.get('from');
+        if (from === 'history') {
+            router.push('/learning-history');
+        } else {
+            router.push('/level-test');
+        }
     }
 
 
@@ -320,7 +323,6 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
     const handleDownload = async () => {
         if (!reportRef.current) return;
         
-        setIsDownloading(true);
         try {
             const canvas = await html2canvas(reportRef.current, { scale: 2 });
             const imgData = canvas.toDataURL('image/png');
@@ -342,8 +344,6 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
                 title: "Download Failed",
                 description: "Could not generate the PDF report."
             });
-        } finally {
-            setIsDownloading(false);
         }
     };
     
@@ -356,7 +356,6 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
 
     const handleRetakeRequest = async () => {
       if (!onRetakeRequest) return;
-      setIsRequesting(true);
       try {
         await onRetakeRequest();
         toast({
@@ -370,8 +369,6 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
           description: "Failed to send your request. Please try again."
         });
         console.error("Error sending retake request: ", error);
-      } finally {
-        setIsRequesting(false);
       }
     };
 
@@ -386,22 +383,23 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
           return (
             <div className='flex flex-col items-center gap-2'>
               <p className="text-sm text-destructive">Your retake request was declined.</p>
-              <Button onClick={handleRetakeRequest} disabled={isRequesting}>
-                {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+              <Button onClick={handleRetakeRequest}>
+                <Send className='mr-2 h-4 w-4' />
                 Request Again
               </Button>
             </div>
           );
         default: // 'none', 'approved', or undefined
           return (
-            <Button onClick={handleRetakeRequest} disabled={isRequesting}>
-              {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+            <Button onClick={handleRetakeRequest}>
+              <Send className='mr-2 h-4 w-4' />
               Request Retake
             </Button>
           );
       }
     }
 
+    const [expandedExplanations, setExpandedExplanations] = useState(new Set());
     return (
         <div className="space-y-6">
             <div className="flex items-center justify-between print:hidden">
@@ -411,8 +409,8 @@ const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { u
                         <ArrowLeft className="mr-2 h-4 w-4" />
                         Back
                     </Button>
-                    <Button onClick={handleDownload} disabled={isDownloading}>
-                        {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
+                    <Button onClick={handleDownload}>
+                        <Download className="mr-2 h-4 w-4" />
                         Download
                     </Button>
                 </div>
@@ -558,8 +556,9 @@ export default function ReadingLevelTestPage() {
             if (userForView.levelTest && !readingRetakeApproved) {
                 setView('results');
             } else {
-                if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
-                     setView('no_questions'); // Teachers/Admins can't take the test themselves
+                 const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
+                if (user.job === 'teacher' && !isAdmin) {
+                     setView('no_questions');
                 } else {
                     setView('intro');
                 }
@@ -577,14 +576,14 @@ export default function ReadingLevelTestPage() {
     if (!user) return;
     try {
         const userDocRef = doc(db, "users", user.uid);
-        await updateDoc(userDocRef, {
+        await setDoc(userDocRef, {
             level: testResultData.level,
             levelTest: testResultData,
             'retakeRequests.reading': {
               status: 'none',
               date: Timestamp.now()
             }
-        });
+        }, { merge: true });
         await reloadUser();
         setView('results');
    } catch (error) {
@@ -595,16 +594,16 @@ export default function ReadingLevelTestPage() {
   const handleRetakeRequest = useCallback(async () => {
       if (!user?.uid) return;
       const userDocRef = doc(db, "users", user.uid);
-      await updateDoc(userDocRef, {
+      await setDoc(userDocRef, {
         'retakeRequests.reading': {
           status: 'pending',
           date: Timestamp.now(),
         }
-      });
+      }, { merge: true });
       await reloadUser();
   }, [user, reloadUser]);
   
-  if (!user) {
+  if (loading || !user) {
     return null;
   }
   
@@ -661,3 +660,5 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
+
+    

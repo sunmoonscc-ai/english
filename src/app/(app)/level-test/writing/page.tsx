@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, addDoc, Timestamp, updateDoc, doc } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, addDoc, Timestamp, setDoc, doc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -264,13 +264,13 @@ export default function WritingLevelTestPage() {
         const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
 
         const userDocRef = doc(db, "users", user.uid);
-        await updateDoc(userDocRef, {
+        await setDoc(userDocRef, {
             'retakeRequests.writing': {
                 status: 'none',
                 date: Timestamp.now()
             },
             hasCompletedWritingTest: true,
-        });
+        }, { merge: true });
         await reloadUser();
         router.push(`/level-test/writing/report/${docRef.id}`);
     } catch (error) {
@@ -325,3 +325,5 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
+
+    

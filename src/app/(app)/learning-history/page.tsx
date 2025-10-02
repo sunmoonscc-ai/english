@@ -291,7 +291,8 @@ export default function LearningHistoryPage() {
   if (loading || !user) {
     return null;
   }
-  const isTeacherOrAdmin = user?.job === 'teacher' || user.email?.toLowerCase() === 'admin@gmail.com';
+  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+  const isTeacherOrAdmin = user?.job === 'teacher' || isAdmin;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -302,5 +303,7 @@ export default function LearningHistoryPage() {
     </div>
   );
 }
+
+    
 
     

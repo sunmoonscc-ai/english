@@ -4,7 +4,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, getDoc, DocumentData, updateDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, DocumentData, setDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -74,15 +74,15 @@ export default function WritingReportPage() {
           
           if(assessmentResult) {
             const updatedSubmissionData = { ...submissionData, assessment: assessmentResult };
-            await updateDoc(submissionDocRef, { assessment: assessmentResult, 'assessment.overallScore': assessmentResult.overallScore });
+            await setDoc(submissionDocRef, { assessment: assessmentResult, 'assessment.overallScore': assessmentResult.overallScore }, { merge: true });
             setSubmission(updatedSubmissionData);
             
             // Also update the user's main document if it's their own report
             if (!studentId && user?.uid) {
                 const userDocRef = doc(db, "users", user.uid);
-                await updateDoc(userDocRef, {
+                await setDoc(userDocRef, {
                     writingScore: assessmentResult.overallScore
-                });
+                }, { merge: true });
                 await reloadUser();
             }
           }
@@ -128,17 +128,26 @@ export default function WritingReportPage() {
       if (!user?.uid) return;
       try {
           const userDocRef = doc(db, "users", user.uid);
-          await updateDoc(userDocRef, {
+          await setDoc(userDocRef, {
               'retakeRequests.writing': {
                   status: 'pending',
                   date: Timestamp.now()
               }
-          });
+          }, { merge: true });
           await reloadUser();
       } catch (error) {
           console.error("Error requesting retake:", error);
       }
   };
+
+  const handleBack = () => {
+    const from = searchParams.get('from');
+    if (from === 'history') {
+        router.push('/learning-history');
+    } else {
+        router.push('/level-test');
+    }
+  }
   
   const renderRetakeFooter = () => {
     if (studentId) return null; // Teachers/admins don't see retake button on student reports
@@ -193,7 +202,7 @@ export default function WritingReportPage() {
       <div className="flex items-center justify-between print:hidden mb-6">
             <h1 className="text-3xl font-bold tracking-tight">Writing Test Report</h1>
             <div className="flex gap-2">
-                <Button variant="outline" onClick={() => router.push('/learning-history')}>
+                <Button variant="outline" onClick={handleBack}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back
                 </Button>
@@ -332,3 +341,5 @@ export default function WritingReportPage() {
     </div>
   );
 }
+
+    

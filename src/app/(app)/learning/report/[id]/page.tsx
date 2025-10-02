@@ -2,9 +2,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, getDoc, DocumentData, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, DocumentData, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { generateConversationReport } from '@/ai/flows/conversation-report-flow';
 import { ConversationReportOutput } from '@/ai/flows/types';
@@ -30,7 +30,6 @@ type Message = {
 export default function ReportPage() {
   const router = useRouter();
   const params = useParams();
-  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [report, setReport] = useState<ConversationReportOutput | null>(null);
   const [conversation, setConversation] = useState<DocumentData | null>(null);
@@ -39,8 +38,7 @@ export default function ReportPage() {
 
 
   const reportId = params.id as string;
-  const studentId = searchParams.get('studentId'); // For teachers viewing student reports
-  const targetUserId = studentId || user?.uid;
+  const targetUserId = user?.uid;
 
   const fetchReport = useCallback(async () => {
     if (!targetUserId || !reportId) return;
@@ -68,7 +66,7 @@ export default function ReportPage() {
         });
         setReport(generatedReport);
         // Save the generated report back to Firestore to avoid re-generation
-        await updateDoc(conversationDocRef, { report: generatedReport });
+        await setDoc(conversationDocRef, { report: generatedReport }, { merge: true });
       }
     } catch (err) {
       console.error('Error fetching or generating report:', err);
@@ -217,3 +215,5 @@ export default function ReportPage() {
     </div>
   );
 }
+
+    
