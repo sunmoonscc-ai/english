@@ -241,8 +241,8 @@ export default function WritingLevelTestPage() {
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [isReady, setIsReady] = useState(false);
-  const [isTakingTest, setIsTakingTest] = useState(false);
-  const { withLoading, showLoading } = useLoading();
+  const [showTest, setShowTest] = useState(false);
+  const { showLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
 
@@ -250,7 +250,6 @@ export default function WritingLevelTestPage() {
     if (loading || !user) return;
 
     const checkStatusAndFetch = async () => {
-      await withLoading(async () => {
         try {
           const submissionsQuery = query(
             collection(db, `users/${user.uid}/writingTests`),
@@ -263,7 +262,7 @@ export default function WritingLevelTestPage() {
           if (!submissionSnapshot.empty && !writingRetakeApproved) {
             const latestSubmissionId = submissionSnapshot.docs[0].id;
             router.replace(`/level-test/writing/report/${latestSubmissionId}`);
-            return; // 리디렉션 후 함수 종료
+            return;
           }
 
           const q = query(collection(db, questionsCollection), orderBy("order"));
@@ -272,17 +271,17 @@ export default function WritingLevelTestPage() {
           
           if (fetchedQuestions.length > 0) {
             setQuestions(fetchedQuestions);
+            setShowTest(true);
           }
-          setIsReady(true);
         } catch (error) {
           console.error("Error in writing test page:", error);
-          setIsReady(true); // 에러가 발생해도 준비 상태로 전환하여 안내 메시지 표시
+        } finally {
+            setIsReady(true);
         }
-      });
     };
 
     checkStatusAndFetch();
-  }, [user, loading, router, withLoading]);
+  }, [user, loading, router]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -305,10 +304,10 @@ export default function WritingLevelTestPage() {
   }, [user, router, reloadUser]);
   
   if (loading || !user || !isReady) {
-    return null; // 모든 확인이 끝날 때까지 아무것도 렌더링하지 않음
+    return null;
   }
 
-  if (isTakingTest) {
+  if (showTest) {
     return (
       <div className="container mx-auto p-4 md:p-8">
         <div className="w-full max-w-4xl mx-auto space-y-6">
@@ -322,35 +321,11 @@ export default function WritingLevelTestPage() {
     );
   }
 
-  if (questions.length === 0) {
-    return (
-      <div className="container mx-auto p-4 md:p-8">
-        <div className="w-full max-w-4xl mx-auto space-y-6">
-          <Card className="text-center">
-            <CardHeader>
-                <CardTitle>Test Unavailable</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <p className="text-muted-foreground">The writing test is not available at the moment. Please check back later.</p>
-                 {(user.job === 'teacher' || user.email === 'admin@gmail.com') ? (
-                    <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test/manage/writing'); }}>
-                        Manage Questions
-                    </Button>
-                 ) : (
-                    <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test'); }}>Back to Tests</Button>
-                 )}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-  
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="w-full max-w-4xl mx-auto space-y-6">
         <TestIntroduction
-            onStartTest={() => setIsTakingTest(true)}
+            onStartTest={() => setShowTest(true)}
             totalQuestions={questions.length}
             timeLimit={TIME_LIMIT_SECONDS}
         />
