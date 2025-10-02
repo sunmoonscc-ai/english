@@ -555,12 +555,15 @@ export default function ReadingLevelTestPage() {
                 setView('no_questions');
                 return;
             }
+
+            if (from === 'history') {
+                setView('results');
+                return;
+            }
             
             const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
 
-            if (userForView.levelTest && !readingRetakeApproved && from !== 'history') {
-                setView('results');
-            } else if (from === 'history') {
+            if (userForView.levelTest && !readingRetakeApproved) {
                 setView('results');
             }
             else {
@@ -676,3 +679,5 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
+
+    
