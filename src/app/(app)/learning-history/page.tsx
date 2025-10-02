@@ -101,10 +101,6 @@ const TeacherView = () => {
         fetchStudents();
     }, [fetchStudents]);
     
-    const handleViewReport = (path: string) => {
-        router.push(path);
-    };
-
     return (
         <Card>
           <CardHeader>
@@ -142,9 +138,9 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                                             </div>
-                                                            <Button onClick={() => handleViewReport(`/level-test/reading?studentId=${student.id}`)} variant="outline" size="sm">
-                                                                View Report
-                                                            </Button>
+                                                            <Link href={`/level-test/reading?studentId=${student.id}`} passHref>
+                                                              <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
+                                                            </Link>
                                                         </div>
                                                     </li>
                                                 )
@@ -158,9 +154,9 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
-                                                            <Button onClick={() => handleViewReport(`/level-test/writing/report/${item.id}?studentId=${student.id}`)} variant="outline" size="sm">
-                                                                View Report
-                                                            </Button>
+                                                            <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`} passHref>
+                                                              <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
+                                                            </Link>
                                                         </div>
                                                     </li>
                                                 )
@@ -173,9 +169,9 @@ const TeacherView = () => {
                                                                 <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                             </div>
-                                                            <Button onClick={() => handleViewReport(`/learning/report/${item.id}?studentId=${student.id}`)} variant="outline" size="sm">
-                                                                View Report
-                                                            </Button>
+                                                            <Link href={`/learning/report/${item.id}?studentId=${student.id}`} passHref>
+                                                              <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
+                                                            </Link>
                                                         </div>
                                                     </li>
                                                 )
@@ -329,13 +325,13 @@ export default function LearningHistoryPage() {
   if (loading || !user) {
     return null;
   }
-  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+  const isAdmin = user?.job === 'teacher' || user.email?.toLowerCase() === 'admin@gmail.com';
 
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight">Learning History</h1>
-        {isAdmin || user?.job === 'teacher' ? <TeacherView /> : <StudentView user={user} />}
+        {isAdmin ? <TeacherView /> : <StudentView user={user} />}
       </div>
     </div>
   );

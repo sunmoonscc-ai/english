@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { Question } from '../reading/page';
 
 
-const TIME_LIMIT_SECONDS = 60;
+const TIME_LIMIT_SECONDS = 60 * 20;
 
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (

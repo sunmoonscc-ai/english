@@ -44,7 +44,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     return null;
   }
   
-  const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+  const isAdmin = user.job === 'teacher' || user.email?.toLowerCase() === 'admin@gmail.com';
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard" },
@@ -62,12 +62,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const visibleNavItems = isAdmin ? [...navItems, ...adminNavItems] : navItems;
   
   const isManageActive = pathname.startsWith('/level-test/manage');
-
-  const handleLinkClick = (href: string) => {
-    if (href === pathname) {
-      return;
-    }
-  }
 
   return (
     <SidebarProvider>
@@ -92,7 +86,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             asChild
                             isActive={item.href === '/level-test/manage' ? isManageActive : pathname === item.href}
                             tooltip={{ children: item.label, side: "right" }}
-                            onClick={() => handleLinkClick(item.href)}
                         >
                             <Link href={item.href}>
                                 <item.icon />
