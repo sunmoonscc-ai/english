@@ -21,7 +21,7 @@ import '@/ai/flows/conversation-report-flow.ts';
 
 
 export default genkit({
-  plugins: [googleAI()],
+  plugins: [googleAI({ apiVersion: 'v1' })],
   flowStateStore: 'firebase',
   traceStore: 'firebase',
 });

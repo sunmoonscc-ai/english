@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview Genkit AI configuration with Google AI (Gemini) plugin
  */
@@ -8,6 +9,7 @@ import { googleAI } from '@genkit-ai/googleai';
 export const ai = genkit({
   plugins: [
     googleAI({
+      apiVersion: 'v1',
       apiKey: "AIzaSyB_kI-dLoyO3gVRDVQ16tiTqBc3fY4_OcU"
     }),
   ],
