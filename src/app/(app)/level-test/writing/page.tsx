@@ -245,10 +245,17 @@ export default function WritingLevelTestPage() {
   const [showIntro, setShowIntro] = useState(true);
 
   const questionsCollection = "writingTestQuestions";
-
+  
   useEffect(() => {
     if (loading || !user) return;
     
+    // If user has taken the test and retake is not approved, redirect to report
+    const writingRetakeApproved = user.retakeRequests?.writing?.status === 'approved';
+    if (user.writingTest && !writingRetakeApproved) {
+      router.replace('/level-test/writing/report');
+      return;
+    }
+
     const fetchQuestions = async () => {
         const q = query(collection(db, questionsCollection), orderBy("order"));
         const querySnapshot = await getDocs(q);
@@ -261,7 +268,8 @@ export default function WritingLevelTestPage() {
     };
 
     fetchQuestions();
-  }, [user, loading]);
+  }, [user, loading, router]);
+
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
