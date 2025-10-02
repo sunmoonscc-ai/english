@@ -127,7 +127,7 @@ export default function LevelTestCategoryPage() {
                     {user.level}
                   </Badge>
                 )}
-                 {category.id === 'writing' && user?.writingScore && (
+                 {category.id === 'writing' && user && typeof user.writingScore === 'number' && (
                     <Badge variant="outline" className="absolute top-4 right-4 text-base font-bold p-2">
                         {user.writingScore.toFixed(1)}
                     </Badge>
@@ -140,5 +140,3 @@ export default function LevelTestCategoryPage() {
     </div>
   );
 }
-
-    
