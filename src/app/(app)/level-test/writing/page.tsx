@@ -49,10 +49,11 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
 
 const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   questions: Question[];
-  onTestComplete: (result: { answers: Record<string, string>; questions: Question[] }) => void;
+  onTestComplete: (result: { answers: Record<string, string>; questions: Question[], selectedEssayPrompts: Record<string, string> }) => void;
   timeLimit: number;
 }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [selectedEssayPrompts, setSelectedEssayPrompts] = useState<Record<string, string>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeLimit);
@@ -74,13 +75,14 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     const testResultData = {
         answers,
         questions,
+        selectedEssayPrompts,
         date: Timestamp.now(),
     };
     
     onTestComplete(testResultData);
     setIsSubmitting(false);
 
-  }, [isSubmitting, answers, onTestComplete, toast, questions]);
+  }, [isSubmitting, answers, onTestComplete, toast, questions, selectedEssayPrompts]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -102,6 +104,11 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   const handleAnswerChange = (questionId: string, answer: string) => {
     setAnswers(prev => ({ ...prev, [questionId]: answer }));
   };
+  
+  const handleEssayPromptSelection = (questionId: string, promptType: string) => {
+    setSelectedEssayPrompts(prev => ({ ...prev, [questionId]: promptType }));
+  };
+
 
   const handleNext = () => {
     if (currentQuestionIndex < questions.length - 1) {
@@ -112,7 +119,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   const currentQuestion = questions[currentQuestionIndex];
   
   const timeProgress = (timeLeft / timeLimit) * 100;
-   const getTimeTextColor = () => {
+  const getTimeTextColor = () => {
     if (timeLeft <= timeLimit * 0.1) return "text-red-500";
     if (timeLeft <= timeLimit * 0.3) return "text-orange-500";
     return "text-green-500";
@@ -147,8 +154,9 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
             );
         case 'essay':
              if (nonEmptyEssayPrompts.length === 0) return null;
+             const defaultPrompt = nonEmptyEssayPrompts[0].type;
              return (
-                <Tabs defaultValue={nonEmptyEssayPrompts[0].type} className="w-full">
+                <Tabs defaultValue={defaultPrompt} onValueChange={(value) => handleEssayPromptSelection(currentQuestion.id, value)} className="w-full">
                   <TabsList>
                     {nonEmptyEssayPrompts.map(prompt => (
                       <TabsTrigger key={prompt.type} value={prompt.type}>{prompt.type}</TabsTrigger>
@@ -235,7 +243,7 @@ enum View {
 
 
 export default function WritingLevelTestPage() {
-  const { user, loading, reloadUser } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<View>(View.Loading);
@@ -276,13 +284,12 @@ export default function WritingLevelTestPage() {
     await withLoading(async () => {
        try {
             const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
-            await reloadUser();
             router.push(`/level-test/writing/report/${docRef.id}`);
        } catch (error) {
            console.error("Writing test submission failed:", error);
        }
     });
-  }, [user, reloadUser, withLoading, router]);
+  }, [user, router, withLoading]);
 
   if (view === View.Loading || !user) {
     return (
