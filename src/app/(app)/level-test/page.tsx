@@ -22,19 +22,19 @@ interface TestCategory {
 const testCategories: TestCategory[] = [
   {
     id: "reading",
-    title: "Level Test",
-    description: "Assess your English skills with a comprehensive test.",
+    title: "Reading Test",
+    description: "Assess your English reading skills with a comprehensive test.",
     icon: BookOpen,
     href: "/level-test/reading",
     disabled: false,
   },
   {
     id: "writing",
-    title: "Writing",
+    title: "Writing Test",
     description: "Evaluate your skills in writing clear, structured text.",
     icon: PenSquare,
-    href: "#",
-    disabled: true,
+    href: "/level-test/writing",
+    disabled: false,
   },
   {
     id: "speaking",

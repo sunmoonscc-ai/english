@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
@@ -35,19 +35,19 @@ export interface Question {
   order: number;
 }
 
-const TIME_LIMIT_SECONDS = 60;
+const TIME_LIMIT_SECONDS = 60 * 20; // 20 minutes
 
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (
         <Card className="text-center">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl">Level Test</CardTitle>
-                <CardDescription>You are about to start the English level test.</CardDescription>
+                <CardTitle className="text-3xl">Reading Test</CardTitle>
+                <CardDescription>You are about to start the English Reading test.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{timeLimit}</span> seconds to complete it.
+                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{Math.floor(timeLimit / 60)}</span> minutes to complete it.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
@@ -55,6 +55,7 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
                 <Button onClick={onStartTest} size="lg">
                     Start Test
                 </Button>
+                 <Button variant="ghost" size="sm" onClick={() => window.history.back()}>Back to Tests</Button>
             </CardFooter>
         </Card>
     );
@@ -110,7 +111,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
     await onTestComplete(testResultData);
     setIsSubmitting(false);
 
-  }, [isSubmitting, questions, answers, user, onTestComplete, toast]);
+  }, [isSubmitting, questions, answers, onTestComplete]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -153,8 +154,8 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   
   const timeProgress = (timeLeft / timeLimit) * 100;
   const getTimeProgressColor = () => {
-    if (timeLeft <= 20) return "bg-red-500";
-    if (timeLeft <= 40) return "bg-orange-500";
+    if (timeLeft <= 60) return "bg-red-500";
+    if (timeLeft <= 120) return "bg-orange-500";
     return "bg-green-500";
   };
 
@@ -201,8 +202,8 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
     <Card>
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
-            <CardTitle>Level Test</CardTitle>
-            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 20 ? 'text-red-500' : timeLeft <= 40 ? 'text-orange-500' : 'text-green-500')}>
+            <CardTitle>Reading Test</CardTitle>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 60 ? 'text-red-500' : timeLeft <= 120 ? 'text-orange-500' : 'text-green-500')}>
                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
@@ -250,7 +251,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const { withLoading } = useLoading();
 
     const { level, levelTest, retakeRequestStatus, displayName } = user;
-    const { answers, score: legacyScore } = levelTest || {}; // score is legacy, calculated dynamically now
+    const { answers } = levelTest || {};
     
     const { score, total } = useMemo(() => {
         const mcQuestions = questions.filter(q => q.type === 'multiple-choice');
@@ -289,6 +290,9 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
                 <CardContent>
                     <p>Could not find your test results. Please try taking the test again.</p>
                 </CardContent>
+                 <CardFooter className="justify-center">
+                    <Button onClick={() => router.push('/level-test')}>Back to Tests</Button>
+                 </CardFooter>
             </Card>
         );
     }
@@ -495,6 +499,7 @@ export default function ReadingLevelTestPage() {
   const { withLoading } = useLoading();
   
   const studentId = searchParams.get('studentId');
+  const questionsCollection = "levelTestQuestions";
 
   useEffect(() => {
     if (loading || !user) return;
@@ -525,7 +530,7 @@ export default function ReadingLevelTestPage() {
         setTargetUser(userForView);
 
         try {
-            const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+            const q = query(collection(db, questionsCollection), orderBy("order"));
             const querySnapshot = await getDocs(q);
             const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
             setQuestions(fetchedQuestions);
@@ -539,7 +544,7 @@ export default function ReadingLevelTestPage() {
                 setView('results');
             } else {
                 if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
-                    setView('no_questions'); // Teachers/Admins can't take the test themselves
+                     setView('no_questions'); // Teachers/Admins can't take the test themselves
                 } else {
                     setView('intro');
                 }
@@ -605,11 +610,14 @@ export default function ReadingLevelTestPage() {
                     <CardTitle>Test Unavailable</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-muted-foreground">The level test is not available at the moment. Please check back later.</p>
+                    <p className="text-muted-foreground">The reading test is not available at the moment. Please check back later.</p>
                      {(user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId && (
-                        <Button className="mt-4" onClick={() => router.push('/level-test/manage')}>
+                        <Button className="mt-4" onClick={() => router.push('/level-test/manage/reading')}>
                             Manage Questions
                         </Button>
+                     )}
+                     {!((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) && (
+                        <Button className="mt-4" onClick={() => router.push('/level-test')}>Back to Tests</Button>
                      )}
                 </CardContent>
             </Card>

@@ -144,7 +144,7 @@ const QuestionForm = ({
               passage: values.passage,
               questionText: values.text,
               options: values.type === 'multiple-choice' ? values.options : undefined,
-              answer: values.answer || (values.type === 'essay' ? 'A good essay for this topic would discuss...' : ''),
+              answer: values.type === 'essay' ? (values.answer || 'A good essay for this topic would discuss...') : values.answer,
           };
           
           const result = await generateExplanation(input);
@@ -174,7 +174,7 @@ const QuestionForm = ({
     <Card>
       <CardHeader>
         <CardTitle>{question ? 'Edit Question' : 'Add New Question'}</CardTitle>
-        <CardDescription>Manage questions for all level tests here.</CardDescription>
+        <CardDescription>Manage questions for the Reading test here.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -480,7 +480,7 @@ export default function ManageReadingQuestionsPage() {
           delete finalData.options;
       }
       if (finalData.type === 'essay') {
-          finalData.answer = '';
+          finalData.answer = data.answer || '';
       }
 
       try {
@@ -547,8 +547,8 @@ export default function ManageReadingQuestionsPage() {
       <Card>
         <CardHeader className="flex flex-row justify-between items-center">
           <div>
-            <CardTitle>Manage Level Test Questions</CardTitle>
-            <CardDescription>Add, edit, or delete questions for the level test.</CardDescription>
+            <CardTitle>Manage Reading Test Questions</CardTitle>
+            <CardDescription>Add, edit, or delete questions for the reading test.</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test/manage')}>

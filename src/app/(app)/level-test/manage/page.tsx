@@ -20,19 +20,19 @@ interface TestCategory {
 const testCategories: TestCategory[] = [
   {
     id: "reading",
-    title: "Reading & Writing",
-    description: "Manage questions for the unified level test.",
+    title: "Reading",
+    description: "Manage questions for the reading comprehension test.",
     icon: BookOpen,
     href: "/level-test/manage/reading",
     disabled: false,
   },
   {
     id: "writing",
-    title: "Writing (Legacy)",
-    description: "This is now part of the unified Reading & Writing test.",
+    title: "Writing",
+    description: "Manage questions for the writing skills test.",
     icon: PenSquare,
-    href: "#",
-    disabled: true,
+    href: "/level-test/manage/writing",
+    disabled: false,
   },
     {
     id: "speaking",
