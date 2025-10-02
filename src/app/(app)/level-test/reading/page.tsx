@@ -514,6 +514,7 @@ export default function ReadingLevelTestPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<'intro' | 'testing' | 'results' | 'no_questions'>('intro');
   const [targetUser, setTargetUser] = useState<User | null>(null);
+  const [isPageReady, setIsPageReady] = useState(false);
   
   const studentId = searchParams.get('studentId');
   const from = searchParams.get('from');
@@ -522,70 +523,76 @@ export default function ReadingLevelTestPage() {
   useEffect(() => {
     if (loading || !user) return;
 
-    const initializePage = async () => {
-        let userForView: User | null = null;
-        if (studentId) {
-            // Admin/Teacher is viewing a student's results
-            try {
-                const userDoc = await getDoc(doc(db, "users", studentId));
-                if (userDoc.exists()) {
-                    userForView = { ...userDoc.data(), uid: userDoc.id } as User;
-                } else {
-                    setView('no_questions');
-                    return;
-                }
-            } catch {
-                 setView('no_questions');
-                return;
-            }
-        } else {
-            // User is viewing their own test/results
-            userForView = user;
-        }
-        
-        setTargetUser(userForView);
-
+    const initializeUser = async () => {
+      let userForView: User | null = null;
+      if (studentId) {
         try {
-            const q = query(collection(db, questionsCollection), orderBy("order"));
-            const querySnapshot = await getDocs(q);
-            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-            setQuestions(fetchedQuestions);
-            
-            if (fetchedQuestions.length === 0) {
-                setView('no_questions');
-                return;
-            }
-
-            if (from === 'history') {
-                setView('results');
-                return;
-            }
-            
-            const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
-
-            if (userForView.levelTest && !readingRetakeApproved) {
-                setView('results');
-            }
-            else {
-                const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
-                const isTeacherOnly = user.job === 'teacher' && !isAdmin;
-
-                if (studentId) { // If admin/teacher is viewing a student report, always show results.
-                    setView('results');
-                } else if (isTeacherOnly) { // Teachers cannot take tests.
-                    setView('no_questions');
-                } else { // Student or Admin taking test.
-                    setView('intro');
-                }
-            }
-        } catch (error) {
+          const userDoc = await getDoc(doc(db, "users", studentId));
+          if (userDoc.exists()) {
+            userForView = { ...userDoc.data(), uid: userDoc.id } as User;
+          } else {
             setView('no_questions');
+            setIsPageReady(true);
+            return;
+          }
+        } catch {
+          setView('no_questions');
+          setIsPageReady(true);
+          return;
         }
+      } else {
+        userForView = user;
+      }
+      setTargetUser(userForView);
+    };
+
+    initializeUser();
+  }, [user, loading, studentId]);
+
+  useEffect(() => {
+    if (!targetUser) return;
+    
+    const initializePage = async () => {
+      try {
+        const q = query(collection(db, questionsCollection), orderBy("order"));
+        const querySnapshot = await getDocs(q);
+        const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+        setQuestions(fetchedQuestions);
+
+        if (fetchedQuestions.length === 0) {
+          setView('no_questions');
+          setIsPageReady(true);
+          return;
+        }
+
+        if (from === 'history') {
+          setView('results');
+        } else {
+          const readingRetakeApproved = targetUser?.retakeRequests?.reading?.status === 'approved';
+          if (targetUser.levelTest && !readingRetakeApproved) {
+            setView('results');
+          } else {
+            const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+            const isTeacherOnly = user?.job === 'teacher' && !isAdmin;
+
+            if (studentId) {
+              setView('results');
+            } else if (isTeacherOnly) {
+              setView('no_questions');
+            } else {
+              setView('intro');
+            }
+          }
+        }
+      } catch (error) {
+        setView('no_questions');
+      } finally {
+        setIsPageReady(true);
+      }
     };
 
     initializePage();
-
-  }, [user, loading, studentId, router, from]);
+  }, [targetUser, from, studentId, user]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -622,7 +629,7 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
   
-  if (loading || !user || !targetUser) {
+  if (loading || !user || !isPageReady || !targetUser) {
     return null;
   }
   
@@ -679,5 +686,3 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
-
-    

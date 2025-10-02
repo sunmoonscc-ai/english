@@ -17,7 +17,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -47,48 +47,49 @@ const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
 
-    const fetchStudents = useCallback(async () => {
+    const fetchStudentsAndHistories = useCallback(async () => {
         try {
             const q = query(collection(db, "users"), where("job", "==", "student"));
             const querySnapshot = await getDocs(q);
-            const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+
+            const studentListPromises = querySnapshot.docs.map(async (docSnapshot) => {
+                const studentData = { id: docSnapshot.id, ...docSnapshot.data() } as Student;
+                let fullHistory: any[] = [];
+                
+                if (studentData.levelTest) {
+                    fullHistory.push({ type: 'levelTest', ...studentData.levelTest });
+                }
+                if (studentData.writingTest) {
+                    fullHistory.push({ type: 'writingTest', ...studentData.writingTest });
+                }
+
+                fullHistory.sort((a, b) => {
+                    const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                    const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                    return dateB - dateA;
+                });
+                
+                setStudentHistories(prev => ({...prev, [studentData.id]: fullHistory}));
+                
+                return studentData;
+            });
+
+            const studentList = await Promise.all(studentListPromises);
             setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+
         } catch (error) {
-            console.error("Error fetching students:", error);
+            console.error("Error fetching students and histories:", error);
         }
     }, []);
 
     const fetchStudentHistory = useCallback(async (studentId: string) => {
-        if (studentHistories[studentId]) return; // Already fetched
-
-        let fullHistory: any[] = [];
-        try {
-            const userDoc = await getDoc(doc(db, "users", studentId));
-            if (userDoc.exists()) {
-                const data = userDoc.data();
-                if (data.levelTest) {
-                     fullHistory.push({ type: 'levelTest', ...data.levelTest });
-                }
-                if (data.writingTest) {
-                    fullHistory.push({ type: 'writingTest', ...data.writingTest });
-                }
-            }
-
-            fullHistory.sort((a, b) => {
-                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                return dateB - dateA;
-            });
-            
-            setStudentHistories(prev => ({...prev, [studentId]: fullHistory}));
-        } catch (error) {
-            console.error(`Error fetching history for student ${studentId}:`, error);
-        }
+        // This function is now mostly for pre-loading, but the main logic is in fetchStudentsAndHistories
+        if (studentHistories[studentId]) return;
     }, [studentHistories]);
 
     useEffect(() => {
-        fetchStudents();
-    }, [fetchStudents]);
+        fetchStudentsAndHistories();
+    }, [fetchStudentsAndHistories]);
     
     const formatTestResults = (student: Student) => {
         const readingResult = student.level ? `Reading: ${student.level}` : 'Reading: (no)';
@@ -148,7 +149,7 @@ const TeacherView = () => {
                                             }
                                             if (item.type === 'writingTest') {
                                                 return (
-                                                    <li key={`writing-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
+                                                    <li key={`writing-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
                                                         <div className="flex justify-between items-center">
                                                             <div>
                                                                 <p className="font-semibold">Writing Test</p>
@@ -170,7 +171,7 @@ const TeacherView = () => {
                                             <p className="text-muted-foreground">No activities recorded yet.</p>
                                         </div>
                                     )
-                                ) : null}
+                                ) : <p>Loading history...</p>}
                             </AccordionContent>
                         </AccordionItem>
                     ))}
@@ -255,7 +256,7 @@ const StudentView = () => {
 
                              if (item.type === 'writingTest') {
                                 return (
-                                    <li key={`writing-test-${item.id}`} className="p-4 rounded-lg border">
+                                    <li key={`writing-test-${index}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
                                                 <p className="font-semibold">Writing Test</p>
@@ -302,5 +303,3 @@ export default function LearningHistoryPage() {
     </div>
   );
 }
-
-    
