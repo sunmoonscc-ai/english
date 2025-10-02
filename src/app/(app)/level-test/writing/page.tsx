@@ -112,7 +112,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   const currentQuestion = questions[currentQuestionIndex];
   
   const timeProgress = (timeLeft / timeLimit) * 100;
-  const getTimeTextColor = () => {
+   const getTimeTextColor = () => {
     if (timeLeft <= timeLimit * 0.1) return "text-red-500";
     if (timeLeft <= timeLimit * 0.3) return "text-orange-500";
     return "text-green-500";
@@ -230,7 +230,6 @@ enum View {
   Loading = 'loading',
   Intro = 'intro',
   Testing = 'testing',
-  Finished = 'finished',
   NoQuestions = 'no_questions'
 }
 
@@ -274,7 +273,6 @@ export default function WritingLevelTestPage() {
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
-    setView(View.Finished);
     await withLoading(async () => {
        try {
             const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
@@ -330,22 +328,6 @@ export default function WritingLevelTestPage() {
                 onTestComplete={handleTestComplete}
                 timeLimit={TIME_LIMIT_SECONDS}
             />
-        )}
-
-        {view === View.Finished && (
-          <Card className="text-center">
-              <CardHeader>
-                  <CardTitle>Test Submitted!</CardTitle>
-                  <CardDescription>Your writing test has been submitted for assessment.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <p className="text-muted-foreground">The AI is now analyzing your answers. Your report will be ready shortly.</p>
-              </CardContent>
-              <CardFooter className="flex-col gap-4">
-                  <p className="text-sm text-muted-foreground">Redirecting to report...</p>
-                  <Loader2 className="h-6 w-6 animate-spin" />
-              </CardFooter>
-          </Card>
         )}
       </div>
     </div>

@@ -25,8 +25,6 @@ export async function generateWritingAssessment(
 
 const assessmentPrompt = ai.definePrompt({
   name: 'writingAssessmentPrompt',
-  input: { schema: GenerateWritingAssessmentInputSchema },
-  output: { schema: WritingAssessmentOutputSchema },
   prompt: `You are an expert English teacher, specialized in assessing written tests for language learners.
 Your task is to provide a detailed, fair, and encouraging assessment for a series of answers provided by a student.
 
@@ -65,7 +63,6 @@ const generateWritingAssessmentFlow = ai.defineFlow(
   },
   async ({ questions }) => {
 
-    // Ensure questions are correctly formatted for the prompt
     const promptInput = {
       questions: questions.map(q => ({
         ...q,
@@ -73,7 +70,13 @@ const generateWritingAssessmentFlow = ai.defineFlow(
       }))
     };
 
-    const { output } = await assessmentPrompt(promptInput);
+    const { output } = await ai.generate({
+        prompt: assessmentPrompt.prompt,
+        input: promptInput,
+        output: {
+            schema: WritingAssessmentOutputSchema,
+        },
+    });
     
     if (!output) {
         throw new Error("AI assessment returned null or undefined.");
