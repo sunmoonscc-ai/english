@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, DocumentData, setDoc, Timestamp, deleteField, getDoc } from 'firebase/firestore';
+import { doc, DocumentData, setDoc, Timestamp, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -15,7 +15,7 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send, FileText, Star } from 'lucide-react';
+import { ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send, FileText, Star, Wand, AlertTriangle, ListChecks } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -24,16 +24,41 @@ import type { WritingAssessmentOutput } from '@/ai/flows/types';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { User } from '@/components/auth-provider';
+import { cn } from '@/lib/utils';
 
 const ScoreBar = ({ score, label }: { score: number, label: string }) => (
     <div className="w-full">
         <div className="flex justify-between items-center mb-1">
             <span className="text-sm font-medium text-muted-foreground">{label}</span>
-            <span className="text-sm font-bold">{score} / 5</span>
+            <span className="text-sm font-bold">{score} / 100</span>
         </div>
-        <Progress value={score * 20} className="h-2" />
+        <Progress value={score} className="h-2" />
     </div>
 );
+
+const FeedbackCard = ({ title, content, icon }: { title: string; content: string[] | string; icon: React.ElementType }) => {
+  const Icon = icon;
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center gap-2">
+          <Icon className="h-5 w-5 text-primary" />
+          <CardTitle className="text-lg">{title}</CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {Array.isArray(content) ? (
+          <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
+            {content.map((item, i) => <li key={i}>{item}</li>)}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">{content}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
 
 export default function WritingReportPage() {
   const router = useRouter();
@@ -52,7 +77,6 @@ export default function WritingReportPage() {
 
     const initializeUser = async () => {
       if (studentId && user?.uid !== studentId) {
-          // If an admin is viewing a student's report, we need to fetch that student's data
           const studentDocRef = doc(db, 'users', studentId);
           const studentDoc = await getDoc(studentDocRef);
           if (studentDoc.exists()) {
@@ -61,7 +85,6 @@ export default function WritingReportPage() {
               setError('Student not found.');
           }
       } else {
-          // User is viewing their own report
           setTargetUser(user);
       }
     };
@@ -69,12 +92,12 @@ export default function WritingReportPage() {
   }, [user, loading, studentId]);
 
   useEffect(() => {
-    if (targetUser && targetUser.writingTest) {
-        setSubmission(targetUser.writingTest);
-    } else if (targetUser) {
-        // This case can be hit if the user has completed a test, but the data is not yet in the user object.
-        // It might be better to show a loading state. But for now, an error is fine.
-        setError('Writing test submission not found.');
+    if (targetUser) {
+        if (targetUser.writingTest) {
+            setSubmission(targetUser.writingTest);
+        } else {
+            setError('Writing test submission not found.');
+        }
     }
   }, [targetUser]);
   
@@ -128,15 +151,11 @@ export default function WritingReportPage() {
 
   const handleBack = () => {
     const from = searchParams.get('from');
-    if (from === 'history') {
-        router.push('/learning-history');
-    } else {
-        router.push('/level-test');
-    }
+    router.push(from === 'history' ? '/learning-history' : '/level-test');
   }
   
   const renderRetakeFooter = () => {
-    if (studentId || !user) return null; // Teachers/admins don't see retake button on student reports
+    if (studentId || !user) return null; 
 
     const writingRetakeStatus = user.retakeRequests?.writing?.status;
 
@@ -207,7 +226,7 @@ export default function WritingReportPage() {
           <CardContent className="text-center space-y-2">
              <p className="text-muted-foreground">Overall Score</p>
              {assessment ? (
-                <p className="text-5xl font-bold text-primary">{assessment.overallScore.toFixed(1)}</p>
+                <p className="text-6xl font-bold text-primary">{assessment.overallScore.toFixed(0)}<span className="text-2xl text-muted-foreground">/100</span></p>
              ) : (
                 <p className="text-5xl font-bold text-primary">(Processing...)</p>
              )}
@@ -222,74 +241,71 @@ export default function WritingReportPage() {
         </Card>
 
         {assessment ? (
-          <>
+          <div className='space-y-6'>
             <Card>
               <CardHeader>
-                <CardTitle>Overall Feedback</CardTitle>
+                <CardTitle>Detailed Scores</CardTitle>
+                <CardDescription>Here is a breakdown of your score across different categories.</CardDescription>
               </CardHeader>
-              <CardContent>
-                <p className="leading-relaxed">{assessment.overallFeedback}</p>
+              <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                      <ScoreBar score={assessment.relevanceToTopic.score} label="Relevance to Topic" />
+                      <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.relevanceToTopic.comment}</p>
+                      
+                      <ScoreBar score={assessment.grammarAndVocabulary.score} label="Grammar & Vocabulary" />
+                      <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.grammarAndVocabulary.comment}</p>
+
+                      <ScoreBar score={assessment.organizationAndStructure.score} label="Organization & Structure" />
+                      <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.organizationAndStructure.comment}</p>
+
+                      <ScoreBar score={assessment.contentQuality.score} label="Content Quality" />
+                       <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.contentQuality.comment}</p>
+                  </div>
               </CardContent>
             </Card>
 
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <FeedbackCard title="Strengths" content={assessment.strengths} icon={Star} />
+                <FeedbackCard title="Areas for Improvement" content={assessment.areasForImprovement} icon={Wand} />
+            </div>
+
+            {assessment.grammarAndVocabulary.errors.length > 0 &&
+                <FeedbackCard title="Major Errors" content={assessment.grammarAndVocabulary.errors} icon={AlertTriangle} />
+            }
+            
+            <FeedbackCard title="Suggestions" content={assessment.suggestions} icon={ListChecks} />
+
             <Card>
                 <CardHeader>
-                    <CardTitle>Detailed Review</CardTitle>
-                    <CardDescription>Here is a question-by-question breakdown of your submission and the AI's feedback.</CardDescription>
+                    <CardTitle>Your Submission</CardTitle>
+                    <CardDescription>Here is the submission that was evaluated.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-8">
+                <CardContent className="space-y-6">
                     {submission.questions.map((question: any, index: number) => {
                         const userAnswer = submission.answers[question.id] || "";
                         const selectedPromptType = submission.selectedEssayPrompts?.[question.id];
                         const selectedPrompt = question.essayPrompts?.find((p: any) => p.type === selectedPromptType);
-                        const itemAssessment = assessment.assessments[index];
-
                         return (
                             <div key={index}>
                                 <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
-                                
                                 {question.type === 'essay' && selectedPrompt && (
                                     <div className="mb-4 p-3 border rounded-md bg-blue-50 border-blue-200">
                                         <p className="text-sm font-semibold text-blue-800">Topic: {selectedPrompt.type}</p>
                                         <p className="text-sm text-blue-700">{selectedPrompt.prompt}</p>
                                     </div>
                                 )}
-
                                 <div className="space-y-2 mb-4">
-                                    <h4 className="font-semibold text-muted-foreground">Your Answer</h4>
                                     <div className="p-4 border rounded-md bg-muted/50 min-h-[100px] whitespace-pre-wrap">
                                         {userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
                                     </div>
                                 </div>
-
-                                {itemAssessment && (
-                                  <div className="space-y-4">
-                                      <h4 className="font-semibold text-muted-foreground">AI Assessment</h4>
-                                      <div className="p-4 border rounded-md space-y-4">
-                                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                              <ScoreBar score={itemAssessment.scores.grammar} label="Grammar" />
-                                              <ScoreBar score={itemAssessment.scores.vocabulary} label="Vocabulary" />
-                                              <ScoreBar score={itemAssessment.scores.clarity} label="Clarity" />
-                                              <ScoreBar score={itemAssessment.scores.coherence} label="Coherence" />
-                                          </div>
-                                          <Separator />
-                                           <div>
-                                              <div className="flex items-center gap-2 mb-2">
-                                                <Star className="h-5 w-5 text-yellow-500 fill-yellow-400" />
-                                                <p className="font-bold">Feedback</p>
-                                              </div>
-                                              <p className="text-sm leading-relaxed">{itemAssessment.feedback}</p>
-                                           </div>
-                                      </div>
-                                  </div>
-                                )}
-                                {index < submission.questions.length - 1 && <Separator className="my-8"/>}
+                                {index < submission.questions.length - 1 && <Separator className="my-6"/>}
                             </div>
                         );
                     })}
                 </CardContent>
             </Card>
-          </>
+          </div>
         ) : (
           <Card>
             <CardHeader>
@@ -327,5 +343,3 @@ export default function WritingReportPage() {
     </div>
   );
 }
-
-    

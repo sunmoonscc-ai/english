@@ -21,33 +21,48 @@ export async function generateWritingAssessment(
   return generateWritingAssessmentFlow(input);
 }
 
-const assessmentPromptText = `You are an expert English teacher, specialized in assessing written tests for language learners.
-Your task is to provide a detailed, fair, and encouraging assessment for a series of answers provided by a student.
+const assessmentPromptText = `You are an experienced English teacher evaluating a student's essay.
+Please evaluate the following essay based on the given topic.
 
-Here are the questions and the student's answers:
 {{#each questions}}
 ---
-Question {{this.order}}: {{this.text}}
+**Topic/Question {{this.order}}:** {{this.text}}
+
 {{#if this.passage}}
-Passage: "{{this.passage}}"
+**Associated Passage:** "{{this.passage}}"
 {{/if}}
-Student's Answer: "{{#if this.userAnswer}}{{this.userAnswer}}{{else}}(Not answered){{/if}}"
+
+**Student's Answer:**
+{{#if this.userAnswer}}{{this.userAnswer}}{{else}}(Not answered){{/if}}
 ---
 {{/each}}
 
-For each question, please provide:
-1.  **Scores (1-5 scale)**:
-    *   **Grammar**: Rate the grammatical accuracy. 5 is perfect, 1 has many critical errors.
-    *   **Vocabulary**: Rate the range, appropriateness, and accuracy of vocabulary. 5 is sophisticated and precise, 1 is very limited or incorrect.
-    *   **Clarity**: Rate how clear and understandable the answer is. 5 is perfectly clear, 1 is very difficult to understand.
-    *   **Coherence**: Rate the logical flow and structure of the answer. 5 is well-structured and logical, 1 is disjointed and illogical.
-2.  **Feedback**: Provide specific, constructive feedback on the student's answer. Point out strengths and weaknesses. If there are errors, explain them and suggest corrections. Keep the tone helpful.
+Please provide a comprehensive evaluation in JSON format with the following structure:
+{{
+    "overallScore": <number 0-100>,
+    "relevanceToTopic": {{
+        "score": <number 0-100>,
+        "comment": "<specific feedback on how well the answer addresses the topic>"
+    }},
+    "grammarAndVocabulary": {{
+        "score": <number 0-100>,
+        "comment": "<specific feedback on grammar and vocabulary usage>",
+        "errors": ["<list of major errors found, e.g., 'Subject-verb agreement error in sentence...'>"]
+    }},
+    "organizationAndStructure": {{
+        "score": <number 0-100>,
+        "comment": "<specific feedback on the essay's structure, flow, and coherence>"
+    }},
+    "contentQuality": {{
+        "score": <number 0-100>,
+        "comment": "<specific feedback on the quality, depth, and clarity of the ideas presented>"
+    }},
+    "strengths": ["<list of specific strengths, e.g., 'Good use of complex sentences'>"],
+    "areasForImprovement": ["<list of specific areas to improve, e.g., 'Needs to develop a clearer thesis statement'>"],
+    "suggestions": "<Provide specific, actionable suggestions for the student to improve their writing skills.>"
+}}
 
-After assessing each question individually, provide:
-1.  **Overall Score**: Calculate a weighted average of all individual scores to give a final score out of 5. Round to one decimal place.
-2.  **Overall Feedback**: Write a summary paragraph. Start by highlighting the student's strengths. Then, gently point out the main areas for improvement based on the patterns you observed across all answers. End with an encouraging closing remark.
-
-Your entire response MUST be in the JSON format defined by the output schema.
+Evaluate thoroughly and provide constructive feedback. Your entire response must be in the JSON format defined by the output schema.
 `;
 
 const generateWritingAssessmentPrompt = ai.definePrompt({
@@ -57,7 +72,7 @@ const generateWritingAssessmentPrompt = ai.definePrompt({
   prompt: assessmentPromptText,
   model: 'gemini-pro',
   config: {
-    temperature: 0.3,
+    temperature: 0.4,
   },
 });
 

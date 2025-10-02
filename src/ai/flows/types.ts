@@ -105,22 +105,24 @@ export const GenerateWritingAssessmentInputSchema = z.object({
 });
 export type GenerateWritingAssessmentInput = z.infer<typeof GenerateWritingAssessmentInputSchema>;
 
-const AssessmentScoresSchema = z.object({
-  grammar: z.number().min(1).max(5).describe("Score for grammar (1-5)."),
-  vocabulary: z.number().min(1).max(5).describe("Score for vocabulary (1-5)."),
-  clarity: z.number().min(1).max(5).describe("Score for clarity and readability (1-5)."),
-  coherence: z.number().min(1).max(5).describe("Score for coherence and structure (1-5)."),
-});
-export type AssessmentScores = z.infer<typeof AssessmentScoresSchema>;
 
-const AssessmentItemSchema = z.object({
-  feedback: z.string().describe("Specific feedback for the student's answer to this question."),
-  scores: AssessmentScoresSchema,
+const DetailedScoreSchema = z.object({
+  score: z.number().min(0).max(100).describe("Score for this category (0-100)."),
+  comment: z.string().describe("Specific feedback comment for this category."),
+});
+
+const GrammarScoreSchema = DetailedScoreSchema.extend({
+    errors: z.array(z.string()).describe("A list of major grammatical or vocabulary errors found.")
 });
 
 export const WritingAssessmentOutputSchema = z.object({
-  overallScore: z.number().min(1).max(5).describe("The overall weighted average score for the entire test (1-5)."),
-  overallFeedback: z.string().describe("Overall feedback summarizing the student's performance, strengths, and areas for improvement."),
-  assessments: z.array(AssessmentItemSchema).describe("An array of detailed assessments for each question answered."),
+  overallScore: z.number().min(0).max(100).describe("The overall weighted average score for the entire test (0-100)."),
+  relevanceToTopic: DetailedScoreSchema,
+  grammarAndVocabulary: GrammarScoreSchema,
+  organizationAndStructure: DetailedScoreSchema,
+  contentQuality: DetailedScoreSchema,
+  strengths: z.array(z.string()).describe("A list of the student's strengths."),
+  areasForImprovement: z.array(z.string()).describe("A list of areas for the student to improve upon."),
+  suggestions: z.string().describe("Specific, actionable suggestions for improvement."),
 });
 export type WritingAssessmentOutput = z.infer<typeof WritingAssessmentOutputSchema>;
