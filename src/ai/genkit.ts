@@ -8,7 +8,7 @@ import { googleAI } from '@genkit-ai/googleai';
 export const ai = genkit({
   plugins: [
     googleAI({
-      apiKey: 'AIzaSyB_kI-dLoyO3gVRDVQ16tiTqBc3fY4_OcU', // 환경변수에서 API 키 가져오기
+      apiKey: "AIzaSyB_kI-dLoyO3gVRDVQ16tiTqBc3fY4_OcU"
     }),
   ],
 });
