@@ -31,7 +31,7 @@ const testCategories: TestCategory[] = [
     title: "Writing",
     description: "Manage questions for the writing evaluation test.",
     icon: PenSquare,
-    href: "/level-test/manage/reading", // Pointing to the unified manager
+    href: "/level-test/manage/writing",
     disabled: false,
   },
     {

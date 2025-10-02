@@ -4,16 +4,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
-import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, query, orderBy, Timestamp } from "firebase/firestore";
+import { collection, getDocs, doc, setDoc, query, orderBy, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { cn } from "@/lib/utils';
+import { cn } from "@/lib/utils";
 import { useLoading } from '@/contexts/loading-context';
 
 export interface Question {
@@ -24,7 +23,6 @@ export interface Question {
   answer: string;
   explanation: string;
   order: number;
-  options?: any; // To match reading test question type for reuse
 }
 
 const TIME_LIMIT_SECONDS = 600; // 10 minutes for writing test
@@ -112,7 +110,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
@@ -172,7 +170,8 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   );
 };
 
-const TestResultViewer = ({ user }: { user: User }) => {
+const TestResultViewer = () => {
+    const router = useRouter();
     return (
         <Card className="text-center">
             <CardHeader>
@@ -182,8 +181,8 @@ const TestResultViewer = ({ user }: { user: User }) => {
             <CardContent>
                 <p className="text-muted-foreground">Your instructor will review your answers and provide feedback soon. Please check your Learning History later.</p>
             </CardContent>
-            <CardFooter>
-                 <Button onClick={() => window.history.back()}>Back to Level Tests</Button>
+            <CardFooter className="justify-center">
+                 <Button onClick={() => router.push('/level-test')}>Back to Level Tests</Button>
             </CardFooter>
         </Card>
     )
@@ -195,6 +194,7 @@ export default function WritingLevelTestPage() {
   const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
   const { toast } = useToast();
   const { withLoading } = useLoading();
+  const router = useRouter();
   
   useEffect(() => {
     if (!user) return;
@@ -229,8 +229,8 @@ export default function WritingLevelTestPage() {
 
     await withLoading(async () => {
        try {
-            const userDocRef = doc(db, `users/${user.uid}/writingTests`, `test_${Date.now()}`);
-            await updateDoc(userDocRef, {
+            const docRef = doc(db, `users/${user.uid}/writingTests`, `test_${Date.now()}`);
+            await setDoc(docRef, {
                 ...testResultData,
                 questions,
                 submittedAt: Timestamp.now()
@@ -253,7 +253,7 @@ export default function WritingLevelTestPage() {
   }, [user, reloadUser, toast, withLoading, questions]);
 
   if (view === 'loading' || !user) {
-    return null; // The global loader will be shown by withLoading
+    return null; 
   }
   
   return (
@@ -267,6 +267,11 @@ export default function WritingLevelTestPage() {
                 </CardHeader>
                 <CardContent>
                     <p className="text-muted-foreground">The writing test is not available at the moment. Please check back later.</p>
+                     {(user.job === 'teacher' || user.email === 'admin@gmail.com') && (
+                        <Button className="mt-4" onClick={() => router.push('/level-test/manage/writing')}>
+                            Manage Questions
+                        </Button>
+                     )}
                 </CardContent>
             </Card>
         )}
@@ -287,7 +292,7 @@ export default function WritingLevelTestPage() {
             />
         )}
 
-        {view === 'results' && <TestResultViewer user={user} />}
+        {view === 'results' && <TestResultViewer />}
 
       </div>
     </div>
