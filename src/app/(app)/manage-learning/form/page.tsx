@@ -35,7 +35,6 @@ const scenarioFormSchema = z.object({
   place: z.string().min(1, 'Place is required.'),
   situation: z.string().min(1, 'Situation is required.'),
   instruction: z.string().min(1, 'Instruction is required.'),
-  icon: z.string().min(1, 'Icon is required.'),
 });
 
 type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
@@ -55,7 +54,6 @@ export default function ManageLearningFormPage() {
             place: '',
             situation: '',
             instruction: '',
-            icon: '',
         },
     });
     
@@ -65,7 +63,11 @@ export default function ManageLearningFormPage() {
             const docSnap = await getDoc(docRef);
             if (docSnap.exists()) {
                 const data = docSnap.data();
-                form.reset(data);
+                form.reset({
+                    place: data.place || '',
+                    situation: data.situation || '',
+                    instruction: data.instruction || '',
+                });
             } else {
                 toast({ variant: 'destructive', title: 'Error', description: 'Scenario not found.' });
                 router.replace('/manage-learning');
@@ -108,11 +110,11 @@ export default function ManageLearningFormPage() {
                 agentName: aiResult.agentName,
                 welcomeMessage: aiResult.welcomeMessage,
                 prompt: aiResult.prompt,
-                instruction: aiResult.instruction || data.instruction, // Use AI instruction if available
+                instruction: aiResult.instruction || data.instruction,
                 icon: getIconForPlace(data.place),
                 createdAt: serverTimestamp(),
             };
-
+            
             if (scenarioId) {
                 const scenarioDocRef = doc(db, 'rolePlayingScenarios', scenarioId);
                 await setDoc(scenarioDocRef, finalData, { merge: true });
