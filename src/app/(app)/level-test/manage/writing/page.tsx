@@ -49,14 +49,14 @@ const questionFormSchema = z.object({
   passage: z.string().optional(),
   text: z.string().min(1, 'Question text is required.'),
   type: z.enum(['short-answer', 'essay']),
-  answer: z.string(),
+  answer: z.string(), // No longer always required, logic is handled in .refine
   explanation: z.string().min(1, 'Explanation is required.'),
   order: z.coerce.number().min(1, 'Order must be at least 1.'),
 }).refine(data => {
     if (data.type === 'short-answer') {
         return data.answer.trim().length > 0;
     }
-    return true;
+    return true; // Essay questions don't need an answer
 }, {
     message: 'An answer must be provided for Short Answer questions.',
     path: ['answer'],
@@ -84,7 +84,7 @@ const QuestionForm = ({
       ? {
           ...question,
           passage: question.passage || '',
-          type: question.type === 'multiple-choice' ? 'short-answer' : question.type, // convert old type
+          type: (question.type === 'multiple-choice' ? 'short-answer' : question.type) as 'short-answer' | 'essay', // handle old data
           answer: question.answer || '',
         }
       : {
@@ -111,6 +111,7 @@ const QuestionForm = ({
         return;
     }
     
+    // Only require an answer for short-answer questions
     if (values.type === 'short-answer' && !values.answer) {
         toast({
             variant: "destructive",
@@ -126,7 +127,8 @@ const QuestionForm = ({
           const result = await generateExplanation({
               passage: values.passage,
               questionText: values.text,
-              answer: values.answer
+              // Only pass answer if it's relevant and exists
+              answer: values.type === 'short-answer' ? values.answer : `A good essay for this topic would discuss...`,
           });
           form.setValue('explanation', result.explanation, { shouldValidate: true });
           toast({ title: "Success", description: "AI has generated an explanation." });
@@ -367,8 +369,15 @@ export default function ManageWritingQuestionsPage() {
 
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     await withLoading(async () => {
-      const finalData: Omit<QuestionFormValues, 'options'> & { options?: any } = { ...data };
-      delete finalData.options;
+      // Ensure we don't save undefined fields from the form
+      const finalData: Partial<QuestionFormValues> = {
+        order: data.order,
+        passage: data.passage || "",
+        text: data.text,
+        type: data.type,
+        answer: data.answer || "",
+        explanation: data.explanation,
+      };
 
       try {
         if (questionId) {
@@ -434,7 +443,7 @@ export default function ManageWritingQuestionsPage() {
         <CardHeader className="flex flex-row justify-between items-center">
           <div>
             <CardTitle>Manage Writing Test Questions</CardTitle>
-            <CardDescription>Add, edit, or delete writing test questions.</CardDescription>
+            <CardDescription>Add, edit, or delete writing test questions (Short Answer, Essay).</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test/manage')}>

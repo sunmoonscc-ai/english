@@ -529,7 +529,7 @@ export default function ManageReadingQuestionsPage() {
         <CardHeader className="flex flex-row justify-between items-center">
           <div>
             <CardTitle>Manage Reading Test Questions</CardTitle>
-            <CardDescription>Add, edit, or delete reading test questions.</CardDescription>
+            <CardDescription>Add, edit, or delete reading test questions (Multiple Choice, Short Answer).</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test/manage')}>
