@@ -258,7 +258,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   );
 };
 
-const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, questions: Question[], onRetakeRequest?: () => Promise<void> }) => {
+const TestResultViewer = ({ user, questions, onRetakeRequest, viewingUser }: { user: User, questions: Question[], onRetakeRequest?: () => Promise<void>, viewingUser: User }) => {
     const reportRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [isRequesting, setIsRequesting] = useState(false);
@@ -282,6 +282,14 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
         });
         return { score: correctAnswers, total: totalMc };
     }, [questions, answers]);
+
+    const handleBack = () => {
+        if (viewingUser.job === 'teacher' || viewingUser.email?.toLowerCase() === 'admin@gmail.com') {
+            router.push('/learning-history');
+        } else {
+            router.push('/level-test');
+        }
+    }
 
 
     const handleToggleExplanation = (questionId: string) => {
@@ -403,9 +411,9 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
             <div className="flex items-center justify-between print:hidden">
                 <h1 className="text-3xl font-bold tracking-tight">Test Results</h1>
                 <div className="flex gap-2">
-                    <Button variant="outline" onClick={() => router.push('/level-test')}>
+                    <Button variant="outline" onClick={handleBack}>
                         <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to List
+                        Back
                     </Button>
                     <Button onClick={handleDownload} disabled={isDownloading}>
                         {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
@@ -655,6 +663,7 @@ export default function ReadingLevelTestPage() {
                 user={targetUser} 
                 questions={questions} 
                 onRetakeRequest={studentId ? undefined : handleRetakeRequest}
+                viewingUser={user}
             />
         )}
 

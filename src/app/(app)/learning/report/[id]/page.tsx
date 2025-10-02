@@ -105,6 +105,15 @@ export default function ReportPage() {
     }
   };
 
+  const handleBack = () => {
+    // Teachers/admins should always go back to the history page.
+    if (user?.job === 'teacher' || user?.email?.toLowerCase() === 'admin@gmail.com') {
+        router.push('/learning-history');
+    } else {
+        router.back();
+    }
+  }
+
   if (!conversation) {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
@@ -129,7 +138,7 @@ export default function ReportPage() {
       <div className="flex items-center justify-between print:hidden mb-6">
             <h1 className="text-3xl font-bold tracking-tight"><Translatable>Conversation Report</Translatable></h1>
             <div className="flex gap-2">
-                <Button variant="outline" onClick={() => router.back()}>
+                <Button variant="outline" onClick={handleBack}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     <Translatable>Back</Translatable>
                 </Button>

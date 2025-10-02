@@ -20,7 +20,8 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
-import type { WritingAssessmentOutput } from '@/ai/flows/types';
+import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
+import type { QuestionWithAnswer, WritingAssessmentOutput } from '@/ai/flows/types';
 import { Progress } from '@/components/ui/progress';
 
 const ScoreBar = ({ score, label }: { score: number, label: string }) => (
@@ -62,11 +63,41 @@ export default function WritingReportPage() {
       let submissionData = submissionDoc.data();
       setSubmission(submissionData);
 
+      if (!submissionData.assessment) {
+        try {
+          const questionsWithAnswers: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
+            ...q,
+            userAnswer: submissionData.answers[q.id] || "",
+          }));
+
+          const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
+          
+          if(assessmentResult) {
+            const updatedSubmissionData = { ...submissionData, assessment: assessmentResult };
+            await updateDoc(submissionDocRef, { assessment: assessmentResult, 'assessment.overallScore': assessmentResult.overallScore });
+            setSubmission(updatedSubmissionData);
+            
+            // Also update the user's main document if it's their own report
+            if (!studentId && user?.uid) {
+                const userDocRef = doc(db, "users", user.uid);
+                await updateDoc(userDocRef, {
+                    writingScore: assessmentResult.overallScore
+                });
+                await reloadUser();
+            }
+          }
+        } catch (aiError) {
+          console.error("AI assessment failed:", aiError);
+          // Don't block the UI, just log the error. The user can see their submission.
+        }
+      }
+
     } catch (err) {
       console.error('Error fetching report:', err);
       setError('Failed to load the report.');
     }
-  }, [reportId, targetUserId]);
+  }, [reportId, targetUserId, studentId, user, reloadUser]);
+
 
   useEffect(() => {
     if (loading) return;
@@ -162,7 +193,7 @@ export default function WritingReportPage() {
       <div className="flex items-center justify-between print:hidden mb-6">
             <h1 className="text-3xl font-bold tracking-tight">Writing Test Report</h1>
             <div className="flex gap-2">
-                <Button variant="outline" onClick={() => router.back()}>
+                <Button variant="outline" onClick={() => router.push('/learning-history')}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back
                 </Button>
