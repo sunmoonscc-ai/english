@@ -24,39 +24,40 @@ import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, loading, signOut } = useAuth();
+  const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    const now = new Date();
+    setVersion(format(now, "yyyyMMdd_HHmm"));
+  }, []);
 
   useEffect(() => {
     if (!loading && !user) {
       router.replace("/login");
     }
   }, [user, loading, router]);
-  
-  useEffect(() => {
-    const now = new Date();
-    setVersion(format(now, "yyyyMMdd_HHmm"));
-  }, []);
 
   if (loading || !user) {
     return null;
   }
   
-  const isAdmin = user.job === 'teacher' || user.email?.toLowerCase() === 'admin@gmail.com';
+  const isTeacher = user.job === 'teacher';
+  const isAdmin = isTeacher || user.email?.toLowerCase() === 'admin@gmail.com';
 
   const navItems = [
-    { href: "/dashboard", icon: Home, label: "Dashboard" },
-    { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
-    { href: "/learning", icon: BookOpen, label: "Learning" },
-    { href: "/learning-history", icon: History, label: "Learning History" },
+    { href: "/dashboard", icon: Home, label: "Dashboard", disabled: false },
+    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isTeacher },
+    { href: "/learning", icon: BookOpen, label: "Learning", disabled: isTeacher },
+    { href: "/learning-history", icon: History, label: "Learning History", disabled: false },
   ];
 
   const adminNavItems = [
-    { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", separator: true },
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions" },
-    { href: "/users", icon: Users, label: "Users" },
+    { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", separator: true, disabled: false },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", disabled: false },
+    { href: "/users", icon: Users, label: "Users", disabled: false },
   ];
 
   const visibleNavItems = isAdmin ? [...navItems, ...adminNavItems] : navItems;
@@ -75,7 +76,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
-           <UserNav user={user} onSignOut={signOut} />
+           <UserNav user={user} onSignOut={() => router.push('/login')} />
            <SidebarSeparator />
           <SidebarMenu>
             {visibleNavItems.map((item) => (
@@ -86,8 +87,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             asChild
                             isActive={item.href === '/level-test/manage' ? isManageActive : pathname === item.href}
                             tooltip={{ children: item.label, side: "right" }}
+                            disabled={item.disabled}
+                            aria-disabled={item.disabled}
                         >
-                            <Link href={item.href}>
+                            <Link href={item.disabled ? '#' : item.href} onClick={(e) => item.disabled && e.preventDefault()}>
                                 <item.icon />
                                 <span>{item.label}</span>
                             </Link>
