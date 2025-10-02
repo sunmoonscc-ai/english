@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, Timestamp } from "firebase/firestore";
+import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, Timestamp, addDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -216,12 +216,20 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   );
 };
 
+enum View {
+  Loading = 'loading',
+  Intro = 'intro',
+  Testing = 'testing',
+  Finished = 'finished',
+  NoQuestions = 'no_questions'
+}
+
 
 export default function WritingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'finished'>('loading');
+  const [view, setView] = useState<View>(View.Loading);
   const { toast } = useToast();
   const { withLoading } = useLoading();
   
@@ -238,21 +246,21 @@ export default function WritingLevelTestPage() {
             setQuestions(fetchedQuestions);
             
             if (fetchedQuestions.length === 0) {
-                setView('no_questions');
+                setView(View.NoQuestions);
                 return;
             }
 
-            setView('intro');
+            setView(View.Intro);
 
         } catch (error) {
             toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
-            setView('no_questions');
+            setView(View.NoQuestions);
         }
     };
     
     withLoading(fetchAndDetermineView);
 
-  }, [user, loading, router, toast, withLoading]);
+  }, [user, loading, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -263,7 +271,7 @@ export default function WritingLevelTestPage() {
             await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
 
             await reloadUser();
-            setView('finished');
+            setView(View.Finished);
        } catch (error) {
            console.error("Writing test submission failed:", error);
            toast({
@@ -275,7 +283,7 @@ export default function WritingLevelTestPage() {
     });
   }, [user, reloadUser, toast, withLoading]);
 
-  if (view === 'loading' || !user) {
+  if (view === View.Loading || !user) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -287,7 +295,7 @@ export default function WritingLevelTestPage() {
     <div className="container mx-auto p-4 md:p-8">
       <div className="w-full max-w-4xl mx-auto space-y-6">
         
-        {view === 'no_questions' && (
+        {view === View.NoQuestions && (
              <Card className="text-center">
                 <CardHeader>
                     <CardTitle>Test Unavailable</CardTitle>
@@ -305,15 +313,15 @@ export default function WritingLevelTestPage() {
             </Card>
         )}
 
-        {view === 'intro' && (
+        {view === View.Intro && (
             <TestIntroduction
-                onStartTest={() => setView('testing')}
+                onStartTest={() => setView(View.Testing)}
                 totalQuestions={questions.length}
                 timeLimit={TIME_LIMIT_SECONDS}
             />
         )}
 
-        {view === 'testing' && (
+        {view === View.Testing && (
             <TestTaker 
                 questions={questions} 
                 onTestComplete={handleTestComplete}
@@ -321,7 +329,7 @@ export default function WritingLevelTestPage() {
             />
         )}
 
-        {view === 'finished' && (
+        {view === View.Finished && (
             <Card className="text-center">
                 <CardHeader>
                     <CheckCircle className="mx-auto h-16 w-16 text-green-500" />

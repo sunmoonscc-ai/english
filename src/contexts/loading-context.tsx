@@ -14,7 +14,6 @@ const LoadingContext = createContext<LoadingContextType | undefined>(undefined);
 
 export const LoadingProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(false);
-  const loadingMessage = 'Loading...';
 
   const showLoading = useCallback(() => {
     setIsLoading(true);
@@ -26,18 +25,11 @@ export const LoadingProvider = ({ children }: { children: ReactNode }) => {
 
   const withLoading = useCallback(
     async <T,>(asyncFn: () => Promise<T>): Promise<T> => {
-      const startTime = Date.now();
       showLoading();
       try {
         return await asyncFn();
       } finally {
-        const elapsedTime = Date.now() - startTime;
-        const remainingTime = 2000 - elapsedTime;
-        if (remainingTime > 0) {
-          setTimeout(hideLoading, remainingTime);
-        } else {
-          hideLoading();
-        }
+        hideLoading();
       }
     },
     [showLoading, hideLoading]

@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, deleteField, Timestamp } from "firebase/firestore";
+import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, deleteField, Timestamp, addDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -557,7 +557,7 @@ export default function ReadingLevelTestPage() {
     
     withLoading(fetchAndDetermineView);
 
-  }, [user, loading, studentId, router, toast, withLoading]);
+  }, [user, loading, studentId, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
