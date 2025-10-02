@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, Timer } from "lucide-react";
+import { Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
@@ -236,19 +236,12 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   );
 };
 
-enum View {
-  Loading = 'loading',
-  Intro = 'intro',
-  Testing = 'testing',
-  NoQuestions = 'no_questions',
-}
-
-
 export default function WritingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [view, setView] = useState<View>(View.Loading);
+  const [isReady, setIsReady] = useState(false);
+  const [isTakingTest, setIsTakingTest] = useState(false);
   const { withLoading, showLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
@@ -256,44 +249,40 @@ export default function WritingLevelTestPage() {
   useEffect(() => {
     if (loading || !user) return;
 
-    const fetchAndDetermineView = async () => {
+    const checkStatusAndFetch = async () => {
       await withLoading(async () => {
         try {
-            const submissionsQuery = query(
-                collection(db, `users/${user.uid}/writingTests`),
-                orderBy('date', 'desc'),
-                limit(1)
-            );
-            const submissionSnapshot = await getDocs(submissionsQuery);
-            const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
+          const submissionsQuery = query(
+            collection(db, `users/${user.uid}/writingTests`),
+            orderBy('date', 'desc'),
+            limit(1)
+          );
+          const submissionSnapshot = await getDocs(submissionsQuery);
+          const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
 
-            if (!submissionSnapshot.empty && !writingRetakeApproved) {
-                const latestSubmissionId = submissionSnapshot.docs[0].id;
-                router.replace(`/level-test/writing/report/${latestSubmissionId}`);
-                return;
-            }
-            
-            const q = query(collection(db, questionsCollection), orderBy("order"));
-            const querySnapshot = await getDocs(q);
-            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-            
-            if (fetchedQuestions.length === 0) {
-                setView(View.NoQuestions);
-                return;
-            }
+          if (!submissionSnapshot.empty && !writingRetakeApproved) {
+            const latestSubmissionId = submissionSnapshot.docs[0].id;
+            router.replace(`/level-test/writing/report/${latestSubmissionId}`);
+            return; // 리디렉션 후 함수 종료
+          }
+
+          const q = query(collection(db, questionsCollection), orderBy("order"));
+          const querySnapshot = await getDocs(q);
+          const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+          
+          if (fetchedQuestions.length > 0) {
             setQuestions(fetchedQuestions);
-            setView(View.Intro);
-
+          }
+          setIsReady(true);
         } catch (error) {
-            console.error("Error in writing test page:", error);
-            setView(View.NoQuestions);
+          console.error("Error in writing test page:", error);
+          setIsReady(true); // 에러가 발생해도 준비 상태로 전환하여 안내 메시지 표시
         }
       });
     };
 
-    fetchAndDetermineView();
-
-  }, [user, loading, router, withLoading, showLoading]);
+    checkStatusAndFetch();
+  }, [user, loading, router, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -315,47 +304,56 @@ export default function WritingLevelTestPage() {
     }
   }, [user, router, reloadUser]);
   
-  if (loading || !user || view === View.Loading) {
-    return null;
+  if (loading || !user || !isReady) {
+    return null; // 모든 확인이 끝날 때까지 아무것도 렌더링하지 않음
+  }
+
+  if (isTakingTest) {
+    return (
+      <div className="container mx-auto p-4 md:p-8">
+        <div className="w-full max-w-4xl mx-auto space-y-6">
+          <TestTaker 
+              questions={questions} 
+              onTestComplete={handleTestComplete}
+              timeLimit={TIME_LIMIT_SECONDS}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (questions.length === 0) {
+    return (
+      <div className="container mx-auto p-4 md:p-8">
+        <div className="w-full max-w-4xl mx-auto space-y-6">
+          <Card className="text-center">
+            <CardHeader>
+                <CardTitle>Test Unavailable</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p className="text-muted-foreground">The writing test is not available at the moment. Please check back later.</p>
+                 {(user.job === 'teacher' || user.email === 'admin@gmail.com') ? (
+                    <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test/manage/writing'); }}>
+                        Manage Questions
+                    </Button>
+                 ) : (
+                    <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test'); }}>Back to Tests</Button>
+                 )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    );
   }
   
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="w-full max-w-4xl mx-auto space-y-6">
-        
-        {view === View.NoQuestions && (
-             <Card className="text-center">
-                <CardHeader>
-                    <CardTitle>Test Unavailable</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">The writing test is not available at the moment. Please check back later.</p>
-                     {(user.job === 'teacher' || user.email === 'admin@gmail.com') ? (
-                        <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test/manage/writing'); }}>
-                            Manage Questions
-                        </Button>
-                     ) : (
-                        <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test'); }}>Back to Tests</Button>
-                     )}
-                </CardContent>
-            </Card>
-        )}
-
-        {view === View.Intro && questions.length > 0 && (
-            <TestIntroduction
-                onStartTest={() => setView(View.Testing)}
-                totalQuestions={questions.length}
-                timeLimit={TIME_LIMIT_SECONDS}
-            />
-        )}
-
-        {view === View.Testing && (
-            <TestTaker 
-                questions={questions} 
-                onTestComplete={handleTestComplete}
-                timeLimit={TIME_LIMIT_SECONDS}
-            />
-        )}
+        <TestIntroduction
+            onStartTest={() => setIsTakingTest(true)}
+            totalQuestions={questions.length}
+            timeLimit={TIME_LIMIT_SECONDS}
+        />
       </div>
     </div>
   );
