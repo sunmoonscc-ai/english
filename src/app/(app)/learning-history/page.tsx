@@ -160,7 +160,8 @@ const TeacherView = () => {
                                                                 <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`}>View Report</Link>
                                                             </Button>
                                                         </div>
-                                                    )
+                                                    </li>
+                                                )
                                             }
                                             if (item.type === 'rolePlay') {
                                                 return (
