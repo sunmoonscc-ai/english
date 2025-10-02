@@ -70,13 +70,12 @@ const testCategories: TestCategory[] = [
 
 export default function ManageQuestionsCategoryPage() {
   const router = useRouter();
-  const { withLoading } = useLoading();
+  const { showLoading } = useLoading();
 
   const handleCardClick = (href: string) => {
     if (href === "#") return;
-    withLoading(async () => {
-      router.push(href);
-    });
+    showLoading();
+    router.push(href);
   };
 
   return (

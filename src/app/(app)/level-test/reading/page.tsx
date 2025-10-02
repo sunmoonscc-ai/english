@@ -71,10 +71,10 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const { withLoading } = useLoading();
 
   const getLevelFromScore = (score: number, total: number): string => {
     const multipleChoiceQuestions = questions.filter(q => q.type === 'multiple-choice');
@@ -98,22 +98,21 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   };
   
   const handleSubmit = useCallback(async () => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
 
-    const level = getLevelFromScore(0, questions.length); // Score is calculated within getLevelFromScore
-    const testResultData = {
-        answers,
-        date: new Date(),
-        score: 0, // Score is now relative to MC questions, so we don't store a simple total score
-        level,
-    };
-    
-    await onTestComplete(testResultData);
-    setIsSubmitting(false);
+    await withLoading(async () => {
+        const level = getLevelFromScore(0, questions.length); // Score is calculated within getLevelFromScore
+        const testResultData = {
+            answers,
+            date: new Date(),
+            score: 0, // Score is now relative to MC questions, so we don't store a simple total score
+            level,
+        };
+        
+        await onTestComplete(testResultData);
+    });
 
-  }, [isSubmitting, questions, answers, onTestComplete]);
+  }, [questions, answers, onTestComplete, withLoading]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -254,8 +253,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
         {currentQuestionIndex < questions.length - 1 ? (
           <Button onClick={handleNext}>Next</Button>
         ) : (
-          <Button onClick={handleSubmit} disabled={isSubmitting}>
-            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          <Button onClick={handleSubmit}>
             Submit
           </Button>
         )}
@@ -515,6 +513,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
 export default function ReadingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<'intro' | 'testing' | 'results' | 'no_questions'>('intro');
   const [targetUser, setTargetUser] = useState<User | null>(null);
@@ -526,82 +525,76 @@ export default function ReadingLevelTestPage() {
   useEffect(() => {
     if (loading || !user) return;
 
-    const fetchAndDetermineView = async () => {
-        await withLoading(async () => {
-            let userForView: User | null = null;
-            if (studentId) {
-                // Admin/Teacher is viewing a student's results
-                try {
-                    const userDoc = await getDoc(doc(db, "users", studentId));
-                    if (userDoc.exists()) {
-                        userForView = { ...userDoc.data(), uid: userDoc.id } as User;
-                    } else {
-                        setView('no_questions');
-                        return;
-                    }
-                } catch {
-                     setView('no_questions');
-                    return;
-                }
-            } else {
-                // User is viewing their own test/results
-                userForView = user;
-            }
-            
-            setTargetUser(userForView);
-
+    withLoading(async () => {
+        let userForView: User | null = null;
+        if (studentId) {
+            // Admin/Teacher is viewing a student's results
             try {
-                const q = query(collection(db, questionsCollection), orderBy("order"));
-                const querySnapshot = await getDocs(q);
-                const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-                setQuestions(fetchedQuestions);
-                
-                if (fetchedQuestions.length === 0) {
+                const userDoc = await getDoc(doc(db, "users", studentId));
+                if (userDoc.exists()) {
+                    userForView = { ...userDoc.data(), uid: userDoc.id } as User;
+                } else {
                     setView('no_questions');
                     return;
                 }
-                
-                const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
-
-                if (userForView.levelTest && !readingRetakeApproved) {
-                    setView('results');
-                } else {
-                    if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
-                         setView('no_questions'); // Teachers/Admins can't take the test themselves
-                    } else {
-                        setView('intro');
-                    }
-                }
-            } catch (error) {
-                setView('no_questions');
+            } catch {
+                 setView('no_questions');
+                return;
             }
-        });
-    };
-    
-    fetchAndDetermineView();
+        } else {
+            // User is viewing their own test/results
+            userForView = user;
+        }
+        
+        setTargetUser(userForView);
 
-  }, [user, loading, studentId, withLoading]);
+        try {
+            const q = query(collection(db, questionsCollection), orderBy("order"));
+            const querySnapshot = await getDocs(q);
+            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+            setQuestions(fetchedQuestions);
+            
+            if (fetchedQuestions.length === 0) {
+                setView('no_questions');
+                return;
+            }
+            
+            const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
+
+            if (userForView.levelTest && !readingRetakeApproved) {
+                setView('results');
+            } else {
+                if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
+                     setView('no_questions'); // Teachers/Admins can't take the test themselves
+                } else {
+                    setView('intro');
+                }
+            }
+        } catch (error) {
+            setView('no_questions');
+        }
+    });
+
+  }, [user, loading, studentId, withLoading, router]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
-    await withLoading(async () => {
-       try {
-            const userDocRef = doc(db, "users", user.uid);
-            await updateDoc(userDocRef, {
-                level: testResultData.level,
-                levelTest: testResultData,
-                'retakeRequests.reading': {
-                  status: 'none',
-                  date: Timestamp.now()
-                }
-            });
-            await reloadUser();
-            setView('results');
-       } catch (error) {
-           console.error("Level test submission failed:", error);
-       }
-    });
-  }, [user, reloadUser, withLoading]);
+    try {
+        const userDocRef = doc(db, "users", user.uid);
+        await updateDoc(userDocRef, {
+            level: testResultData.level,
+            levelTest: testResultData,
+            'retakeRequests.reading': {
+              status: 'none',
+              date: Timestamp.now()
+            }
+        });
+        await reloadUser();
+        setView('results');
+   } catch (error) {
+       console.error("Level test submission failed:", error);
+   }
+  }, [user, reloadUser]);
 
   const handleRetakeRequest = useCallback(async () => {
       if (!user?.uid) return;
@@ -614,8 +607,8 @@ export default function ReadingLevelTestPage() {
       });
       await reloadUser();
   }, [user, reloadUser]);
-
-  if (!user) {
+  
+  if (loading || !user) {
     return null;
   }
   

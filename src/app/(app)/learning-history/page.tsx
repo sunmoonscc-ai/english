@@ -49,21 +49,19 @@ const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
     const [loadingStudent, setLoadingStudent] = useState<string | null>(null);
-    const { withLoading } = useLoading();
+    const { showLoading } = useLoading();
     const router = useRouter();
 
     const fetchStudents = useCallback(async () => {
-        await withLoading(async () => {
-            try {
-                const q = query(collection(db, "users"), where("job", "==", "student"));
-                const querySnapshot = await getDocs(q);
-                const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-                setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
-            } catch (error) {
-                console.error("Error fetching students:", error);
-            }
-        });
-    }, [withLoading]);
+        try {
+            const q = query(collection(db, "users"), where("job", "==", "student"));
+            const querySnapshot = await getDocs(q);
+            const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+        } catch (error) {
+            console.error("Error fetching students:", error);
+        }
+    }, []);
 
     const fetchStudentHistory = useCallback(async (studentId: string) => {
         if (studentHistories[studentId]) return; // Already fetched
@@ -106,9 +104,8 @@ const TeacherView = () => {
     }, [fetchStudents]);
     
     const handleViewReport = (path: string) => {
-        withLoading(async () => {
-            router.push(path);
-        });
+        showLoading();
+        router.push(path);
     };
 
     return (
@@ -209,53 +206,50 @@ const TeacherView = () => {
 
 const StudentView = ({ user }: { user: User }) => {
     const [history, setHistory] = useState<any[]>([]);
-    const { withLoading } = useLoading();
+    const { showLoading } = useLoading();
     const router = useRouter();
 
     const fetchHistory = useCallback(async () => {
         if (!user.uid) return;
         
-        await withLoading(async () => {
-            try {
-                let fullHistory: any[] = [];
-                
-                const userDoc = await getDoc(doc(db, "users", user.uid));
-                if (userDoc.exists() && userDoc.data().levelTest) {
-                    fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
-                }
-
-                const writingTestsSnapshot = await getDocs(collection(db, `users/${user.uid}/writingTests`));
-                writingTestsSnapshot.forEach(doc => {
-                    fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
-                });
-
-                const rolePlaysSnapshot = await getDocs(collection(db, `users/${user.uid}/rolePlays`));
-                rolePlaysSnapshot.forEach(doc => {
-                    fullHistory.push({ id: doc.id, type: 'rolePlay', ...doc.data() });
-                });
-
-
-                fullHistory.sort((a, b) => {
-                    const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                    const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                    return dateB - dateA;
-                });
-                
-                setHistory(fullHistory);
-            } catch (error) {
-                console.error("Error fetching learning history:", error);
+        try {
+            let fullHistory: any[] = [];
+            
+            const userDoc = await getDoc(doc(db, "users", user.uid));
+            if (userDoc.exists() && userDoc.data().levelTest) {
+                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
             }
-        });
-    }, [user, withLoading]);
+
+            const writingTestsSnapshot = await getDocs(collection(db, `users/${user.uid}/writingTests`));
+            writingTestsSnapshot.forEach(doc => {
+                fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
+            });
+
+            const rolePlaysSnapshot = await getDocs(collection(db, `users/${user.uid}/rolePlays`));
+            rolePlaysSnapshot.forEach(doc => {
+                fullHistory.push({ id: doc.id, type: 'rolePlay', ...doc.data() });
+            });
+
+
+            fullHistory.sort((a, b) => {
+                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                return dateB - dateA;
+            });
+            
+            setHistory(fullHistory);
+        } catch (error) {
+            console.error("Error fetching learning history:", error);
+        }
+    }, [user]);
 
     useEffect(() => {
         fetchHistory();
     }, [fetchHistory]);
     
     const handleViewReport = (path: string) => {
-        withLoading(async () => {
-            router.push(path);
-        });
+        showLoading();
+        router.push(path);
     };
 
     return (

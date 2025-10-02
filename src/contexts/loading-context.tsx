@@ -27,7 +27,8 @@ export const LoadingProvider = ({ children }: { children: ReactNode }) => {
     async <T,>(asyncFn: () => Promise<T>): Promise<T> => {
       showLoading();
       try {
-        return await asyncFn();
+        const result = await asyncFn();
+        return result;
       } finally {
         hideLoading();
       }

@@ -48,20 +48,18 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
 
 const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   questions: Question[];
-  onTestComplete: (result: { answers: Record<string, string>; questions: Question[], selectedEssayPrompts: Record<string, string> }) => void;
+  onTestComplete: (result: { answers: Record<string, string>; questions: Question[], selectedEssayPrompts: Record<string, string> }) => Promise<void>;
   timeLimit: number;
 }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [selectedEssayPrompts, setSelectedEssayPrompts] = useState<Record<string, string>>({});
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const { withLoading } = useLoading();
 
   const handleSubmit = useCallback(async (isAutoSubmit = false) => {
-    if (isSubmitting) return;
-    setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
 
     if (isAutoSubmit) {
@@ -70,18 +68,18 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
         description: "Submitting your test automatically."
       });
     }
-
-    const testResultData = {
-        answers,
-        questions,
-        selectedEssayPrompts,
-        date: Timestamp.now(),
-    };
     
-    onTestComplete(testResultData);
-    setIsSubmitting(false);
+    await withLoading(async () => {
+        const testResultData = {
+            answers,
+            questions,
+            selectedEssayPrompts,
+            date: Timestamp.now(),
+        };
+        await onTestComplete(testResultData);
+    });
 
-  }, [isSubmitting, answers, onTestComplete, toast, questions, selectedEssayPrompts]);
+  }, [answers, onTestComplete, toast, questions, selectedEssayPrompts, withLoading]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -215,22 +213,21 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       <CardFooter className="flex justify-between">
         <div className="flex gap-2">
             {currentQuestionIndex > 0 && (
-                <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={isSubmitting}>
+                <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)}>
                     Previous
                 </Button>
             )}
             {currentQuestionIndex < questions.length - 1 ? (
-              <Button onClick={handleNext} disabled={isSubmitting}>Next</Button>
+              <Button onClick={handleNext}>Next</Button>
             ) : (
-              <Button onClick={() => handleSubmit(false)} disabled={isSubmitting}>
-                  {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              <Button onClick={() => handleSubmit(false)}>
                   Submit
               </Button>
             )}
         </div>
         
         {currentQuestionIndex < questions.length - 1 && (
-            <Button variant="destructive" onClick={() => handleSubmit(false)} disabled={isSubmitting}>
+            <Button variant="destructive" onClick={() => handleSubmit(false)}>
                 Finish Test
             </Button>
         )}
@@ -251,69 +248,72 @@ export default function WritingLevelTestPage() {
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<View>(View.Intro);
-  const { withLoading } = useLoading();
+  const { withLoading, showLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
 
   useEffect(() => {
     if (loading || !user) return;
 
-    withLoading(async () => {
-      try {
-        const submissionsQuery = query(
-          collection(db, `users/${user.uid}/writingTests`),
-          orderBy('date', 'desc'),
-          limit(1)
-        );
-        const submissionSnapshot = await getDocs(submissionsQuery);
-        const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
+    const fetchAndDetermineView = async () => {
+        try {
+            const submissionsQuery = query(
+                collection(db, `users/${user.uid}/writingTests`),
+                orderBy('date', 'desc'),
+                limit(1)
+            );
+            const submissionSnapshot = await getDocs(submissionsQuery);
+            const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
 
-        if (!submissionSnapshot.empty && !writingRetakeApproved) {
-          const latestSubmissionId = submissionSnapshot.docs[0].id;
-          router.replace(`/level-test/writing/report/${latestSubmissionId}`);
-          return;
-        }
+            if (!submissionSnapshot.empty && !writingRetakeApproved) {
+                const latestSubmissionId = submissionSnapshot.docs[0].id;
+                showLoading();
+                router.replace(`/level-test/writing/report/${latestSubmissionId}`);
+                return;
+            }
+            
+            await withLoading(async () => {
+                const q = query(collection(db, questionsCollection), orderBy("order"));
+                const querySnapshot = await getDocs(q);
+                const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+                
+                if (fetchedQuestions.length === 0) {
+                    setView(View.NoQuestions);
+                    return;
+                }
+                setQuestions(fetchedQuestions);
+                setView(View.Intro);
+            });
 
-        const q = query(collection(db, questionsCollection), orderBy("order"));
-        const querySnapshot = await getDocs(q);
-        const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-        
-        if (fetchedQuestions.length === 0) {
+        } catch (error) {
+            console.error("Error in writing test page:", error);
             setView(View.NoQuestions);
-            return;
         }
-        setQuestions(fetchedQuestions);
-        setView(View.Intro);
+    };
 
-      } catch (error) {
-        console.error("Error in writing test page:", error);
-        setView(View.NoQuestions);
-      }
-    });
+    fetchAndDetermineView();
 
-  }, [user, loading, router, withLoading]);
+  }, [user, loading, router, withLoading, showLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
-    await withLoading(async () => {
-       try {
-            const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
+    try {
+        const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
 
-            const userDocRef = doc(db, "users", user.uid);
-            await updateDoc(userDocRef, {
-                'retakeRequests.writing': {
-                    status: 'none',
-                    date: Timestamp.now()
-                }
-            });
-            await reloadUser();
-            router.push(`/level-test/writing/report/${docRef.id}`);
-       } catch (error) {
-           console.error("Writing test submission failed:", error);
-       }
-    });
-  }, [user, router, withLoading, reloadUser]);
-
+        const userDocRef = doc(db, "users", user.uid);
+        await updateDoc(userDocRef, {
+            'retakeRequests.writing': {
+                status: 'none',
+                date: Timestamp.now()
+            }
+        });
+        await reloadUser();
+        router.push(`/level-test/writing/report/${docRef.id}`);
+    } catch (error) {
+       console.error("Writing test submission failed:", error);
+    }
+  }, [user, router, reloadUser]);
+  
   if (loading || !user) {
     return null;
   }
@@ -330,11 +330,11 @@ export default function WritingLevelTestPage() {
                 <CardContent>
                     <p className="text-muted-foreground">The writing test is not available at the moment. Please check back later.</p>
                      {(user.job === 'teacher' || user.email === 'admin@gmail.com') ? (
-                        <Button className="mt-4" onClick={() => router.push('/level-test/manage/writing')}>
+                        <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test/manage/writing'); }}>
                             Manage Questions
                         </Button>
                      ) : (
-                        <Button className="mt-4" onClick={() => router.push('/level-test')}>Back to Tests</Button>
+                        <Button className="mt-4" onClick={() => { showLoading(); router.push('/level-test'); }}>Back to Tests</Button>
                      )}
                 </CardContent>
             </Card>

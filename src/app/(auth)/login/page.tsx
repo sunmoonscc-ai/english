@@ -26,8 +26,6 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
 import { useLoading } from "@/contexts/loading-context";
 
 const formSchema = z.object({
@@ -42,8 +40,7 @@ const formSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const { withLoading } = useLoading();
+  const { withLoading, isLoading } = useLoading();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -54,7 +51,6 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsSubmitting(true);
     await withLoading(async () => {
       try {
         await signInWithEmailAndPassword(auth, values.email, values.password);
@@ -71,7 +67,6 @@ export default function LoginPage() {
         });
       }
     });
-    setIsSubmitting(false);
   }
 
   return (
@@ -111,10 +106,7 @@ export default function LoginPage() {
                 </FormItem>
               )}
             />
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              )}
+            <Button type="submit" className="w-full" disabled={isLoading}>
               Login
             </Button>
           </form>
