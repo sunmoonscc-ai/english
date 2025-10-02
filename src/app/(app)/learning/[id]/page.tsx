@@ -142,17 +142,13 @@ export default function RolePlayingPage() {
 
 
     useEffect(() => {
-        let isFinished = false;
         if (view !== 'chatting') return;
 
         timerRef.current = setInterval(() => {
             setTimeLeft(prevTime => {
                 if (prevTime <= 1) {
                     if(timerRef.current) clearInterval(timerRef.current);
-                    if (!isFinished) {
-                        finishConversation();
-                        isFinished = true;
-                    }
+                    finishConversation();
                     return 0;
                 }
                 return prevTime - 1;
@@ -224,13 +220,11 @@ export default function RolePlayingPage() {
 
         } catch (error) {
             console.error(error);
-            toast({
-                variant: 'destructive',
-                title: 'An error occurred',
-                description: 'Could not get a response from the AI.',
-            });
-            // Revert history to the state before sending the message
-            setHistory(history);
+            const errorMessage: Message = {
+                role: 'model',
+                content: "An error occurred while generating a response. Please try again.",
+            };
+            setHistory([...currentHistory, errorMessage]);
         } finally {
             setIsSending(false);
         }
@@ -310,3 +304,5 @@ export default function RolePlayingPage() {
         </div>
     );
 }
+
+    
