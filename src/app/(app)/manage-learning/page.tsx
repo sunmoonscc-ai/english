@@ -140,10 +140,6 @@ export default function ManageLearningPage() {
             <CardDescription>Add, edit, or delete role-playing scenarios.</CardDescription>
           </div>
           <div className="flex gap-2">
-            <Button onClick={() => router.push('/learning')}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Learning
-            </Button>
             <Button onClick={() => router.push('/manage-learning/form')}>
               <PlusCircle className="mr-2 h-4 w-4" />
               Add Scenario
