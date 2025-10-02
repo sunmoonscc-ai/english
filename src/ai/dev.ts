@@ -1,3 +1,4 @@
+
 // This is the entry point for running Genkit in development.
 //
 // `genkit start` expects to be able to load and evaluate this file,
@@ -16,5 +17,5 @@ import '@/ai/flows/user-management-flow.ts';
 
 export default genkit({
   plugins: [googleAI()],
-  model: 'googleai/gemini-1.5-flash-latest',
+  model: 'googleai/gemini-1.5-flash',
 });
