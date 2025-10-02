@@ -23,6 +23,7 @@ import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useLoading } from "@/contexts/loading-context";
+import { useRouter } from "next/navigation";
 
 interface Student extends User {
   id: string;
@@ -49,6 +50,7 @@ const TeacherView = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
     const { withLoading } = useLoading();
+    const router = useRouter();
 
     const fetchStudents = useCallback(async () => {
         await withLoading(async () => {
@@ -100,6 +102,12 @@ const TeacherView = () => {
     useEffect(() => {
         fetchStudents();
     }, [fetchStudents]);
+    
+    const handleViewReport = (path: string) => {
+        withLoading(async () => {
+            router.push(path);
+        });
+    };
 
     if (isLoading) {
         return <div className="flex justify-center p-8"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></div>;
@@ -140,8 +148,8 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                                             </div>
-                                                            <Button asChild variant="outline" size="sm">
-                                                                <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
+                                                            <Button onClick={() => handleViewReport(`/level-test/reading?studentId=${student.id}`)} variant="outline" size="sm">
+                                                                View Report
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -156,8 +164,8 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
-                                                            <Button asChild variant="outline" size="sm">
-                                                                <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`}>View Report</Link>
+                                                            <Button onClick={() => handleViewReport(`/level-test/writing/report/${item.id}?studentId=${student.id}`)} variant="outline" size="sm">
+                                                                View Report
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -171,8 +179,8 @@ const TeacherView = () => {
                                                                 <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                             </div>
-                                                            <Button asChild variant="outline" size="sm">
-                                                                <Link href={`/learning/report/${item.id}?studentId=${student.id}`}>View Report</Link>
+                                                            <Button onClick={() => handleViewReport(`/learning/report/${item.id}?studentId=${student.id}`)} variant="outline" size="sm">
+                                                                View Report
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -205,6 +213,7 @@ const StudentView = ({ user }: { user: User }) => {
     const [history, setHistory] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { withLoading } = useLoading();
+    const router = useRouter();
 
     const fetchHistory = useCallback(async () => {
         if (!user.uid) return;
@@ -247,6 +256,12 @@ const StudentView = ({ user }: { user: User }) => {
     useEffect(() => {
         fetchHistory();
     }, [fetchHistory]);
+    
+    const handleViewReport = (path: string) => {
+        withLoading(async () => {
+            router.push(path);
+        });
+    };
 
     if (isLoading) {
         return <div className="flex justify-center p-8"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></div>;
@@ -273,8 +288,8 @@ const StudentView = ({ user }: { user: User }) => {
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
-                                            <Button asChild variant="outline" size="sm">
-                                                <Link href="/level-test/reading">View Report</Link>
+                                            <Button onClick={() => handleViewReport('/level-test/reading')} variant="outline" size="sm">
+                                                View Report
                                             </Button>
                                         </div>
                                     </li>
@@ -290,8 +305,8 @@ const StudentView = ({ user }: { user: User }) => {
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Submitted</p>
                                             </div>
-                                            <Button asChild variant="outline" size="sm">
-                                                <Link href={`/level-test/writing/report/${item.id}`}>View Report</Link>
+                                            <Button onClick={() => handleViewReport(`/level-test/writing/report/${item.id}`)} variant="outline" size="sm">
+                                                View Report
                                             </Button>
                                         </div>
                                     </li>
@@ -306,8 +321,8 @@ const StudentView = ({ user }: { user: User }) => {
                                                 <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                             </div>
-                                            <Button asChild variant="outline" size="sm">
-                                                <Link href={`/learning/report/${item.id}`}>View Report</Link>
+                                            <Button onClick={() => handleViewReport(`/learning/report/${item.id}`)} variant="outline" size="sm">
+                                                View Report
                                             </Button>
                                         </div>
                                     </li>

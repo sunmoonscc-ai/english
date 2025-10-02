@@ -75,10 +75,12 @@ const generateWritingAssessmentFlow = ai.defineFlow(
 
     const { output } = await assessmentPrompt(promptInput);
 
-    // Add the original questions back to the output for the UI
+    // The original questions are already available in the client-side context.
+    // Adding them back here was causing a schema validation error.
     if (output) {
       output.assessments.forEach((assessment, index) => {
-        assessment.question = questions[index];
+        // The `question` field is NOT part of the Zod schema, so we don't add it.
+        // The client will merge the question data.
       });
     }
 

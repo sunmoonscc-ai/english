@@ -86,8 +86,22 @@ export type RolePlayOutput = z.infer<typeof RolePlayOutputSchema>;
 // For generate-writing-assessment-flow.ts
 export type QuestionWithAnswer = Question & { userAnswer: string };
 
+const QuestionWithAnswerSchema = z.object({
+  id: z.string(),
+  passage: z.string().optional(),
+  text: z.string(),
+  type: z.enum(['multiple-choice', 'short-answer', 'essay']),
+  options: z.array(z.object({ id: z.string(), text: z.string() })).optional(),
+  essayPrompts: z.array(z.object({ type: z.string(), prompt: z.string() })).optional(),
+  answer: z.string(),
+  explanation: z.string(),
+  order: z.number(),
+  userAnswer: z.string(),
+});
+
+
 export const GenerateWritingAssessmentInputSchema = z.object({
-  questions: z.array(z.any()).describe("An array of questions, each with the student's answer."),
+  questions: z.array(QuestionWithAnswerSchema).describe("An array of questions, each with the student's answer."),
 });
 export type GenerateWritingAssessmentInput = z.infer<typeof GenerateWritingAssessmentInputSchema>;
 
@@ -99,7 +113,6 @@ const AssessmentScoresSchema = z.object({
 });
 
 const AssessmentItemSchema = z.object({
-  question: z.any().describe("The original question object."),
   feedback: z.string().describe("Specific feedback for the student's answer to this question."),
   scores: AssessmentScoresSchema,
 });

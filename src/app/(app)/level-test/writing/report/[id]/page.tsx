@@ -24,12 +24,14 @@ import { format } from 'date-fns';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { useLoading } from '@/contexts/loading-context';
 
 export default function WritingReportPage() {
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { withLoading } = useLoading();
   const [assessment, setAssessment] = useState<WritingAssessmentOutput | null>(null);
   const [submission, setSubmission] = useState<DocumentData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -44,42 +46,48 @@ export default function WritingReportPage() {
 
   const fetchReport = useCallback(async () => {
     if (!targetUserId || !reportId) return;
+    
+    withLoading(async () => {
+      try {
+        const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
+        const submissionDoc = await getDoc(submissionDocRef);
 
-    try {
-      const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
-      const submissionDoc = await getDoc(submissionDocRef);
+        if (!submissionDoc.exists()) {
+          setError('Writing test submission not found.');
+          setIsLoading(false);
+          return;
+        }
+        
+        const submissionData = submissionDoc.data();
+        setSubmission(submissionData);
 
-      if (!submissionDoc.exists()) {
-        setError('Writing test submission not found.');
+        if (submissionData.assessment) {
+          setAssessment(submissionData.assessment);
+        } else {
+          const questions: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
+              ...q,
+              userAnswer: submissionData.answers[q.id] || "",
+          }));
+
+          const generatedAssessment = await generateWritingAssessment({
+            questions,
+          });
+          
+          if (!generatedAssessment) {
+              throw new Error("AI assessment returned null or undefined.");
+          }
+
+          setAssessment(generatedAssessment);
+          await updateDoc(submissionDocRef, { assessment: generatedAssessment });
+        }
+      } catch (err) {
+        console.error('Error fetching or generating report:', err);
+        setError('Failed to load the report.');
+      } finally {
         setIsLoading(false);
-        return;
       }
-      
-      const submissionData = submissionDoc.data();
-      setSubmission(submissionData);
-
-      if (submissionData.assessment) {
-        setAssessment(submissionData.assessment);
-      } else {
-        const questions: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
-            ...q,
-            userAnswer: submissionData.answers[q.id] || "",
-        }));
-
-        const generatedAssessment = await generateWritingAssessment({
-          questions,
-        });
-
-        setAssessment(generatedAssessment);
-        await updateDoc(submissionDocRef, { assessment: generatedAssessment });
-      }
-    } catch (err) {
-      console.error('Error fetching or generating report:', err);
-      setError('Failed to load the report.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [reportId, targetUserId]);
+    });
+  }, [reportId, targetUserId, withLoading]);
 
   useEffect(() => {
     fetchReport();
@@ -181,14 +189,15 @@ export default function WritingReportPage() {
             </CardHeader>
             <CardContent className="space-y-8">
                 {assessment.assessments.map((item, index) => {
+                    const question = submission.questions[index];
                     return (
                         <div key={index}>
-                            <h3 className="font-bold text-lg mb-2">{item.question.order}. {item.question.text}</h3>
+                            <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-4">
                                     <h4 className="font-semibold text-muted-foreground">Your Answer</h4>
                                     <div className="p-4 border rounded-md bg-muted/50 min-h-[150px] whitespace-pre-wrap">
-                                        {item.question.userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
+                                        {submission.answers[question.id] || <span className="text-muted-foreground italic">Not answered</span>}
                                     </div>
                                 </div>
                                  <div className="space-y-4">
