@@ -55,6 +55,7 @@ const generateWritingAssessmentPrompt = ai.definePrompt({
   input: { schema: GenerateWritingAssessmentInputSchema },
   output: { schema: WritingAssessmentOutputSchema },
   prompt: assessmentPromptText,
+  model: 'gemini-pro',
   config: {
     temperature: 0.3,
   },
