@@ -68,12 +68,12 @@ const TeacherView = () => {
                 }
 
                 fullHistory.sort((a, b) => {
+                    if (a.order && b.order) return a.order - b.order;
                     if (a.date && b.date) {
                         const dateA = a.date.toMillis ? a.date.toMillis() : new Date(a.date).getTime();
                         const dateB = b.date.toMillis ? b.date.toMillis() : new Date(b.date).getTime();
                         return dateB - dateA;
                     }
-                    if (a.order && b.order) return a.order - b.order;
                     return 0;
                 });
                 
@@ -211,33 +211,11 @@ const StudentView = () => {
         if (!user?.uid) return;
         
         try {
-            let fullHistory: any[] = [];
-            
             const rolePlaysQuery = query(collection(db, `users/${user.uid}/rolePlays`), orderBy('date', 'desc'));
             const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
             const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, type: 'rolePlay', ...doc.data() }));
-
-            fullHistory = [...rolePlays];
-
-            if (user.levelTest) {
-                fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', order: 1, ...user.levelTest });
-            }
-
-            if (user.writingTest) {
-                fullHistory.push({ type: 'writingTest', title: 'Level Test - Writing', order: 2, ...user.writingTest });
-            }
-
-            fullHistory.sort((a, b) => {
-                if (a.date && b.date) {
-                    const dateA = a.date.toMillis ? a.date.toMillis() : new Date(a.date).getTime();
-                    const dateB = b.date.toMillis ? b.date.toMillis() : new Date(b.date).getTime();
-                    return dateB - dateA;
-                }
-                if (a.order && b.order) return a.order - b.order;
-                return 0;
-            });
             
-            setHistory(fullHistory);
+            setHistory(rolePlays);
         } catch (error) {
             console.error("Error fetching learning history:", error);
         }
@@ -278,37 +256,6 @@ const StudentView = () => {
                                     </li>
                                 );
                             }
-                            if (item.type === 'levelTest') {
-                                return (
-                                    <li key={`level-test-${index}`} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-center">
-                                            <div>
-                                                <p className="font-semibold">{item.title}</p>
-                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-2">Result: <span className="font-bold text-primary">{item.level}</span></p>
-                                            </div>
-                                        </div>
-                                    </li>
-                                );
-                            }
-
-                             if (item.type === 'writingTest') {
-                                return (
-                                    <li key={`writing-test-${index}`} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-center">
-                                            <div>
-                                                <p className="font-semibold">{item.title}</p>
-                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-2">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
-                                            </div>
-                                            <Button onClick={() => handleViewReport(`/level-test/writing/report`)} variant="outline" size="sm">
-                                                View Report
-                                            </Button>
-                                        </div>
-                                    </li>
-                                );
-                            }
-                            
                             return null;
                         })}
                     </ul>
