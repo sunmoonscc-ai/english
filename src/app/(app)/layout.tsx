@@ -67,6 +67,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   const visibleNavItems = isAdmin ? [...navItems, ...adminNavItems] : navItems;
+  
+  const isManageActive = pathname.startsWith('/level-test/manage');
 
   return (
     <SidebarProvider>
@@ -89,7 +91,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname === item.href}
+                            isActive={item.href === '/level-test/manage' ? isManageActive : pathname === item.href}
                             tooltip={{ children: item.label, side: "right" }}
                         >
                             <Link href={item.href}>

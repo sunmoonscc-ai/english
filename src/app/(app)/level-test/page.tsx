@@ -33,7 +33,7 @@ const testCategories: TestCategory[] = [
     description: "Evaluate your skills in writing clear, structured text.",
     icon: PenSquare,
     href: "#",
-    disabled: true,
+    disabled: false,
   },
   {
     id: "speaking",
@@ -76,7 +76,7 @@ export default function LevelTestCategoryPage() {
       <div className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight">Level Test</h1>
         <p className="text-muted-foreground">
-          Choose an area to test your English skills. Currently, only the Reading test is available.
+          Choose an area to test your English skills. More tests are coming soon.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
