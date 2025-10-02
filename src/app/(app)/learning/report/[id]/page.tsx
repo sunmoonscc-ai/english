@@ -40,7 +40,7 @@ export default function ReportPage() {
   const reportId = params.id as string;
   
   // Allow teachers/admins to view student reports
-  const searchParams = new URLSearchParams(window.location.search);
+  const searchParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const studentId = searchParams.get('studentId');
   const targetUserId = studentId || user?.uid;
 

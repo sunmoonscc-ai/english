@@ -47,21 +47,6 @@ export const ConversationReportOutputSchema = z.object({
 export type ConversationReportOutput = z.infer<typeof ConversationReportOutputSchema>;
 
 
-// For generate-scenario-flow.ts
-export const GenerateScenarioInputSchema = z.object({
-  place: z.string().describe('The location of the scenario (e.g., Cafe, Airport).'),
-  situation: z.string().describe('A brief description of what the user should do (e.g., Ordering a coffee, Checking in for a flight).'),
-});
-export type GenerateScenarioInput = z.infer<typeof GenerateScenarioInputSchema>;
-
-export const GenerateScenarioOutputSchema = z.object({
-  agentName: z.string().describe("The name of the AI's character (e.g., Barista, Waiter, Airline Staff)."),
-  welcomeMessage: z.string().describe("The first message the AI agent will say to start the conversation."),
-  prompt: z.string().describe("A detailed prompt for the AI model defining its persona, the context, its goal, and constraints. This prompt guides all subsequent AI responses in the conversation."),
-});
-export type GenerateScenarioOutput = z.infer<typeof GenerateScenarioOutputSchema>;
-
-
 // For role-play-flow.ts
 const HistoryMessageSchema = z.object({
   role: z.enum(['user', 'model']),
