@@ -18,7 +18,6 @@ import { cn } from '@/lib/utils';
 import { useLoading } from '@/contexts/loading-context';
 import { Textarea } from '@/components/ui/textarea';
 import type { Question } from '../reading/page';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 const TIME_LIMIT_SECONDS = 60 * 20; // 20 minutes
@@ -153,33 +152,34 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
                 />
             );
         case 'essay':
-             if (nonEmptyEssayPrompts.length === 0) return null;
-             const defaultPrompt = nonEmptyEssayPrompts[0].type;
-             return (
-                <Tabs defaultValue={defaultPrompt} onValueChange={(value) => handleEssayPromptSelection(currentQuestion.id, value)} className="w-full">
-                  <TabsList>
-                    {nonEmptyEssayPrompts.map(prompt => (
-                      <TabsTrigger key={prompt.type} value={prompt.type}>{prompt.type}</TabsTrigger>
-                    ))}
-                  </TabsList>
-                  {nonEmptyEssayPrompts.map(prompt => (
-                     <TabsContent key={prompt.type} value={prompt.type}>
-                       <Card>
-                         <CardHeader>
-                           <CardDescription>{prompt.prompt}</CardDescription>
-                         </CardHeader>
-                         <CardContent>
-                            <Textarea 
-                                value={answers[currentQuestion.id] || ''}
-                                onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
-                                placeholder="Type your essay here..."
-                                className="h-48"
-                            />
-                         </CardContent>
-                       </Card>
-                     </TabsContent>
-                  ))}
-                </Tabs>
+            if (nonEmptyEssayPrompts.length === 0) return null;
+            return (
+                <div className="space-y-4">
+                    <RadioGroup
+                        value={selectedEssayPrompts[currentQuestion.id]}
+                        onValueChange={(value) => handleEssayPromptSelection(currentQuestion.id, value)}
+                        className="space-y-3"
+                    >
+                        {nonEmptyEssayPrompts.map(prompt => (
+                            <Label key={prompt.type} htmlFor={`${currentQuestion.id}-${prompt.type}`} className="flex items-start space-x-3 rounded-md border p-4 cursor-pointer hover:bg-accent has-[:checked]:bg-accent has-[:checked]:border-primary">
+                                 <RadioGroupItem value={prompt.type} id={`${currentQuestion.id}-${prompt.type}`} className="mt-1" />
+                                 <div>
+                                    <p className="font-semibold">{prompt.type}</p>
+                                    <p className="text-sm text-muted-foreground">{prompt.prompt}</p>
+                                 </div>
+                            </Label>
+                        ))}
+                    </RadioGroup>
+
+                    {selectedEssayPrompts[currentQuestion.id] && (
+                        <Textarea 
+                            value={answers[currentQuestion.id] || ''}
+                            onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
+                            placeholder="Type your essay here..."
+                            className="h-48"
+                        />
+                    )}
+                </div>
             );
         default:
             return null;
