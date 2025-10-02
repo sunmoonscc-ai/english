@@ -74,11 +74,11 @@ const generateWritingAssessmentFlow = ai.defineFlow(
     };
 
     const { output } = await ai.generate({
+        model: 'gemini-1.5-pro-latest',
         prompt: {
             ...assessmentPrompt,
             input: promptInput,
         },
-        model: 'gemini-1.5-pro-latest'
     });
     
     return output!;

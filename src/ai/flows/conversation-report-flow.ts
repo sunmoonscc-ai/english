@@ -52,11 +52,11 @@ const conversationReportFlow = ai.defineFlow(
   },
   async (input) => {
     const { output } = await ai.generate({
-        prompt: {
-            ...conversationReportPrompt,
-            input,
-        },
-        model: 'gemini-1.5-pro-latest'
+      model: 'gemini-1.5-pro-latest',
+      prompt: {
+          ...conversationReportPrompt,
+          input,
+      },
     });
     return output!;
   }
