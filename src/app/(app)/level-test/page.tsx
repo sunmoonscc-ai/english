@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
-import { useLoading } from "@/contexts/loading-context";
 import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -75,13 +74,10 @@ const testCategories: TestCategory[] = [
 export default function LevelTestCategoryPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const { showLoading } = useLoading();
 
   const handleCardClick = async (category: TestCategory) => {
     if (category.disabled) return;
     
-    showLoading();
-
     if (category.id === 'writing' && user?.uid) {
       const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
       if (!writingRetakeApproved) {

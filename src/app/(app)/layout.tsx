@@ -22,14 +22,12 @@ import { Logo } from "@/components/logo";
 import { Home, History, ClipboardCheck, BookOpen, Edit, Users } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
-import { useLoading } from "@/contexts/loading-context";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [version, setVersion] = useState("");
-  const { showLoading } = useLoading();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -66,8 +64,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isManageActive = pathname.startsWith('/level-test/manage');
 
   const handleLinkClick = (href: string) => {
-    if (href !== pathname) {
-      showLoading();
+    if (href === pathname) {
+      return;
     }
   }
 

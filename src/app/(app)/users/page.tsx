@@ -39,7 +39,6 @@ import { resetUserPassword, deleteUserInServer } from '@/ai/flows/user-managemen
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import React from 'react';
-import { useLoading } from '@/contexts/loading-context';
 import type { RetakeRequest } from '@/components/auth-provider';
 
 interface AppUser {
@@ -66,8 +65,8 @@ export default function UsersPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [users, setUsers] = useState<AppUser[]>([]);
+  const [pageLoading, setPageLoading] = useState(true);
   const { toast } = useToast();
-  const { withLoading } = useLoading();
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
@@ -95,12 +94,13 @@ export default function UsersPage() {
       router.replace('/dashboard');
       return;
     }
-    withLoading(fetchUsers);
-  }, [user, loading, router, isAdmin, fetchUsers, withLoading]);
+    setPageLoading(true);
+    fetchUsers().finally(() => setPageLoading(false));
+  }, [user, loading, router, isAdmin, fetchUsers]);
 
   const runAction = async (actionId: string, fn: () => Promise<void>) => {
     setActionLoading(prev => ({...prev, [actionId]: true}));
-    await withLoading(fn);
+    await fn();
     setActionLoading(prev => ({...prev, [actionId]: false}));
   }
   
@@ -237,7 +237,7 @@ export default function UsersPage() {
   };
 
 
-  if (loading || !isAdmin) {
+  if (pageLoading || loading || !isAdmin) {
     return null;
   }
 

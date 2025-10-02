@@ -6,7 +6,6 @@ import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck } from "lucide-
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
-import { useLoading } from "@/contexts/loading-context";
 
 interface TestCategory {
   id: string;
@@ -70,11 +69,9 @@ const testCategories: TestCategory[] = [
 
 export default function ManageQuestionsCategoryPage() {
   const router = useRouter();
-  const { showLoading } = useLoading();
 
   const handleCardClick = (href: string) => {
     if (href === "#") return;
-    showLoading();
     router.push(href);
   };
 

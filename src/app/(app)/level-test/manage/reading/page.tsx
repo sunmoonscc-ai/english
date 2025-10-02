@@ -45,7 +45,6 @@ import {
 import type { Question } from '../../../level-test/reading/page';
 import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
 import { GenerateExplanationInput } from '@/ai/flows/types';
-import { useLoading } from '@/contexts/loading-context';
 
 const essayPromptSchema = z.object({
   type: z.string(),
@@ -110,7 +109,6 @@ const QuestionForm = ({
   const { toast } = useToast();
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { withLoading } = useLoading();
 
   const defaultOptions = [
     { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' },
@@ -176,29 +174,28 @@ const QuestionForm = ({
     }
 
     setIsAiLoading(true);
-    await withLoading(async () => {
-      try {
-          const input: GenerateExplanationInput = {
-              passage: values.passage,
-              questionText: values.text,
-              options: values.type === 'multiple-choice' ? values.options : undefined,
-              answer: values.answer || "A good essay for this topic would discuss...",
-          };
-          
-          const { explanation } = await generateExplanation(input);
+    try {
+        const input: GenerateExplanationInput = {
+            passage: values.passage,
+            questionText: values.text,
+            options: values.type === 'multiple-choice' ? values.options : undefined,
+            answer: values.answer || "A good essay for this topic would discuss...",
+        };
+        
+        const { explanation } = await generateExplanation(input);
 
-          form.setValue('explanation', explanation, { shouldValidate: true });
-          toast({ title: "Success", description: "AI has generated an explanation." });
-      } catch (error) {
-          console.error("Error generating explanation:", error);
-          toast({
-              variant: "destructive",
-              title: "AI Explanation Failed",
-              description: "An error occurred while generating the explanation. Please try again."
-          });
-      }
-    });
-    setIsAiLoading(false);
+        form.setValue('explanation', explanation, { shouldValidate: true });
+        toast({ title: "Success", description: "AI has generated an explanation." });
+    } catch (error) {
+        console.error("Error generating explanation:", error);
+        toast({
+            variant: "destructive",
+            title: "AI Explanation Failed",
+            description: "An error occurred while generating the explanation. Please try again."
+        });
+    } finally {
+        setIsAiLoading(false);
+    }
   };
 
 
@@ -512,30 +509,28 @@ export default function ManageReadingQuestionsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [editingQuestion, setEditingQuestion] = useState<Question | null | undefined>(undefined); // undefined: list, null: new, Question: edit
   const { toast } = useToast();
-  const { withLoading } = useLoading();
 
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
   const questionsCollection = "levelTestQuestions";
 
   const fetchQuestions = useCallback(async () => {
     setIsLoading(true);
-    await withLoading(async () => {
-      try {
-        const q = query(collection(db, questionsCollection), orderBy("order"));
-        const querySnapshot = await getDocs(q);
-        const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-        setQuestions(fetchedQuestions);
-      } catch (error) {
-        console.error("Error fetching questions:", error);
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Could not load questions."
-        });
-      }
-    });
-    setIsLoading(false);
-  }, [toast, withLoading]);
+    try {
+      const q = query(collection(db, questionsCollection), orderBy("order"));
+      const querySnapshot = await getDocs(q);
+      const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+      setQuestions(fetchedQuestions);
+    } catch (error) {
+      console.error("Error fetching questions:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not load questions."
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
 
 
   useEffect(() => {
@@ -549,57 +544,53 @@ export default function ManageReadingQuestionsPage() {
   }, [user, loading, router, isAdmin, fetchQuestions]);
 
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
-    await withLoading(async () => {
-      const finalData: any = { ...data };
-      if (data.type !== 'multiple-choice') {
-        delete finalData.options;
-      }
-      if (data.type === 'essay') {
-        finalData.essayPrompts = data.essayPrompts?.filter(p => p.type.trim() && p.prompt.trim()) || [];
-        finalData.answer = data.answer || '';
+    const finalData: any = { ...data };
+    if (data.type !== 'multiple-choice') {
+      delete finalData.options;
+    }
+    if (data.type === 'essay') {
+      finalData.essayPrompts = data.essayPrompts?.filter(p => p.type.trim() && p.prompt.trim()) || [];
+      finalData.answer = data.answer || '';
+    } else {
+       delete finalData.essayPrompts;
+    }
+
+    try {
+      if (questionId) {
+        const questionDocRef = doc(db, questionsCollection, questionId);
+        await updateDoc(questionDocRef, finalData);
+        toast({ title: "Success", description: "Question updated successfully." });
       } else {
-         delete finalData.essayPrompts;
+        await addDoc(collection(db, questionsCollection), finalData);
+        toast({ title: "Success", description: "Question added successfully." });
       }
 
-      try {
-        if (questionId) {
-          const questionDocRef = doc(db, questionsCollection, questionId);
-          await updateDoc(questionDocRef, finalData);
-          toast({ title: "Success", description: "Question updated successfully." });
-        } else {
-          await addDoc(collection(db, questionsCollection), finalData);
-          toast({ title: "Success", description: "Question added successfully." });
-        }
+      setEditingQuestion(undefined);
+      await fetchQuestions();
 
-        setEditingQuestion(undefined);
-        await fetchQuestions();
-
-      } catch (error) {
-        console.error("Error saving question:", error);
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Could not save the question."
-        });
-      }
-    });
+    } catch (error) {
+      console.error("Error saving question:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not save the question."
+      });
+    }
   };
 
   const handleDeleteQuestion = async (questionId: string) => {
-    await withLoading(async () => {
-      try {
-        await deleteDoc(doc(db, questionsCollection, questionId));
-        toast({ title: "Success", description: "Question deleted successfully." });
-        setQuestions(prev => prev.filter(q => q.id !== questionId));
-      } catch (error) {
-        console.error("Error deleting question:", error);
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Could not delete the question."
-        });
-      }
-    });
+    try {
+      await deleteDoc(doc(db, questionsCollection, questionId));
+      toast({ title: "Success", description: "Question deleted successfully." });
+      setQuestions(prev => prev.filter(q => q.id !== questionId));
+    } catch (error) {
+      console.error("Error deleting question:", error);
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not delete the question."
+      });
+    }
   };
 
 

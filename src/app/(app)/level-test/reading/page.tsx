@@ -20,7 +20,6 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { useLoading } from '@/contexts/loading-context';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -74,7 +73,6 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const { withLoading } = useLoading();
 
   const getLevelFromScore = (score: number, total: number): string => {
     const multipleChoiceQuestions = questions.filter(q => q.type === 'multiple-choice');
@@ -100,19 +98,17 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   const handleSubmit = useCallback(async () => {
     if (timerRef.current) clearInterval(timerRef.current);
 
-    await withLoading(async () => {
-        const level = getLevelFromScore(0, questions.length); // Score is calculated within getLevelFromScore
-        const testResultData = {
-            answers,
-            date: new Date(),
-            score: 0, // Score is now relative to MC questions, so we don't store a simple total score
-            level,
-        };
-        
-        await onTestComplete(testResultData);
-    });
+    const level = getLevelFromScore(0, questions.length); // Score is calculated within getLevelFromScore
+    const testResultData = {
+        answers,
+        date: new Date(),
+        score: 0, // Score is now relative to MC questions, so we don't store a simple total score
+        level,
+    };
+    
+    await onTestComplete(testResultData);
 
-  }, [questions, answers, onTestComplete, withLoading]);
+  }, [questions, answers, onTestComplete]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -269,7 +265,6 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const [expandedExplanations, setExpandedExplanations] = useState<Set<string>>(new Set());
     const router = useRouter();
     const { toast } = useToast();
-    const { withLoading } = useLoading();
 
     const { level, levelTest, retakeRequests, displayName } = user;
     const { answers } = levelTest || {};
@@ -321,33 +316,31 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const handleDownload = async () => {
         if (!reportRef.current) return;
         
-        await withLoading(async () => {
-            setIsDownloading(true);
-            try {
-                const canvas = await html2canvas(reportRef.current, { scale: 2 });
-                const imgData = canvas.toDataURL('image/png');
-                
-                const now = new Date();
-                const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${displayName || 'user'}.pdf`;
+        setIsDownloading(true);
+        try {
+            const canvas = await html2canvas(reportRef.current, { scale: 2 });
+            const imgData = canvas.toDataURL('image/png');
+            
+            const now = new Date();
+            const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${displayName || 'user'}.pdf`;
 
-                const pdf = new jsPDF({
-                    orientation: 'p',
-                    unit: 'px',
-                    format: [canvas.width, canvas.height],
-                });
-                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-                pdf.save(fileName);
-            } catch (error) {
-                console.error("Error generating PDF:", error);
-                 toast({
-                    variant: "destructive",
-                    title: "Download Failed",
-                    description: "Could not generate the PDF report."
-                });
-            } finally {
-                setIsDownloading(false);
-            }
-        });
+            const pdf = new jsPDF({
+                orientation: 'p',
+                unit: 'px',
+                format: [canvas.width, canvas.height],
+            });
+            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+            pdf.save(fileName);
+        } catch (error) {
+            console.error("Error generating PDF:", error);
+             toast({
+                variant: "destructive",
+                title: "Download Failed",
+                description: "Could not generate the PDF report."
+            });
+        } finally {
+            setIsDownloading(false);
+        }
     };
     
     const getOptionText = (question: Question, optionId: string) => {
@@ -359,25 +352,23 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
 
     const handleRetakeRequest = async () => {
       if (!onRetakeRequest) return;
-      await withLoading(async () => {
-        setIsRequesting(true);
-        try {
-          await onRetakeRequest();
-          toast({
-            title: "Request Sent",
-            description: "Your request to retake the test has been sent to the administrator."
-          });
-        } catch (error) {
-          toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Failed to send your request. Please try again."
-          });
-          console.error("Error sending retake request: ", error);
-        } finally {
-          setIsRequesting(false);
-        }
-      });
+      setIsRequesting(true);
+      try {
+        await onRetakeRequest();
+        toast({
+          title: "Request Sent",
+          description: "Your request to retake the test has been sent to the administrator."
+        });
+      } catch (error) {
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to send your request. Please try again."
+        });
+        console.error("Error sending retake request: ", error);
+      } finally {
+        setIsRequesting(false);
+      }
     };
 
     const renderFooter = () => {
@@ -517,7 +508,7 @@ export default function ReadingLevelTestPage() {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<'intro' | 'testing' | 'results' | 'no_questions'>('intro');
   const [targetUser, setTargetUser] = useState<User | null>(null);
-  const { withLoading } = useLoading();
+  const [isPageLoading, setIsPageLoading] = useState(true);
   
   const studentId = searchParams.get('studentId');
   const questionsCollection = "levelTestQuestions";
@@ -525,7 +516,7 @@ export default function ReadingLevelTestPage() {
   useEffect(() => {
     if (loading || !user) return;
 
-    withLoading(async () => {
+    const initializePage = async () => {
         let userForView: User | null = null;
         if (studentId) {
             // Admin/Teacher is viewing a student's results
@@ -535,10 +526,12 @@ export default function ReadingLevelTestPage() {
                     userForView = { ...userDoc.data(), uid: userDoc.id } as User;
                 } else {
                     setView('no_questions');
+                    setIsPageLoading(false);
                     return;
                 }
             } catch {
                  setView('no_questions');
+                 setIsPageLoading(false);
                 return;
             }
         } else {
@@ -556,6 +549,7 @@ export default function ReadingLevelTestPage() {
             
             if (fetchedQuestions.length === 0) {
                 setView('no_questions');
+                setIsPageLoading(false);
                 return;
             }
             
@@ -572,10 +566,14 @@ export default function ReadingLevelTestPage() {
             }
         } catch (error) {
             setView('no_questions');
+        } finally {
+            setIsPageLoading(false);
         }
-    });
+    };
 
-  }, [user, loading, studentId, withLoading, router]);
+    initializePage();
+
+  }, [user, loading, studentId, router]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -608,7 +606,7 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
   
-  if (loading || !user) {
+  if (isPageLoading || loading || !user) {
     return null;
   }
   

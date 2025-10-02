@@ -26,7 +26,8 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/lib/firebase";
-import { useLoading } from "@/contexts/loading-context";
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 
 const formSchema = z.object({
   email: z.string().email({
@@ -40,7 +41,7 @@ const formSchema = z.object({
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { withLoading, isLoading } = useLoading();
+  const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -51,22 +52,23 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    await withLoading(async () => {
-      try {
-        await signInWithEmailAndPassword(auth, values.email, values.password);
-        toast({
-            title: "Login Successful",
-            description: "Welcome back!",
-        });
-        router.push("/dashboard");
-      } catch (error) {
-        toast({
-            variant: "destructive",
-            title: "Login Failed",
-            description: "Please check your email and password.",
-        });
-      }
-    });
+    setIsLoading(true);
+    try {
+      await signInWithEmailAndPassword(auth, values.email, values.password);
+      toast({
+          title: "Login Successful",
+          description: "Welcome back!",
+      });
+      router.push("/dashboard");
+    } catch (error) {
+      toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: "Please check your email and password.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -107,6 +109,7 @@ export default function LoginPage() {
               )}
             />
             <Button type="submit" className="w-full" disabled={isLoading}>
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Login
             </Button>
           </form>

@@ -22,7 +22,6 @@ import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "fireb
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { useLoading } from "@/contexts/loading-context";
 import { useRouter } from "next/navigation";
 
 interface Student extends User {
@@ -49,7 +48,6 @@ const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
     const [loadingStudent, setLoadingStudent] = useState<string | null>(null);
-    const { showLoading } = useLoading();
     const router = useRouter();
 
     const fetchStudents = useCallback(async () => {
@@ -104,7 +102,6 @@ const TeacherView = () => {
     }, [fetchStudents]);
     
     const handleViewReport = (path: string) => {
-        showLoading();
         router.push(path);
     };
 
@@ -206,7 +203,6 @@ const TeacherView = () => {
 
 const StudentView = ({ user }: { user: User }) => {
     const [history, setHistory] = useState<any[]>([]);
-    const { showLoading } = useLoading();
     const router = useRouter();
 
     const fetchHistory = useCallback(async () => {
@@ -248,7 +244,6 @@ const StudentView = ({ user }: { user: User }) => {
     }, [fetchHistory]);
     
     const handleViewReport = (path: string) => {
-        showLoading();
         router.push(path);
     };
 

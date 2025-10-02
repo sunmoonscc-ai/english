@@ -15,12 +15,11 @@ import { Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
-import { useLoading } from '@/contexts/loading-context';
 import { Textarea } from '@/components/ui/textarea';
 import type { Question } from '../reading/page';
 
 
-const TIME_LIMIT_SECONDS = 60 * 20; // 20 minutes
+const TIME_LIMIT_SECONDS = 60; // 20 minutes -> 60 seconds
 
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (
@@ -57,7 +56,6 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const { withLoading } = useLoading();
 
   const handleSubmit = useCallback(async (isAutoSubmit = false) => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -69,17 +67,15 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       });
     }
     
-    await withLoading(async () => {
-        const testResultData = {
-            answers,
-            questions,
-            selectedEssayPrompts,
-            date: Timestamp.now(),
-        };
-        await onTestComplete(testResultData);
-    });
+    const testResultData = {
+        answers,
+        questions,
+        selectedEssayPrompts,
+        date: Timestamp.now(),
+    };
+    await onTestComplete(testResultData);
 
-  }, [answers, onTestComplete, toast, questions, selectedEssayPrompts, withLoading]);
+  }, [answers, onTestComplete, toast, questions, selectedEssayPrompts]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {

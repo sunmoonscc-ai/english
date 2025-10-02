@@ -20,7 +20,6 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
-import { useLoading } from '@/contexts/loading-context';
 import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
 import type { QuestionWithAnswer, WritingAssessmentOutput, AssessmentScores } from '@/ai/flows/types';
 import { Progress } from '@/components/ui/progress';
@@ -40,12 +39,11 @@ export default function WritingReportPage() {
   const params = useParams();
   const searchParams = useSearchParams();
   const { user, loading, reloadUser } = useAuth();
-  const { withLoading } = useLoading();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
 
@@ -56,54 +54,26 @@ export default function WritingReportPage() {
   const fetchReport = useCallback(async () => {
     if (!targetUserId || !reportId) return;
     
-    await withLoading(async () => {
-      try {
-        const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
-        const submissionDoc = await getDoc(submissionDocRef);
+    setIsLoading(true);
+    try {
+      const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
+      const submissionDoc = await getDoc(submissionDocRef);
 
-        if (!submissionDoc.exists()) {
-          setError('Writing test submission not found.');
-          return;
-        }
-        
-        let submissionData = submissionDoc.data();
-        setSubmission(submissionData); // Render basic report first
-
-        if (!submissionData.assessment) {
-            setIsGenerating(true);
-            try {
-              const questionsWithAnswers: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
-                  ...q,
-                  userAnswer: submissionData.answers[q.id] || "",
-              }));
-
-              const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
-              
-              await updateDoc(submissionDocRef, { assessment: assessmentResult });
-              
-              const userDocRef = doc(db, "users", targetUserId);
-              await updateDoc(userDocRef, { writingScore: assessmentResult.overallScore });
-              
-              setSubmission(prev => prev ? { ...prev, assessment: assessmentResult } : null);
-              
-              if (targetUserId === user?.uid) {
-                  await reloadUser();
-              }
-            } catch (aiError) {
-                console.error("AI assessment generation failed:", aiError);
-                // Don't block the UI, just log the error. The user can still see their submission.
-            } finally {
-                setIsGenerating(false);
-            }
-        }
-
-      } catch (err) {
-        console.error('Error fetching or generating report:', err);
-        setError('Failed to load or generate the report.');
-        setIsGenerating(false);
+      if (!submissionDoc.exists()) {
+        setError('Writing test submission not found.');
+        return;
       }
-    });
-  }, [reportId, targetUserId, withLoading, user?.uid, reloadUser]);
+      
+      let submissionData = submissionDoc.data();
+      setSubmission(submissionData);
+
+    } catch (err) {
+      console.error('Error fetching or generating report:', err);
+      setError('Failed to load or generate the report.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [reportId, targetUserId]);
 
   useEffect(() => {
     if (loading) return;
@@ -113,47 +83,43 @@ export default function WritingReportPage() {
   const handleDownload = async () => {
     if (!reportRef.current || !user) return;
     
-    await withLoading(async () => {
-      setIsDownloading(true);
-      try {
-        const canvas = await html2canvas(reportRef.current, { scale: 2 });
-        const imgData = canvas.toDataURL('image/png');
-        const now = new Date();
-        const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${user.displayName || 'user'}_writing_report.pdf`;
-        const pdf = new jsPDF({
-          orientation: 'p',
-          unit: 'px',
-          format: [canvas.width, canvas.height],
-        });
-        pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-        pdf.save(fileName);
-      } catch (error) {
-        console.error("Error generating PDF:", error);
-      } finally {
-        setIsDownloading(false);
-      }
-    });
+    setIsDownloading(true);
+    try {
+      const canvas = await html2canvas(reportRef.current, { scale: 2 });
+      const imgData = canvas.toDataURL('image/png');
+      const now = new Date();
+      const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${user.displayName || 'user'}_writing_report.pdf`;
+      const pdf = new jsPDF({
+        orientation: 'p',
+        unit: 'px',
+        format: [canvas.width, canvas.height],
+      });
+      pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+      pdf.save(fileName);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+    } finally {
+      setIsDownloading(false);
+    }
   };
 
   const handleRetakeRequest = async () => {
       if (!user?.uid) return;
-       await withLoading(async () => {
-        setIsRequesting(true);
-        try {
-            const userDocRef = doc(db, "users", user.uid);
-            await updateDoc(userDocRef, {
-                'retakeRequests.writing': {
-                    status: 'pending',
-                    date: Timestamp.now()
-                }
-            });
-            await reloadUser();
-        } catch (error) {
-            console.error("Error requesting retake:", error);
-        } finally {
-            setIsRequesting(false);
-        }
-      });
+      setIsRequesting(true);
+      try {
+          const userDocRef = doc(db, "users", user.uid);
+          await updateDoc(userDocRef, {
+              'retakeRequests.writing': {
+                  status: 'pending',
+                  date: Timestamp.now()
+              }
+          });
+          await reloadUser();
+      } catch (error) {
+          console.error("Error requesting retake:", error);
+      } finally {
+          setIsRequesting(false);
+      }
   };
   
   const renderRetakeFooter = () => {
@@ -185,6 +151,14 @@ export default function WritingReportPage() {
   }
 
 
+  if (isLoading) {
+      return (
+          <div className="flex h-full w-full items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin" />
+          </div>
+      );
+  }
+
   if (error) {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
@@ -199,7 +173,7 @@ export default function WritingReportPage() {
   }
 
   if (!submission) {
-    return null; // The global loader is active while submission is null
+    return null; 
   }
   
   const assessment: WritingAssessmentOutput | null = submission.assessment;
@@ -233,13 +207,7 @@ export default function WritingReportPage() {
                 <p className="text-5xl font-bold text-primary">(Unknown)</p>
              )}
              
-             {isGenerating && (
-                <div className='flex items-center justify-center gap-2 pt-2'>
-                    <Loader2 className="h-4 w-4 animate-spin"/>
-                    <p className="text-sm text-muted-foreground">AI assessment is in progress...</p>
-                </div>
-             )}
-             {!assessment && !isGenerating && (
+             {!assessment && (
                  <p className="text-xs text-muted-foreground pt-2">AI assessment will be available soon.</p>
              )}
           </CardContent>
