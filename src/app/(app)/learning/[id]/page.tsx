@@ -7,7 +7,7 @@ import { continueConversation } from '@/ai/flows/role-play-flow';
 import { RolePlayInput } from '@/ai/flows/types';
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 import { Send, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,48 @@ import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import type { Scenario } from '../page';
+import { Utensils, Plane } from "lucide-react";
+
+
+const scenarios: Scenario[] = [
+  {
+    id: "cafe",
+    title: "Ordering at a Cafe",
+    description: "Practice ordering coffee and pastries.",
+    icon: Utensils,
+    href: "/learning/cafe",
+    disabled: false,
+    agentName: "Barista",
+    welcomeMessage: "Hi there, welcome to our cafe! What can I get for you today?",
+    prompt: "You are a friendly and patient barista at a cozy cafe. Your goal is to help the user practice ordering drinks and food. Be helpful and ask clarifying questions if the order is unclear.",
+    instruction: "You are at a cafe. Order a drink and a pastry.",
+  },
+  {
+    id: "airport",
+    title: "Checking in at the Airport",
+    description: "Practice checking in for a flight and asking for information.",
+    icon: Plane,
+    href: "/learning/airport",
+    disabled: false,
+    agentName: "Airline Staff",
+    welcomeMessage: "Hello, welcome to our airline. Are you checking in for a flight today?",
+    prompt: "You are a helpful airline check-in agent. Your primary goal is to assist the user with their check-in process. Ask for their destination, check their passport, and ask about their baggage. Be polite and provide clear information.",
+    instruction: "You are at the airport. Check in for your flight to London and ask about the boarding time.",
+  },
+  {
+    id: "restaurant",
+    title: "Dining at a Restaurant",
+    description: "Practice making a reservation and ordering a meal.",
+    icon: Utensils,
+    href: "/learning/restaurant",
+    disabled: false,
+    agentName: "Waiter",
+    welcomeMessage: "Good evening, welcome to our restaurant! Do you have a reservation?",
+    prompt: "You are a professional and friendly waiter at a mid-range restaurant. Your job is to take the user's order, suggest specials, and answer questions about the menu. The user might want to make a reservation first.",
+    instruction: "You want to have dinner. First, make a reservation for two, and then order a main course and a drink.",
+  },
+];
+
 
 type Message = {
     role: 'user' | 'model' | 'system';
@@ -30,7 +72,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
         <Card className="text-center max-w-xl">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl">{scenario.situation}</CardTitle>
+                <CardTitle className="text-3xl">{scenario.title}</CardTitle>
                 <CardDescription>
                     with {scenario.agentName}
                 </CardDescription>
@@ -72,22 +114,13 @@ export default function RolePlayingPage() {
     const scenarioId = params.id as string;
 
     useEffect(() => {
-        const fetchScenario = async () => {
-            if (!scenarioId) return;
-            try {
-                const scenarioDoc = await getDoc(doc(db, "rolePlayingScenarios", scenarioId));
-                if (scenarioDoc.exists()) {
-                    setScenario({ id: scenarioDoc.id, ...scenarioDoc.data() } as Scenario);
-                } else {
-                    toast({ variant: 'destructive', title: 'Error', description: 'Scenario not found.'});
-                    router.replace('/learning');
-                }
-            } catch (error) {
-                 toast({ variant: 'destructive', title: 'Error', description: 'Failed to load scenario.'});
-                 router.replace('/learning');
-            }
-        };
-        fetchScenario();
+        const currentScenario = scenarios.find(s => s.id === scenarioId);
+        if (currentScenario) {
+            setScenario(currentScenario);
+        } else {
+            toast({ variant: 'destructive', title: 'Error', description: 'Scenario not found.'});
+            router.replace('/learning');
+        }
     }, [scenarioId, router, toast]);
 
     useEffect(() => {
@@ -109,7 +142,7 @@ export default function RolePlayingPage() {
             const conversationData = {
                 userId: user.uid,
                 scenarioId: scenario.id,
-                scenarioTitle: scenario.situation,
+                scenarioTitle: scenario.title,
                 history,
                 date: serverTimestamp(),
             };
@@ -217,7 +250,7 @@ export default function RolePlayingPage() {
                 <CardHeader className="border-b">
                     <div className="flex justify-between items-center mb-2">
                         <div>
-                            <CardTitle>{scenario.situation}</CardTitle>
+                            <CardTitle>{scenario.title}</CardTitle>
                             <CardDescription>with {scenario.agentName}</CardDescription>
                         </div>
                         <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500')}>
@@ -246,7 +279,7 @@ export default function RolePlayingPage() {
                 <CardFooter className="border-t p-4 md:p-6">
                     <div className="flex w-full items-center space-x-2">
                          <Button onClick={finishConversation} variant="destructive" disabled={isSending}>
-                            Finish.
+                            Finish
                         </Button>
                         <Input
                             type="text"

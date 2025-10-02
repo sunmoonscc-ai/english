@@ -1,70 +1,72 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/use-auth';
-import { db } from '@/lib/firebase';
-import { collection, getDocs, query, orderBy } from 'firebase/firestore';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { PlaceHolderImages, ImagePlaceholder } from '@/lib/placeholder-images';
-import { Utensils, Plane, ShoppingCart, Map, Hotel, Stethoscope, Building, Music } from 'lucide-react';
-import Image from 'next/image';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Utensils, Plane } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
 
 export interface Scenario {
   id: string;
-  place: string;
-  situation: string;
-  instruction: string;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  href: string;
+  disabled: boolean;
   agentName: string;
   welcomeMessage: string;
   prompt: string;
-  icon: string;
-  createdAt: any;
+  instruction: string;
 }
 
-const iconComponents: { [key: string]: React.ElementType } = {
-  cafe: Utensils,
-  restaurant: Utensils,
-  airport: Plane,
-  shopping: ShoppingCart,
-  directions: Map,
-  hotel: Hotel,
-  hospital: Stethoscope,
-  office: Building,
-  hobbies: Music,
-};
+const scenarios: Scenario[] = [
+  {
+    id: "cafe",
+    title: "Ordering at a Cafe",
+    description: "Practice ordering coffee and pastries.",
+    icon: Utensils,
+    href: "/learning/cafe",
+    disabled: false,
+    agentName: "Barista",
+    welcomeMessage: "Hi there, welcome to our cafe! What can I get for you today?",
+    prompt: "You are a friendly and patient barista at a cozy cafe. Your goal is to help the user practice ordering drinks and food. Be helpful and ask clarifying questions if the order is unclear.",
+    instruction: "You are at a cafe. Order a drink and a pastry.",
+  },
+  {
+    id: "airport",
+    title: "Checking in at the Airport",
+    description: "Practice checking in for a flight and asking for information.",
+    icon: Plane,
+    href: "/learning/airport",
+    disabled: false,
+    agentName: "Airline Staff",
+    welcomeMessage: "Hello, welcome to our airline. Are you checking in for a flight today?",
+    prompt: "You are a helpful airline check-in agent. Your primary goal is to assist the user with their check-in process. Ask for their destination, check their passport, and ask about their baggage. Be polite and provide clear information.",
+    instruction: "You are at the airport. Check in for your flight to London and ask about the boarding time.",
+  },
+  {
+    id: "restaurant",
+    title: "Dining at a Restaurant",
+    description: "Practice making a reservation and ordering a meal.",
+    icon: Utensils,
+    href: "/learning/restaurant",
+    disabled: false,
+    agentName: "Waiter",
+    welcomeMessage: "Good evening, welcome to our restaurant! Do you have a reservation?",
+    prompt: "You are a professional and friendly waiter at a mid-range restaurant. Your job is to take the user's order, suggest specials, and answer questions about the menu. The user might want to make a reservation first.",
+    instruction: "You want to have dinner. First, make a reservation for two, and then order a main course and a drink.",
+  },
+];
+
 
 export default function LearningPage() {
-    const { user } = useAuth();
     const router = useRouter();
-    const [scenarios, setScenarios] = useState<Scenario[]>([]);
 
-    const fetchScenarios = useCallback(async () => {
-        try {
-            const q = query(collection(db, "rolePlayingScenarios"), orderBy("createdAt", "desc"));
-            const querySnapshot = await getDocs(q);
-            const fetchedScenarios = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
-            setScenarios(fetchedScenarios);
-        } catch (error) {
-            console.error("Error fetching scenarios:", error);
-        }
-    }, []);
-
-    useEffect(() => {
-        fetchScenarios();
-    }, [fetchScenarios]);
-    
-    const getImageForScenario = (scenario: Scenario): ImagePlaceholder | undefined => {
-        return PlaceHolderImages.find(img => img.id === scenario.icon);
-    }
-    
-    const IconComponent = ({ iconName }: { iconName: string }) => {
-        const Icon = iconComponents[iconName] || Utensils;
-        return <Icon className="h-10 w-10 text-primary mb-4" />;
+    const handleCardClick = (scenario: Scenario) => {
+        if (scenario.disabled) return;
+        router.push(scenario.href);
     };
-
 
     return (
         <div className="container mx-auto p-4 md:p-8">
@@ -75,54 +77,37 @@ export default function LearningPage() {
                 </p>
             </div>
             
-            {scenarios.length === 0 ? (
-                <Card className="w-full max-w-md mx-auto">
-                    <CardHeader>
-                        <CardTitle className="text-center text-2xl font-bold">
-                            Coming Soon
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                    <p className="text-center text-muted-foreground">
-                        We are preparing learning content. Please check back later.
-                    </p>
-                    </CardContent>
-                </Card>
-            ) : (
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {scenarios.map(scenario => {
-                        const image = getImageForScenario(scenario);
-                        return (
-                             <Card key={scenario.id} className="flex flex-col overflow-hidden">
-                                {image && (
-                                    <div className="relative h-48 w-full">
-                                        <Image
-                                            src={image.imageUrl}
-                                            alt={image.description}
-                                            fill
-                                            style={{ objectFit: 'cover' }}
-                                            data-ai-hint={image.imageHint}
-                                        />
-                                    </div>
-                                )}
-                                <CardHeader>
-                                    <IconComponent iconName={scenario.icon} />
-                                    <CardTitle>{scenario.situation}</CardTitle>
-                                    <CardDescription>in a {scenario.place}</CardDescription>
-                                </CardHeader>
-                                <CardContent className="flex-grow">
-                                    <p className="text-sm text-muted-foreground">{scenario.instruction}</p>
-                                </CardContent>
-                                <CardFooter>
-                                    <Button className="w-full" onClick={() => router.push(`/learning/${scenario.id}`)}>
-                                        Start Conversation
-                                    </Button>
-                                </CardFooter>
-                            </Card>
-                        )
-                    })}
-                </div>
-            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {scenarios.map(scenario => {
+                    const Icon = scenario.icon;
+                    const isClickable = !scenario.disabled;
+                    return (
+                        <Card
+                            key={scenario.id}
+                            className={cn(
+                                "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
+                                !isClickable
+                                ? "bg-muted/50 cursor-not-allowed"
+                                : "hover:shadow-xl cursor-pointer"
+                            )}
+                            onClick={isClickable ? () => handleCardClick(scenario) : undefined}
+                            aria-disabled={!isClickable}
+                        >
+                             <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
+                                <Icon className={cn("h-16 w-16", !isClickable ? "text-muted-foreground" : "text-primary")} />
+                            </CardHeader>
+                            <CardContent className="pt-6 flex-grow">
+                                <CardTitle className="text-xl">
+                                    {scenario.title}
+                                </CardTitle>
+                                <CardDescription className="mt-2 text-muted-foreground">
+                                    {scenario.description}
+                                </CardDescription>
+                            </CardContent>
+                        </Card>
+                    );
+                })}
+            </div>
         </div>
     );
 }

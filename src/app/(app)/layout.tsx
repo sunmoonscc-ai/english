@@ -55,8 +55,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   const adminNavItems = [
-    { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", separator: true, disabled: false },
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", disabled: false },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", separator: true, disabled: false },
     { href: "/users", icon: Users, label: "Users", disabled: false },
   ];
 
