@@ -65,7 +65,6 @@ const rolePlayFlow = ai.defineFlow(
 
     try {
       const result = await ai.generate({
-        model: 'googleai/gemini-pro',
         messages,
         config: {
           temperature: 0.7,

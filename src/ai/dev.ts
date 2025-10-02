@@ -18,5 +18,4 @@ import '@/ai/flows/generate-writing-assessment-flow.ts';
 
 export default genkit({
   plugins: [googleAI()],
-  model: 'googleai/gemini-pro',
 });
