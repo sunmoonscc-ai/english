@@ -8,8 +8,6 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
-import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
-import { db } from "@/lib/firebase";
 
 interface TestCategory {
   id: string;
@@ -76,22 +74,13 @@ export default function LevelTestCategoryPage() {
   const router = useRouter();
 
   const handleCardClick = async (category: TestCategory) => {
-    if (category.disabled) return;
+    if (category.disabled || !user) return;
     
-    if (category.id === 'writing' && user?.uid) {
-      const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
-      if (!writingRetakeApproved) {
-        const submissionsQuery = query(
-          collection(db, `users/${user.uid}/writingTests`),
-          orderBy('date', 'desc'),
-          limit(1)
-        );
-        const submissionSnapshot = await getDocs(submissionsQuery);
-        if (!submissionSnapshot.empty) {
-          const latestSubmissionId = submissionSnapshot.docs[0].id;
-          router.push(`/level-test/writing/report/${latestSubmissionId}?from=level-test`);
+    if (category.id === 'writing') {
+      const writingRetakeApproved = user.retakeRequests?.writing?.status === 'approved';
+      if (user.writingTest && !writingRetakeApproved) {
+          router.push(`/level-test/writing/report?from=level-test`);
           return;
-        }
       }
     }
     
@@ -151,3 +140,5 @@ export default function LevelTestCategoryPage() {
     </div>
   );
 }
+
+    

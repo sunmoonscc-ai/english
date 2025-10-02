@@ -20,6 +20,7 @@ export interface User extends FirebaseUser {
     score: number;
     level: string;
   };
+  writingTest?: any;
   retakeRequests?: {
     reading?: RetakeRequest;
     writing?: RetakeRequest;
@@ -49,27 +50,14 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
                 job: data.job,
                 level: data.level,
                 levelTest: data.levelTest,
+                writingTest: data.writingTest,
                 retakeRequests: data.retakeRequests,
                 writingScore: data.writingScore,
             };
         }
-        
-        // If writingScore is not on the main user doc, check the latest test submission.
-        if (fullUser.writingScore === undefined) {
-            const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), orderBy('date', 'desc'), limit(1));
-            const writingTestsSnapshot = await getDocs(writingTestsQuery);
-             if (!writingTestsSnapshot.empty) {
-                const latestSubmission = writingTestsSnapshot.docs[0].data();
-                if(latestSubmission.assessment && typeof latestSubmission.assessment.overallScore === 'number') {
-                    fullUser.writingScore = latestSubmission.assessment.overallScore;
-                }
-             }
-        }
-
     } catch (error) {
         console.error("Error fetching user data from Firestore:", error);
     }
-    
     return fullUser;
 }
 
@@ -117,3 +105,5 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     </AuthContext.Provider>
   );
 };
+
+    

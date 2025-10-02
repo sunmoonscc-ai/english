@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, addDoc, Timestamp, setDoc, doc } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, setDoc, doc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -17,7 +17,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { Textarea } from '@/components/ui/textarea';
 import type { Question } from '../reading/page';
-
+import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
+import type { QuestionWithAnswer } from '@/ai/flows/types';
 
 const TIME_LIMIT_SECONDS = 60 * 20;
 
@@ -265,18 +266,31 @@ export default function WritingLevelTestPage() {
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
     try {
-        const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
+        const questionsWithAnswers: QuestionWithAnswer[] = testResultData.questions.map((q: any) => ({
+            ...q,
+            userAnswer: testResultData.answers[q.id] || "",
+        }));
+
+        const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
+        
+        const finalResult = {
+            ...testResultData,
+            assessment: assessmentResult
+        };
 
         const userDocRef = doc(db, "users", user.uid);
         await setDoc(userDocRef, {
+            writingTest: finalResult,
+            writingScore: assessmentResult.overallScore,
             'retakeRequests.writing': {
                 status: 'none',
                 date: Timestamp.now()
             },
-            hasCompletedWritingTest: true,
         }, { merge: true });
+        
+        await reloadUser();
+        router.push(`/level-test/writing/report`);
 
-        router.push(`/level-test/writing/report/${docRef.id}`);
     } catch (error) {
        console.error("Writing test submission failed:", error);
     }
@@ -329,3 +343,5 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
+
+    

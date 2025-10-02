@@ -2,9 +2,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, getDoc, DocumentData, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, DocumentData, setDoc, Timestamp, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -20,9 +20,10 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
-import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
-import type { QuestionWithAnswer, WritingAssessmentOutput } from '@/ai/flows/types';
+import type { WritingAssessmentOutput } from '@/ai/flows/types';
 import { Progress } from '@/components/ui/progress';
+import { useToast } from '@/hooks/use-toast';
+import { User } from '@/components/auth-provider';
 
 const ScoreBar = ({ score, label }: { score: number, label: string }) => (
     <div className="w-full">
@@ -36,82 +37,54 @@ const ScoreBar = ({ score, label }: { score: number, label: string }) => (
 
 export default function WritingReportPage() {
   const router = useRouter();
-  const params = useParams();
   const searchParams = useSearchParams();
   const { user, loading, reloadUser } = useAuth();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
-
-  const reportId = params.id as string;
   const studentId = searchParams.get('studentId'); 
   const targetUserId = studentId || user?.uid;
-
-  const fetchReport = useCallback(async () => {
-    if (!targetUserId || !reportId) return;
-    
-    try {
-      const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
-      const submissionDoc = await getDoc(submissionDocRef);
-
-      if (!submissionDoc.exists()) {
-        setError('Writing test submission not found.');
-        return;
-      }
-      
-      let submissionData = submissionDoc.data();
-      setSubmission(submissionData);
-
-      if (!submissionData.assessment) {
-        try {
-          const questionsWithAnswers: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
-            ...q,
-            userAnswer: submissionData.answers[q.id] || "",
-          }));
-
-          const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
-          
-          if(assessmentResult) {
-            const updatedSubmissionData = { ...submissionData, assessment: assessmentResult };
-            await setDoc(submissionDocRef, { assessment: assessmentResult }, { merge: true });
-            setSubmission(updatedSubmissionData);
-            
-            // Also update the user's main document if it's their own report
-            if (!studentId && user?.uid) {
-                const userDocRef = doc(db, "users", user.uid);
-                await setDoc(userDocRef, {
-                    writingScore: assessmentResult.overallScore
-                }, { merge: true });
-                await reloadUser();
-            }
-          }
-        } catch (aiError) {
-          console.error("AI assessment failed:", aiError);
-          // Don't block the UI, just log the error. The user can see their submission.
-        }
-      }
-
-    } catch (err) {
-      console.error('Error fetching report:', err);
-      setError('Failed to load the report.');
-    }
-  }, [reportId, targetUserId, studentId, user, reloadUser]);
-
+  const [targetUser, setTargetUser] = useState<User | null>(null);
 
   useEffect(() => {
-    if (loading) return;
-    fetchReport();
-  }, [fetchReport, loading]);
+    if (!user || !targetUserId) return;
+
+    if (studentId && user?.uid !== studentId) {
+        // If an admin is viewing a student's report, we need to fetch that student's data
+        const fetchStudentData = async () => {
+            const studentDocRef = doc(db, 'users', studentId);
+            const studentDoc = await getDoc(studentDocRef);
+            if (studentDoc.exists()) {
+                setTargetUser({ uid: studentDoc.id, ...studentDoc.data() } as User);
+            } else {
+                setError('Student not found.');
+            }
+        };
+        fetchStudentData();
+    } else {
+        // User is viewing their own report
+        setTargetUser(user);
+    }
+  }, [user, studentId]);
+
+  useEffect(() => {
+    if (targetUser && targetUser.writingTest) {
+        setSubmission(targetUser.writingTest);
+    } else if (targetUser) {
+        setError('Writing test submission not found.');
+    }
+  }, [targetUser]);
   
   const handleDownload = async () => {
-    if (!reportRef.current || !user) return;
+    if (!reportRef.current || !targetUser) return;
     
     try {
       const canvas = await html2canvas(reportRef.current, { scale: 2 });
       const imgData = canvas.toDataURL('image/png');
       const now = new Date();
-      const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${user.displayName || 'user'}_writing_report.pdf`;
+      const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${targetUser.displayName || 'user'}_writing_report.pdf`;
       const pdf = new jsPDF({
         orientation: 'p',
         unit: 'px',
@@ -138,8 +111,17 @@ export default function WritingReportPage() {
             }
           }, { merge: true });
           await reloadUser();
+          toast({
+            title: "Request Sent",
+            description: "Your request to retake the test has been sent to the administrator."
+          });
       } catch (error) {
           console.error("Error requesting retake:", error);
+           toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to send your request. Please try again."
+          });
       }
   };
 
@@ -153,9 +135,9 @@ export default function WritingReportPage() {
   }
   
   const renderRetakeFooter = () => {
-    if (studentId) return null; // Teachers/admins don't see retake button on student reports
+    if (studentId || !user) return null; // Teachers/admins don't see retake button on student reports
 
-    const writingRetakeStatus = user?.retakeRequests?.writing?.status;
+    const writingRetakeStatus = user.retakeRequests?.writing?.status;
 
     switch(writingRetakeStatus) {
         case 'pending':
@@ -187,14 +169,14 @@ export default function WritingReportPage() {
         <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
         <h1 className="text-2xl font-bold text-destructive">Error</h1>
         <p className="text-muted-foreground">{error}</p>
-        <Button onClick={() => router.push('/learning-history')} className="mt-4">
-          <ArrowLeft className="mr-2" /> Back to History
+        <Button onClick={handleBack} className="mt-4">
+          <ArrowLeft className="mr-2" /> Back
         </Button>
       </div>
     );
   }
 
-  if (!submission) {
+  if (loading || !submission || !targetUser) {
     return null; 
   }
   
@@ -226,11 +208,11 @@ export default function WritingReportPage() {
              {assessment ? (
                 <p className="text-5xl font-bold text-primary">{assessment.overallScore.toFixed(1)}</p>
              ) : (
-                <p className="text-5xl font-bold text-primary">(Unknown)</p>
+                <p className="text-5xl font-bold text-primary">(Processing...)</p>
              )}
              
              {!assessment && (
-                 <p className="text-xs text-muted-foreground pt-2">AI assessment will be available soon.</p>
+                 <p className="text-xs text-muted-foreground pt-2">AI assessment is being generated. Please check back shortly.</p>
              )}
           </CardContent>
           <CardFooter className="flex-col gap-4">
@@ -344,3 +326,5 @@ export default function WritingReportPage() {
     </div>
   );
 }
+
+    

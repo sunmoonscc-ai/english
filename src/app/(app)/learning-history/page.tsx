@@ -17,7 +17,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp, doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -64,14 +64,15 @@ const TeacherView = () => {
         let fullHistory: any[] = [];
         try {
             const userDoc = await getDoc(doc(db, "users", studentId));
-            if (userDoc.exists() && userDoc.data().levelTest) {
-                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
+            if (userDoc.exists()) {
+                const data = userDoc.data();
+                if (data.levelTest) {
+                     fullHistory.push({ type: 'levelTest', ...data.levelTest });
+                }
+                if (data.writingTest) {
+                    fullHistory.push({ type: 'writingTest', ...data.writingTest });
+                }
             }
-
-            const writingTestsSnapshot = await getDocs(collection(db, `users/${studentId}/writingTests`));
-            writingTestsSnapshot.forEach(doc => {
-                fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
-            });
 
             fullHistory.sort((a, b) => {
                 const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
@@ -138,7 +139,7 @@ const TeacherView = () => {
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                                             </div>
-                                                            <Button asChild variant="outline" size="sm">
+                                                             <Button asChild variant="outline" size="sm">
                                                               <Link href={`/level-test/reading?studentId=${student.id}&from=history`}>View Report</Link>
                                                             </Button>
                                                         </div>
@@ -155,7 +156,7 @@ const TeacherView = () => {
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
                                                             <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}&from=history`}>View Report</Link>
+                                                              <Link href={`/level-test/writing/report?studentId=${student.id}&from=history`}>View Report</Link>
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -195,15 +196,13 @@ const StudentView = () => {
         try {
             let fullHistory: any[] = [];
             
-            const userDoc = await getDoc(doc(db, "users", user.uid));
-            if (userDoc.exists() && userDoc.data().levelTest) {
-                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
+            if (user.levelTest) {
+                fullHistory.push({ type: 'levelTest', ...user.levelTest });
             }
 
-            const writingTestsSnapshot = await getDocs(collection(db, `users/${user.uid}/writingTests`));
-            writingTestsSnapshot.forEach(doc => {
-                fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
-            });
+            if (user.writingTest) {
+                fullHistory.push({ type: 'writingTest', ...user.writingTest });
+            }
 
             fullHistory.sort((a, b) => {
                 const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
@@ -263,7 +262,7 @@ const StudentView = () => {
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Submitted</p>
                                             </div>
-                                            <Button onClick={() => handleViewReport(`/level-test/writing/report/${item.id}`)} variant="outline" size="sm">
+                                            <Button onClick={() => handleViewReport(`/level-test/writing/report`)} variant="outline" size="sm">
                                                 View Report
                                             </Button>
                                         </div>
@@ -303,7 +302,5 @@ export default function LearningHistoryPage() {
     </div>
   );
 }
-
-    
 
     

@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback, Fragment } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, Timestamp, doc, setDoc, deleteField, writeBatch, getDocs as getSubDocs } from 'firebase/firestore';
+import { collection, getDocs, Timestamp, doc, setDoc, deleteField, writeBatch, getDocs as getSubDocs, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -98,8 +98,6 @@ export default function UsersPage() {
  const handleApprove = async (studentId: string, testId: 'reading' | 'writing') => {
     try {
       const studentDocRef = doc(db, "users", studentId);
-      const batch = writeBatch(db);
-
       const updateData: any = {
         [`retakeRequests.${testId}.status`]: 'approved',
       };
@@ -109,18 +107,12 @@ export default function UsersPage() {
         updateData.levelTest = deleteField();
       }
       
-      batch.update(studentDocRef, updateData);
-
-      if (testId === 'writing') {
-        // Delete all documents in the writingTests subcollection
-        const writingTestsCollectionRef = collection(db, `users/${studentId}/writingTests`);
-        const writingTestsSnapshot = await getSubDocs(writingTestsCollectionRef);
-        writingTestsSnapshot.forEach(doc => {
-          batch.delete(doc.ref);
-        });
+       if (testId === 'writing') {
+        updateData.writingScore = deleteField();
+        updateData.writingTest = deleteField();
       }
       
-      await batch.commit();
+      await setDoc(studentDocRef, updateData, { merge: true });
 
       await fetchUsers();
       toast({ title: "Success", description: `Retake request for ${testId} test approved.` });
