@@ -47,27 +47,28 @@ const formatDate = (date: any) => {
 const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { withLoading } = useLoading();
 
     const fetchStudents = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            const q = query(collection(db, "users"), where("job", "==", "student"));
-            const querySnapshot = await getDocs(q);
-            const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-            setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
-        } catch (error) {
-            console.error("Error fetching students:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, []);
+        await withLoading(async () => {
+            try {
+                const q = query(collection(db, "users"), where("job", "==", "student"));
+                const querySnapshot = await getDocs(q);
+                const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+                setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+            } catch (error) {
+                console.error("Error fetching students:", error);
+            }
+        }, "Loading student histories...");
+        setIsLoading(false);
+    }, [withLoading]);
 
     useEffect(() => {
         fetchStudents();
     }, [fetchStudents]);
 
     if (isLoading) {
-        return <Loader2 className="mx-auto h-8 w-8 animate-spin" />;
+        return <div className="flex justify-center p-8"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></div>;
     }
 
     return (
@@ -127,39 +128,41 @@ const TeacherView = () => {
 const StudentView = ({ user }: { user: User }) => {
     const [history, setHistory] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { withLoading } = useLoading();
 
     const fetchHistory = useCallback(async () => {
         if (!user.uid) return;
-        setIsLoading(true);
-        try {
-            let fullHistory: any[] = [];
-            
-            const userDoc = await getDoc(doc(db, "users", user.uid));
-            if (userDoc.exists() && userDoc.data().levelTest) {
-                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
+        
+        await withLoading(async () => {
+            try {
+                let fullHistory: any[] = [];
+                
+                const userDoc = await getDoc(doc(db, "users", user.uid));
+                if (userDoc.exists() && userDoc.data().levelTest) {
+                    fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
+                }
+
+                fullHistory.sort((a, b) => {
+                    const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                    const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                    return dateB - dateA;
+                });
+                
+                setHistory(fullHistory);
+            } catch (error) {
+                console.error("Error fetching learning history:", error);
             }
+        }, "Loading your history...");
 
-            fullHistory.sort((a, b) => {
-                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                return dateB - dateA;
-            });
-            
-            setHistory(fullHistory);
-
-        } catch (error) {
-            console.error("Error fetching learning history:", error);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [user]);
+        setIsLoading(false);
+    }, [user, withLoading]);
 
     useEffect(() => {
         fetchHistory();
     }, [fetchHistory]);
 
     if (isLoading) {
-        return <Loader2 className="mx-auto h-8 w-8 animate-spin" />;
+        return <div className="flex justify-center p-8"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></div>;
     }
 
     return (
