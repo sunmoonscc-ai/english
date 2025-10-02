@@ -45,7 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }
   
   const isTeacher = user.job === 'teacher';
-  const isAdmin = isTeacher || user.email?.toLowerCase() === 'admin@gmail.com';
+  const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
 
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard", disabled: false },
