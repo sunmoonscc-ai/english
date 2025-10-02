@@ -33,7 +33,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Trash2, KeyRound, ArrowUpDown } from 'lucide-react';
+import { Loader2, Trash2, KeyRound } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { resetUserPassword, deleteUserInServer } from '@/ai/flows/user-management-flow';
 import { Badge } from '@/components/ui/badge';
@@ -51,9 +51,6 @@ interface AppUser {
   retakeRequestDate?: Timestamp;
 }
 
-type SortKey = 'displayName' | 'email' | 'job' | 'createdAt' | 'retakeRequestDate' | 'retakeRequestStatus';
-type SortDirection = 'asc' | 'desc';
-
 const formatDate = (date: any) => {
   if (!date) return 'N/A';
   if (date instanceof Timestamp) {
@@ -68,8 +65,6 @@ export default function UsersPage() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const { toast } = useToast();
   const { withLoading } = useLoading();
-  const [sortKey, setSortKey] = useState<SortKey>('createdAt');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
@@ -181,15 +176,6 @@ export default function UsersPage() {
       }
     });
   };
-
-  const handleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortKey(key);
-      setSortDirection('asc');
-    }
-  };
   
   const getStatusBadge = (status?: string) => {
     if (!status || status === 'none') return null;
@@ -207,29 +193,29 @@ export default function UsersPage() {
 
   const sortedUsers = useMemo(() => {
     return [...users].sort((a, b) => {
-      const valA = a[sortKey as keyof AppUser] as any;
-      const valB = b[sortKey as keyof AppUser] as any;
+      // Prioritize users with 'pending' retake requests
+      const aIsPending = a.retakeRequestStatus === 'pending';
+      const bIsPending = b.retakeRequestStatus === 'pending';
 
-      if (valA == null) return 1;
-      if (valB == null) return -1;
+      if (aIsPending && !bIsPending) return -1;
+      if (!aIsPending && bIsPending) return 1;
 
-      if (valA instanceof Timestamp && valB instanceof Timestamp) {
-        return sortDirection === 'asc' ? valA.toMillis() - valB.toMillis() : valB.toMillis() - valA.toMillis();
+      // If both are pending, sort by request date (oldest first)
+      if (aIsPending && bIsPending) {
+        const dateA = a.retakeRequestDate?.toMillis() || 0;
+        const dateB = b.retakeRequestDate?.toMillis() || 0;
+        return dateA - dateB;
       }
 
-      if (typeof valA === 'string' && typeof valB === 'string') {
-        return sortDirection === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
-      }
-
-      if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
-      if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
-      
-      return 0;
+      // For all other users, sort by creation date (newest first)
+      const dateA = a.createdAt?.toMillis() || 0;
+      const dateB = b.createdAt?.toMillis() || 0;
+      return dateB - dateA;
     });
-  }, [users, sortKey, sortDirection]);
+  }, [users]);
 
   if (loading || !isAdmin) {
-    return null; // The global loader will be shown via withLoading
+    return null;
   }
 
   return (
@@ -240,7 +226,7 @@ export default function UsersPage() {
             User Management
           </CardTitle>
           <CardDescription>
-            View, manage, and take actions on user accounts.
+            View, manage, and take actions on user accounts. Retake requests are prioritized at the top.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -249,30 +235,10 @@ export default function UsersPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => handleSort('displayName')}>
-                      Name
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead>
-                      <Button variant="ghost" onClick={() => handleSort('email')}>
-                      Email
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => handleSort('job')}>
-                      Role
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
-                  <TableHead>
-                    <Button variant="ghost" onClick={() => handleSort('createdAt')}>
-                      Joined Date
-                      <ArrowUpDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </TableHead>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Joined Date</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -286,7 +252,7 @@ export default function UsersPage() {
                             <TableCell>{formatDate(u.createdAt)}</TableCell>
                         </TableRow>
                         
-                        <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50/50' : '', u.retakeRequestStatus === 'pending' ? 'border-b-0' : '')}>
+                        <TableRow className={cn(u.retakeRequestStatus === 'pending' ? 'bg-yellow-50/50' : '', 'border-b-0')}>
                             <TableCell colSpan={4} className="py-2">
                                 <div className="flex items-center justify-end gap-2 text-sm">
                                     <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
