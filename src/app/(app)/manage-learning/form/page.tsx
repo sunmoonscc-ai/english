@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, setDoc, getDoc, doc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, setDoc, getDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
@@ -30,12 +30,24 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { generateScenario } from '@/ai/flows/generate-scenario-flow';
 import { PlaceHolderImages } from '@/lib/placeholder-images';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 
 const scenarioFormSchema = z.object({
   place: z.string().min(1, 'Place is required.'),
   situation: z.string().min(1, 'Situation is required.'),
-  instruction: z.string().min(1, 'Instruction is required.'),
+  hasInstruction: z.boolean(),
+  instruction: z.string().optional(),
+}).refine(data => {
+    if (data.hasInstruction) {
+        return data.instruction && data.instruction.length > 0;
+    }
+    return true;
+}, {
+    message: 'Instruction is required when checked.',
+    path: ['instruction'],
 });
+
 
 type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
 
@@ -53,6 +65,7 @@ export default function ManageLearningFormPage() {
         defaultValues: {
             place: '',
             situation: '',
+            hasInstruction: false,
             instruction: '',
         },
     });
@@ -66,6 +79,7 @@ export default function ManageLearningFormPage() {
                 form.reset({
                     place: data.place || '',
                     situation: data.situation || '',
+                    hasInstruction: !!data.instruction,
                     instruction: data.instruction || '',
                 });
             } else {
@@ -112,7 +126,7 @@ export default function ManageLearningFormPage() {
             const finalData = {
                 place: data.place,
                 situation: data.situation,
-                instruction: data.instruction,
+                instruction: data.hasInstruction ? data.instruction : "",
                 agentName: aiResult.agentName,
                 welcomeMessage: aiResult.welcomeMessage,
                 prompt: aiResult.prompt,
@@ -142,6 +156,8 @@ export default function ManageLearningFormPage() {
             setIsSubmitting(false);
         }
     };
+    
+    const hasInstruction = form.watch('hasInstruction');
 
     if (loading || !isAdmin) {
         return null;
@@ -185,19 +201,46 @@ export default function ManageLearningFormPage() {
                                     </FormItem>
                                 )}
                             />
-                            <FormField
+
+                             <FormField
                                 control={form.control}
-                                name="instruction"
+                                name="hasInstruction"
                                 render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>User Instruction</FormLabel>
+                                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
                                         <FormControl>
-                                            <Textarea placeholder="Tell the user what their goal is. e.g., You are at a cafe. Order a drink and a pastry." {...field} />
+                                            <Checkbox
+                                                checked={field.value}
+                                                onCheckedChange={field.onChange}
+                                            />
                                         </FormControl>
-                                        <FormMessage />
+                                        <div className="space-y-1 leading-none">
+                                            <FormLabel>
+                                                Add User Instruction
+                                            </FormLabel>
+                                            <p className="text-sm text-muted-foreground">
+                                                Provide a specific goal or task for the user.
+                                            </p>
+                                        </div>
                                     </FormItem>
                                 )}
                             />
+
+                            {hasInstruction && (
+                                <FormField
+                                    control={form.control}
+                                    name="instruction"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>User Instruction</FormLabel>
+                                            <FormControl>
+                                                <Textarea placeholder="Tell the user what their goal is. e.g., You are at a cafe. Order a drink and a pastry." {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+                            
 
                             <div className="flex gap-2">
                                 <Button type="submit" disabled={isSubmitting}>

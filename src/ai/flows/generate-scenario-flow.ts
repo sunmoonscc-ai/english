@@ -59,7 +59,6 @@ const generateScenarioFlow = ai.defineFlow(
         agentName: output.agentName,
         welcomeMessage: output.welcomeMessage,
         prompt: output.prompt,
-        instruction: '', // This will be filled in by the calling function from form data
     };
   }
 );

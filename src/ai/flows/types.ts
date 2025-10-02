@@ -58,7 +58,6 @@ export const GenerateScenarioOutputSchema = z.object({
   agentName: z.string().describe("The name of the AI's character (e.g., Barista, Waiter, Airline Staff)."),
   welcomeMessage: z.string().describe("The first message the AI agent will say to start the conversation."),
   prompt: z.string().describe("A detailed prompt for the AI model defining its persona, the context, its goal, and constraints. This prompt guides all subsequent AI responses in the conversation."),
-  instruction: z.string().describe("A short, user-facing instruction explaining what they need to do in the scenario."),
 });
 export type GenerateScenarioOutput = z.infer<typeof GenerateScenarioOutputSchema>;
 
