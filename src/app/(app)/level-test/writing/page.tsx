@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, addDoc, Timestamp, limit } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, addDoc, Timestamp, limit, updateDoc, doc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -116,12 +116,6 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     }
   };
 
-  const handlePrev = () => {
-    if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
-    }
-  };
-
   const currentQuestion = questions[currentQuestionIndex];
   
   const timeProgress = (timeLeft / timeLimit) * 100;
@@ -220,9 +214,11 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       </CardContent>
       <CardFooter className="flex justify-between">
         <div className="flex gap-2">
-            <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0}>
-                Previous
-            </Button>
+            {currentQuestionIndex > 0 && (
+                <Button variant="outline" onClick={() => setCurrentQuestionIndex(p => p - 1)} disabled={isSubmitting}>
+                    Previous
+                </Button>
+            )}
             {currentQuestionIndex < questions.length - 1 ? (
               <Button onClick={handleNext} disabled={isSubmitting}>Next</Button>
             ) : (
@@ -273,8 +269,10 @@ export default function WritingLevelTestPage() {
                 limit(1)
               );
               const submissionSnapshot = await getDocs(submissionsQuery);
+              
+              const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
 
-              if (!submissionSnapshot.empty && user.retakeRequestStatus !== 'approved') {
+              if (!submissionSnapshot.empty && !writingRetakeApproved) {
                 const latestSubmissionId = submissionSnapshot.docs[0].id;
                 router.replace(`/level-test/writing/report/${latestSubmissionId}`);
                 return;
@@ -308,7 +306,15 @@ export default function WritingLevelTestPage() {
     await withLoading(async () => {
        try {
             const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
-            await reloadUser(); // Reload user to clear retake status
+
+            const userDocRef = doc(db, "users", user.uid);
+            await updateDoc(userDocRef, {
+                'retakeRequests.writing': {
+                    status: 'none',
+                    date: Timestamp.now()
+                }
+            });
+            await reloadUser();
             router.push(`/level-test/writing/report/${docRef.id}`);
        } catch (error) {
            console.error("Writing test submission failed:", error);

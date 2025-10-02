@@ -6,6 +6,11 @@ import { User as FirebaseUser, onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
 import { doc, getDoc, Timestamp } from "firebase/firestore";
 
+export interface RetakeRequest {
+  status: 'none' | 'pending' | 'approved' | 'declined';
+  date: Timestamp;
+}
+
 export interface User extends FirebaseUser {
   job?: string;
   level?: string;
@@ -15,8 +20,10 @@ export interface User extends FirebaseUser {
     score: number;
     level: string;
   };
-  retakeRequestStatus?: 'none' | 'pending' | 'approved' | 'declined';
-  retakeRequestDate?: Timestamp;
+  retakeRequests?: {
+    reading?: RetakeRequest;
+    writing?: RetakeRequest;
+  }
 }
 
 interface AuthContextType {
@@ -41,8 +48,7 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
                 job: data.job,
                 level: data.level,
                 levelTest: data.levelTest,
-                retakeRequestStatus: data.retakeRequestStatus,
-                retakeRequestDate: data.retakeRequestDate,
+                retakeRequests: data.retakeRequests,
             };
             return fullUser;
         }

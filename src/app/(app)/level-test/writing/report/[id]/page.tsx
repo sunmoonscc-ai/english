@@ -26,7 +26,7 @@ export default function WritingReportPage() {
   const router = useRouter();
   const params = useParams();
   const searchParams = useSearchParams();
-  const { user, reloadUser } = useAuth();
+  const { user, loading, reloadUser } = useAuth();
   const { withLoading } = useLoading();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -63,8 +63,9 @@ export default function WritingReportPage() {
   }, [reportId, targetUserId, withLoading]);
 
   useEffect(() => {
+    if (loading) return;
     fetchReport();
-  }, [fetchReport]);
+  }, [fetchReport, loading]);
   
   const handleDownload = async () => {
     if (!reportRef.current || !user) return;
@@ -98,8 +99,10 @@ export default function WritingReportPage() {
         try {
             const userDocRef = doc(db, "users", user.uid);
             await updateDoc(userDocRef, {
-                retakeRequestStatus: 'pending',
-                retakeRequestDate: Timestamp.now(),
+                'retakeRequests.writing': {
+                    status: 'pending',
+                    date: Timestamp.now()
+                }
             });
             await reloadUser();
         } catch (error) {
@@ -113,9 +116,9 @@ export default function WritingReportPage() {
   const renderRetakeFooter = () => {
     if (studentId) return null; // Teachers/admins don't see retake button on student reports
 
-    const status = user?.retakeRequestStatus;
+    const writingRetakeStatus = user?.retakeRequests?.writing?.status;
 
-    switch(status) {
+    switch(writingRetakeStatus) {
         case 'pending':
           return <p className="text-sm text-muted-foreground">Your request to retake the test is pending approval.</p>;
         case 'declined':
@@ -153,7 +156,7 @@ export default function WritingReportPage() {
   }
 
   if (!submission) {
-    return null; // The global loader is handling the loading state
+    return null;
   }
 
   return (
@@ -225,4 +228,3 @@ export default function WritingReportPage() {
     </div>
   );
 }
-

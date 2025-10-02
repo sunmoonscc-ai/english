@@ -273,7 +273,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const { toast } = useToast();
     const { withLoading } = useLoading();
 
-    const { level, levelTest, retakeRequestStatus, displayName } = user;
+    const { level, levelTest, retakeRequests, displayName } = user;
     const { answers } = levelTest || {};
     
     const { score, total } = useMemo(() => {
@@ -385,7 +385,8 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     const renderFooter = () => {
       if (!onRetakeRequest) return null;
 
-      switch(retakeRequestStatus) {
+      const readingRetakeStatus = retakeRequests?.reading?.status;
+      switch(readingRetakeStatus) {
         case 'pending':
           return <p className="text-sm text-muted-foreground">Your request to retake the test is pending approval.</p>;
         case 'declined':
@@ -558,8 +559,10 @@ export default function ReadingLevelTestPage() {
                 setView('no_questions');
                 return;
             }
+            
+            const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
 
-            if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
+            if (userForView.levelTest && !readingRetakeApproved) {
                 setView('results');
             } else {
                 if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
@@ -585,7 +588,10 @@ export default function ReadingLevelTestPage() {
             await updateDoc(userDocRef, {
                 level: testResultData.level,
                 levelTest: testResultData,
-                retakeRequestStatus: 'none',
+                'retakeRequests.reading': {
+                  status: 'none',
+                  date: Timestamp.now()
+                }
             });
             await reloadUser();
             setView('results');
@@ -599,8 +605,10 @@ export default function ReadingLevelTestPage() {
       if (!user?.uid) return;
       const userDocRef = doc(db, "users", user.uid);
       await updateDoc(userDocRef, {
-        retakeRequestStatus: 'pending',
-        retakeRequestDate: Timestamp.now(),
+        'retakeRequests.reading': {
+          status: 'pending',
+          date: Timestamp.now(),
+        }
       });
       await reloadUser();
   }, [user, reloadUser]);
