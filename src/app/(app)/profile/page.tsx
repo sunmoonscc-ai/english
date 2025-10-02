@@ -18,8 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useToast } from "@/hooks/use-toast";
 import { updateProfile, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
@@ -41,8 +40,6 @@ const passwordFormSchema = z.object({
 export default function ProfilePage() {
   const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
-  const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
-  const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -77,7 +74,6 @@ export default function ProfilePage() {
       return;
     }
     
-    setIsSubmittingProfile(true);
     try {
       await updateProfile(user, { displayName: values.name });
       
@@ -98,8 +94,6 @@ export default function ProfilePage() {
           title: "Update Failed",
           description: "Could not update your profile. Please try again.",
       });
-    } finally {
-      setIsSubmittingProfile(false);
     }
   }
 
@@ -109,7 +103,6 @@ export default function ProfilePage() {
       return;
     }
 
-    setIsSubmittingPassword(true);
     try {
       const credential = EmailAuthProvider.credential(user.email!, values.currentPassword);
       await reauthenticateWithCredential(user, credential);
@@ -125,8 +118,6 @@ export default function ProfilePage() {
           title: "Password Change Failed",
           description: "Could not change your password. Please check your current password and try again.",
       });
-    } finally {
-      setIsSubmittingPassword(false);
     }
   }
 
@@ -174,8 +165,7 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isSubmittingProfile}>
-                  {isSubmittingProfile && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit">
                   Save Changes
                 </Button>
               </form>
@@ -232,8 +222,7 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isSubmittingPassword}>
-                  {isSubmittingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit">
                   Change Password
                 </Button>
               </form>

@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 
-import { Loader2, Send, Timer, Square } from 'lucide-react';
+import { Send, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -106,8 +106,7 @@ export default function RolePlayingPage() {
             return;
         }
 
-        setIsSending(true); // Show loading state
-        toast({ title: "Conversation Over", description: "Generating your report..." });
+        setIsSending(true);
 
         try {
             const conversationData = {
@@ -204,11 +203,7 @@ export default function RolePlayingPage() {
     };
 
     if (!scenario) {
-        return (
-            <div className="flex h-full w-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-        );
+        return null;
     }
     
     if (view === 'intro') {
@@ -229,7 +224,7 @@ export default function RolePlayingPage() {
                             <CardDescription><Translatable>with</Translatable> {scenario.agentName}</CardDescription>
                         </div>
                         <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500')}>
-                            <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
+                            <Timer className={cn("h-5 w-5", { "animate-pulse": timeLeft <= 10 })}/>
                             <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
                         </div>
                     </div>
@@ -246,7 +241,7 @@ export default function RolePlayingPage() {
                     {isSending && (
                         <div className="flex justify-start">
                             <div className="bg-muted rounded-lg px-4 py-2 flex items-center">
-                                <Loader2 className="h-5 w-5 animate-spin"/>
+                                ...
                             </div>
                         </div>
                     )}
@@ -265,7 +260,7 @@ export default function RolePlayingPage() {
                             disabled={isSending}
                         />
                         <Button onClick={handleSendMessage} disabled={isSending}>
-                            {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                            <Send className="h-4 w-4" />
                             <span className="sr-only">Send</span>
                         </Button>
                     </div>

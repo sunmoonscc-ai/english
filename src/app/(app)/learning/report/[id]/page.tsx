@@ -16,7 +16,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil, Download } from 'lucide-react';
+import { ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil, Download } from 'lucide-react';
 import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
@@ -35,8 +35,6 @@ export default function ReportPage() {
   const { user } = useAuth();
   const [report, setReport] = useState<ConversationReportOutput | null>(null);
   const [conversation, setConversation] = useState<DocumentData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
 
@@ -54,7 +52,6 @@ export default function ReportPage() {
 
       if (!conversationDoc.exists()) {
         setError('Conversation not found.');
-        setIsLoading(false);
         return;
       }
       
@@ -77,8 +74,6 @@ export default function ReportPage() {
     } catch (err) {
       console.error('Error fetching or generating report:', err);
       setError('Failed to load the report.');
-    } finally {
-      setIsLoading(false);
     }
   }, [reportId, targetUserId]);
 
@@ -92,7 +87,6 @@ export default function ReportPage() {
   
   const handleDownload = async () => {
     if (!reportRef.current || !user) return;
-    setIsDownloading(true);
 
     try {
       const canvas = await html2canvas(reportRef.current, { scale: 2 });
@@ -108,36 +102,26 @@ export default function ReportPage() {
       pdf.save(fileName);
     } catch (error) {
       console.error("Error generating PDF:", error);
-    } finally {
-      setIsDownloading(false);
     }
   };
 
-  if (isLoading) {
+  if (!conversation) {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <h1 className="text-2xl font-bold"><Translatable>Generating Your Report...</Translatable></h1>
-        <p className="text-muted-foreground"><Translatable>Please wait a moment.</Translatable></p>
+        {error ? (
+          <>
+            <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
+            <h1 className="text-2xl font-bold text-destructive"><Translatable>Error</Translatable></h1>
+            <p className="text-muted-foreground">{error}</p>
+            <Button onClick={() => router.push('/learning-history')} className="mt-4">
+              <ArrowLeft className="mr-2" /> <Translatable>Back to History</Translatable>
+            </Button>
+          </>
+        ) : (
+          <p>Loading report...</p>
+        )}
       </div>
     );
-  }
-
-  if (error) {
-    return (
-      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
-        <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
-        <h1 className="text-2xl font-bold text-destructive"><Translatable>Error</Translatable></h1>
-        <p className="text-muted-foreground">{error}</p>
-        <Button onClick={() => router.push('/learning-history')} className="mt-4">
-          <ArrowLeft className="mr-2" /> <Translatable>Back to History</Translatable>
-        </Button>
-      </div>
-    );
-  }
-
-  if (!conversation || !report) {
-    return null; // Should be handled by loading/error states
   }
 
   return (
@@ -149,8 +133,8 @@ export default function ReportPage() {
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     <Translatable>Back</Translatable>
                 </Button>
-                <Button onClick={handleDownload} disabled={isDownloading}>
-                    {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
+                <Button onClick={handleDownload}>
+                    <Download className="mr-2 h-4 w-4" />
                     <Translatable>Download</Translatable>
                 </Button>
             </div>
@@ -162,7 +146,11 @@ export default function ReportPage() {
             <CardDescription><Translatable>A summary of your performance in the '{conversation.scenarioTitle}' scenario.</Translatable></CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-base leading-relaxed">{report.overallFeedback}</p>
+            {report ? (
+              <p className="text-base leading-relaxed">{report.overallFeedback}</p>
+            ) : (
+              <p className="text-muted-foreground">Overall feedback is being generated...</p>
+            )}
           </CardContent>
         </Card>
 

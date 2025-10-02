@@ -29,7 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Loader2, Trash2, Edit, PlusCircle, ArrowLeft, Wand2 } from 'lucide-react';
+import { Trash2, Edit, PlusCircle, ArrowLeft, Wand2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -107,8 +107,6 @@ const QuestionForm = ({
   onCancel: () => void;
 }) => {
   const { toast } = useToast();
-  const [isAiLoading, setIsAiLoading] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const defaultOptions = [
     { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' },
@@ -173,7 +171,6 @@ const QuestionForm = ({
         return;
     }
 
-    setIsAiLoading(true);
     try {
         const input: GenerateExplanationInput = {
             passage: values.passage,
@@ -193,16 +190,12 @@ const QuestionForm = ({
             title: "AI Explanation Failed",
             description: "An error occurred while generating the explanation. Please try again."
         });
-    } finally {
-        setIsAiLoading(false);
     }
   };
 
 
   const onSubmit = async (data: QuestionFormValues) => {
-    setIsSubmitting(true);
     await onSave(data, question?.id);
-    setIsSubmitting(false);
   };
   
   return (
@@ -404,8 +397,8 @@ const QuestionForm = ({
                 <FormItem>
                   <div className="flex justify-between items-center">
                     <FormLabel>Explanation</FormLabel>
-                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateExplanation} disabled={isAiLoading || isSubmitting}>
-                        {isAiLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wand2 className="mr-2 h-4 w-4" />}
+                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateExplanation}>
+                        <Wand2 className="mr-2 h-4 w-4" />
                         Generate with AI
                     </Button>
                   </div>
@@ -418,8 +411,7 @@ const QuestionForm = ({
             />
 
             <div className="flex gap-2">
-              <Button type="submit" disabled={isSubmitting || isAiLoading}>
-                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              <Button type="submit">
                 Save Question
               </Button>
               <Button type="button" variant="outline" onClick={onCancel}>
@@ -506,7 +498,6 @@ export default function ManageWritingQuestionsPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [editingQuestion, setEditingQuestion] = useState<Question | null | undefined>(undefined); // undefined: list, null: new, Question: edit
   const { toast } = useToast();
 
@@ -514,7 +505,6 @@ export default function ManageWritingQuestionsPage() {
   const questionsCollection = "writingTestQuestions";
 
   const fetchQuestions = useCallback(async () => {
-    setIsLoading(true);
     try {
       const q = query(collection(db, questionsCollection), orderBy("order"));
       const querySnapshot = await getDocs(q);
@@ -527,8 +517,6 @@ export default function ManageWritingQuestionsPage() {
         title: "Error",
         description: "Could not load questions."
       });
-    } finally {
-      setIsLoading(false);
     }
   }, [toast]);
 
@@ -630,10 +618,8 @@ export default function ManageWritingQuestionsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center p-8">
-              <Loader2 className="mx-auto h-8 w-8 animate-spin" />
-            </div>
+          {questions.length === 0 ? (
+             <p className="text-center text-muted-foreground p-8">No questions found. Add one to get started!</p>
           ) : (
             <QuestionList 
               questions={questions}
@@ -646,5 +632,3 @@ export default function ManageWritingQuestionsPage() {
     </div>
   );
 }
-
-    

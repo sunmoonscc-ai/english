@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo, useCallback, Fragment } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
-import { collection, getDocs, Timestamp, doc, updateDoc, deleteField, writeBatch, getDocs as getSubDocs, query as subQuery } from 'firebase/firestore';
+import { collection, getDocs, Timestamp, doc, updateDoc, deleteField, writeBatch, getDocs as getSubDocs } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -33,7 +33,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Trash2, KeyRound } from 'lucide-react';
+import { Trash2, KeyRound } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { resetUserPassword, deleteUserInServer } from '@/ai/flows/user-management-flow';
 import { Badge } from '@/components/ui/badge';
@@ -65,9 +65,7 @@ export default function UsersPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [users, setUsers] = useState<AppUser[]>([]);
-  const [pageLoading, setPageLoading] = useState(true);
   const { toast } = useToast();
-  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
 
@@ -94,110 +92,95 @@ export default function UsersPage() {
       router.replace('/dashboard');
       return;
     }
-    setPageLoading(true);
-    fetchUsers().finally(() => setPageLoading(false));
+    fetchUsers();
   }, [user, loading, router, isAdmin, fetchUsers]);
 
-  const runAction = async (actionId: string, fn: () => Promise<void>) => {
-    setActionLoading(prev => ({...prev, [actionId]: true}));
-    await fn();
-    setActionLoading(prev => ({...prev, [actionId]: false}));
-  }
-  
  const handleApprove = async (studentId: string, testId: 'reading' | 'writing') => {
-    await runAction(`approve-${studentId}-${testId}`, async () => {
-      try {
-        const studentDocRef = doc(db, "users", studentId);
-        const batch = writeBatch(db);
+    try {
+      const studentDocRef = doc(db, "users", studentId);
+      const batch = writeBatch(db);
 
-        const updateData: any = {
-          [`retakeRequests.${testId}.status`]: 'approved',
-        };
+      const updateData: any = {
+        [`retakeRequests.${testId}.status`]: 'approved',
+      };
 
-        if (testId === 'reading') {
-          updateData.level = deleteField();
-          updateData.levelTest = deleteField();
-        }
-        
-        batch.update(studentDocRef, updateData);
-
-        if (testId === 'writing') {
-          // Delete all documents in the writingTests subcollection
-          const writingTestsCollectionRef = collection(db, `users/${studentId}/writingTests`);
-          const writingTestsSnapshot = await getSubDocs(writingTestsCollectionRef);
-          writingTestsSnapshot.forEach(doc => {
-            batch.delete(doc.ref);
-          });
-        }
-        
-        await batch.commit();
-
-        await fetchUsers();
-        toast({ title: "Success", description: `Retake request for ${testId} test approved.` });
-      } catch(error) {
-        console.error("Error approving request:", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
+      if (testId === 'reading') {
+        updateData.level = deleteField();
+        updateData.levelTest = deleteField();
       }
-    });
+      
+      batch.update(studentDocRef, updateData);
+
+      if (testId === 'writing') {
+        // Delete all documents in the writingTests subcollection
+        const writingTestsCollectionRef = collection(db, `users/${studentId}/writingTests`);
+        const writingTestsSnapshot = await getSubDocs(writingTestsCollectionRef);
+        writingTestsSnapshot.forEach(doc => {
+          batch.delete(doc.ref);
+        });
+      }
+      
+      await batch.commit();
+
+      await fetchUsers();
+      toast({ title: "Success", description: `Retake request for ${testId} test approved.` });
+    } catch(error) {
+      console.error("Error approving request:", error);
+      toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
+    }
   };
 
   const handleDecline = async (studentId: string, testId: 'reading' | 'writing') => {
-    await runAction(`decline-${studentId}-${testId}`, async () => {
-      try {
-        const studentDocRef = doc(db, "users", studentId);
-        await updateDoc(studentDocRef, {
-          [`retakeRequests.${testId}.status`]: 'declined',
-        });
-        await fetchUsers();
-        toast({ title: "Success", description: `Retake request for ${testId} test has been declined.` });
-      } catch (error) {
-        console.error("Error declining request:", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
-      }
-    });
+    try {
+      const studentDocRef = doc(db, "users", studentId);
+      await updateDoc(studentDocRef, {
+        [`retakeRequests.${testId}.status`]: 'declined',
+      });
+      await fetchUsers();
+      toast({ title: "Success", description: `Retake request for ${testId} test has been declined.` });
+    } catch (error) {
+      console.error("Error declining request:", error);
+      toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
+    }
   };
 
 
   const handleResetPassword = async (targetUser: AppUser) => {
-    await runAction(`reset-${targetUser.uid}`, async () => {
-      try {
-        const result = await resetUserPassword({ uid: targetUser.uid, email: targetUser.email });
-        if (!result.success) {
-          throw new Error(result.message);
-        }
-        toast({
-          title: 'Password Reset',
-          description: `${targetUser.displayName}'s password has been reset to their email address.`,
-        });
-      } catch(error) {
-        console.error('Error resetting password:', error);
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: `Could not reset password for ${targetUser.displayName}.`,
-        });
+    try {
+      const result = await resetUserPassword({ uid: targetUser.uid, email: targetUser.email });
+      if (!result.success) {
+        throw new Error(result.message);
       }
-    });
+      toast({
+        title: 'Password Reset',
+        description: `${targetUser.displayName}'s password has been reset to their email address.`,
+      });
+    } catch(error) {
+      console.error('Error resetting password:', error);
+      toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: `Could not reset password for ${targetUser.displayName}.`,
+      });
+    }
   };
 
   const handleDeleteUser = async (uid: string) => {
-    await runAction(`delete-${uid}`, async () => {
-      try {
-          const result = await deleteUserInServer({ uid });
-          if (result.success) {
-              setUsers(prevUsers => prevUsers.filter(u => u.uid !== uid));
-              toast({
-                  title: "User Deleted",
-                  description: "The user has been successfully deleted.",
-              });
-          } else {
-              throw new Error(result.message);
-          }
-      } catch (error) {
-          console.error("Error deleting user:", error);
-          toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
-      }
-    });
+    try {
+        const result = await deleteUserInServer({ uid });
+        if (result.success) {
+            setUsers(prevUsers => prevUsers.filter(u => u.uid !== uid));
+            toast({
+                title: "User Deleted",
+                description: "The user has been successfully deleted.",
+            });
+        } else {
+            throw new Error(result.message);
+        }
+    } catch (error) {
+        console.error("Error deleting user:", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
+    }
   };
   
   const getStatusBadge = (status?: string) => {
@@ -237,7 +220,7 @@ export default function UsersPage() {
   };
 
 
-  if (pageLoading || loading || !isAdmin) {
+  if (loading || !isAdmin) {
     return null;
   }
 
@@ -280,14 +263,14 @@ export default function UsersPage() {
                             <TableRow className={cn(pendingRequests.length > 0 ? 'bg-yellow-50/50' : '', 'border-b-0')}>
                                 <TableCell colSpan={4} className="py-2">
                                     <div className="flex items-center justify-end gap-2 text-sm">
-                                        <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
-                                            {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
+                                        <Button size="sm" variant="outline" onClick={() => handleResetPassword(u)}>
+                                            <KeyRound className="mr-2 h-4 w-4" /> 
                                             Reset Password
                                         </Button>
                                         <AlertDialog>
                                             <AlertDialogTrigger asChild>
-                                                <Button size="sm" variant="destructive" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
-                                                    {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
+                                                <Button size="sm" variant="destructive" disabled={u.uid === user.uid}>
+                                                    <Trash2 className="mr-2 h-4 w-4" />
                                                     Delete User
                                                 </Button>
                                             </AlertDialogTrigger>
@@ -315,12 +298,10 @@ export default function UsersPage() {
                                                 {getStatusBadge(req.status)}
                                                 <span>{formatDate(req.date)}</span>
                                             </div>
-                                            <Button size="sm" onClick={() => handleApprove(u.uid, req.testId)} disabled={actionLoading[`approve-${u.uid}-${req.testId}`]} className="bg-green-600 hover:bg-green-700 text-white">
-                                            {actionLoading[`approve-${u.uid}-${req.testId}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            <Button size="sm" onClick={() => handleApprove(u.uid, req.testId)} className="bg-green-600 hover:bg-green-700 text-white">
                                             Approve
                                             </Button>
-                                            <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid, req.testId)} disabled={actionLoading[`decline-${u.uid}-${req.testId}`]}>
-                                            {actionLoading[`decline-${u.uid}-${req.testId}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                            <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid, req.testId)}>
                                             Decline
                                             </Button>
                                         </div>
@@ -376,12 +357,10 @@ export default function UsersPage() {
                                     {getStatusBadge(req.status)}
                                 </div>
                                 <div className="flex gap-2 pt-2">
-                                      <Button size="sm" onClick={() => handleApprove(u.uid, req.testId)} disabled={actionLoading[`approve-${u.uid}-${req.testId}`]} className="w-full bg-green-600 hover:bg-green-700 text-white">
-                                        {actionLoading[`approve-${u.uid}-${req.testId}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                      <Button size="sm" onClick={() => handleApprove(u.uid, req.testId)} className="w-full bg-green-600 hover:bg-green-700 text-white">
                                         Approve
                                       </Button>
-                                      <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid, req.testId)} disabled={actionLoading[`decline-${u.uid}-${req.testId}`]} className="w-full">
-                                        {actionLoading[`decline-${u.uid}-${req.testId}`] && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                      <Button size="sm" variant="destructive" onClick={() => handleDecline(u.uid, req.testId)} className="w-full">
                                         Decline
                                       </Button>
                                 </div>
@@ -391,14 +370,14 @@ export default function UsersPage() {
                       )}
 
                       <div className="flex gap-2 pt-2">
-                          <Button size="sm" variant="outline" className="w-full" onClick={() => handleResetPassword(u)} disabled={actionLoading[`reset-${u.uid}`]}>
-                              {actionLoading[`reset-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <KeyRound className="mr-2 h-4 w-4" />} 
+                          <Button size="sm" variant="outline" className="w-full" onClick={() => handleResetPassword(u)}>
+                              <KeyRound className="mr-2 h-4 w-4" /> 
                               Reset Password
                           </Button>
                           <AlertDialog>
                               <AlertDialogTrigger asChild>
-                                  <Button size="sm" variant="destructive" className="w-full" disabled={u.uid === user.uid || actionLoading[`delete-${u.uid}`]}>
-                                      {actionLoading[`delete-${u.uid}`] ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Trash2 className="mr-2 h-4 w-4" />}
+                                  <Button size="sm" variant="destructive" className="w-full" disabled={u.uid === user.uid}>
+                                      <Trash2 className="mr-2 h-4 w-4" />
                                       Delete
                                   </Button>
                               </AlertDialogTrigger>

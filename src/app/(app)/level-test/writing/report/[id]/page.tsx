@@ -15,13 +15,12 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send, FileText, Star } from 'lucide-react';
+import { ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send, FileText, Star } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
-import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
-import type { QuestionWithAnswer, WritingAssessmentOutput, AssessmentScores } from '@/ai/flows/types';
+import type { WritingAssessmentOutput } from '@/ai/flows/types';
 import { Progress } from '@/components/ui/progress';
 
 const ScoreBar = ({ score, label }: { score: number, label: string }) => (
@@ -40,10 +39,7 @@ export default function WritingReportPage() {
   const searchParams = useSearchParams();
   const { user, loading, reloadUser } = useAuth();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isRequesting, setIsRequesting] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
 
@@ -54,7 +50,6 @@ export default function WritingReportPage() {
   const fetchReport = useCallback(async () => {
     if (!targetUserId || !reportId) return;
     
-    setIsLoading(true);
     try {
       const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
       const submissionDoc = await getDoc(submissionDocRef);
@@ -68,10 +63,8 @@ export default function WritingReportPage() {
       setSubmission(submissionData);
 
     } catch (err) {
-      console.error('Error fetching or generating report:', err);
-      setError('Failed to load or generate the report.');
-    } finally {
-      setIsLoading(false);
+      console.error('Error fetching report:', err);
+      setError('Failed to load the report.');
     }
   }, [reportId, targetUserId]);
 
@@ -83,7 +76,6 @@ export default function WritingReportPage() {
   const handleDownload = async () => {
     if (!reportRef.current || !user) return;
     
-    setIsDownloading(true);
     try {
       const canvas = await html2canvas(reportRef.current, { scale: 2 });
       const imgData = canvas.toDataURL('image/png');
@@ -98,14 +90,11 @@ export default function WritingReportPage() {
       pdf.save(fileName);
     } catch (error) {
       console.error("Error generating PDF:", error);
-    } finally {
-      setIsDownloading(false);
     }
   };
 
   const handleRetakeRequest = async () => {
       if (!user?.uid) return;
-      setIsRequesting(true);
       try {
           const userDocRef = doc(db, "users", user.uid);
           await updateDoc(userDocRef, {
@@ -117,8 +106,6 @@ export default function WritingReportPage() {
           await reloadUser();
       } catch (error) {
           console.error("Error requesting retake:", error);
-      } finally {
-          setIsRequesting(false);
       }
   };
   
@@ -134,30 +121,22 @@ export default function WritingReportPage() {
           return (
             <div className='flex flex-col items-center gap-2'>
               <p className="text-sm text-destructive">Your retake request was declined.</p>
-              <Button onClick={handleRetakeRequest} disabled={isRequesting}>
-                {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+              <Button onClick={handleRetakeRequest}>
+                <Send className='mr-2 h-4 w-4' />
                 Request Again
               </Button>
             </div>
           );
         default: // 'none', 'approved', or undefined
           return (
-            <Button onClick={handleRetakeRequest} disabled={isRequesting}>
-              {isRequesting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Send className='mr-2 h-4 w-4' />}
+            <Button onClick={handleRetakeRequest}>
+              <Send className='mr-2 h-4 w-4' />
               Request Retake
             </Button>
           );
       }
   }
 
-
-  if (isLoading) {
-      return (
-          <div className="flex h-full w-full items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin" />
-          </div>
-      );
-  }
 
   if (error) {
     return (
@@ -187,8 +166,8 @@ export default function WritingReportPage() {
                     <ArrowLeft className="mr-2 h-4 w-4" />
                     Back
                 </Button>
-                <Button onClick={handleDownload} disabled={isDownloading}>
-                    {isDownloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Download className="mr-2 h-4 w-4" />}
+                <Button onClick={handleDownload}>
+                    <Download className="mr-2 h-4 w-4" />
                     Download
                 </Button>
             </div>
