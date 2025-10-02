@@ -21,8 +21,6 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { useLoading } from '@/contexts/loading-context';
-import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
-import { WritingAssessmentOutput } from '@/ai/flows/types';
 
 export default function WritingReportPage() {
   const router = useRouter();
@@ -31,7 +29,6 @@ export default function WritingReportPage() {
   const { user, reloadUser } = useAuth();
   const { withLoading } = useLoading();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
@@ -45,14 +42,13 @@ export default function WritingReportPage() {
   const fetchReport = useCallback(async () => {
     if (!targetUserId || !reportId) return;
     
-    withLoading(async () => {
+    await withLoading(async () => {
       try {
         const submissionDocRef = doc(db, `users/${targetUserId}/writingTests`, reportId);
         const submissionDoc = await getDoc(submissionDocRef);
 
         if (!submissionDoc.exists()) {
           setError('Writing test submission not found.');
-          setIsLoading(false);
           return;
         }
         
@@ -62,8 +58,6 @@ export default function WritingReportPage() {
       } catch (err) {
         console.error('Error fetching or generating report:', err);
         setError('Failed to load the report.');
-      } finally {
-        setIsLoading(false);
       }
     });
   }, [reportId, targetUserId, withLoading]);
@@ -145,16 +139,6 @@ export default function WritingReportPage() {
   }
 
 
-  if (isLoading) {
-    return (
-      <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
-        <Loader2 className="h-12 w-12 animate-spin text-primary mb-4" />
-        <h1 className="text-2xl font-bold">Loading Your Report...</h1>
-        <p className="text-muted-foreground">Please wait a moment.</p>
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
@@ -169,16 +153,7 @@ export default function WritingReportPage() {
   }
 
   if (!submission) {
-    return (
-        <div className="container mx-auto flex flex-col items-center justify-center p-8 text-center h-full">
-            <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
-            <h1 className="text-2xl font-bold text-destructive">Error</h1>
-            <p className="text-muted-foreground">Failed to load the report.</p>
-            <Button onClick={() => router.push('/learning-history')} className="mt-4">
-            <ArrowLeft className="mr-2" /> Back to History
-            </Button>
-        </div>
-    );
+    return null; // The global loader is handling the loading state
   }
 
   return (
@@ -250,3 +225,4 @@ export default function WritingReportPage() {
     </div>
   );
 }
+
