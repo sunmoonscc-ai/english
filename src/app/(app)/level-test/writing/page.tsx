@@ -243,6 +243,7 @@ enum View {
   Intro = 'intro',
   Testing = 'testing',
   NoQuestions = 'no_questions',
+  Loading = 'loading',
 }
 
 
@@ -250,7 +251,7 @@ export default function WritingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [view, setView] = useState<View>(View.Intro);
+  const [view, setView] = useState<View>(View.Loading);
   const { withLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
@@ -259,41 +260,40 @@ export default function WritingLevelTestPage() {
     if (loading || !user) return;
 
     const fetchAndDetermineView = async () => {
+      try {
+        // Check for existing submissions first, without showing a global loader
+        const submissionsQuery = query(
+          collection(db, `users/${user.uid}/writingTests`),
+          orderBy('date', 'desc'),
+          limit(1)
+        );
+        const submissionSnapshot = await getDocs(submissionsQuery);
+        const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
+
+        if (!submissionSnapshot.empty && !writingRetakeApproved) {
+          const latestSubmissionId = submissionSnapshot.docs[0].id;
+          router.replace(`/level-test/writing/report/${latestSubmissionId}`);
+          return;
+        }
+
+        // If no submission or retake approved, show loader and fetch questions
         await withLoading(async () => {
-          try {
-              // Check for existing submissions first
-              const submissionsQuery = query(
-                collection(db, `users/${user.uid}/writingTests`),
-                orderBy('date', 'desc'),
-                limit(1)
-              );
-              const submissionSnapshot = await getDocs(submissionsQuery);
-              
-              const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
-
-              if (!submissionSnapshot.empty && !writingRetakeApproved) {
-                const latestSubmissionId = submissionSnapshot.docs[0].id;
-                router.replace(`/level-test/writing/report/${latestSubmissionId}`);
+            const q = query(collection(db, questionsCollection), orderBy("order"));
+            const querySnapshot = await getDocs(q);
+            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+            
+            if (fetchedQuestions.length === 0) {
+                setView(View.NoQuestions);
                 return;
-              }
-
-              // If no submission or retake is approved, fetch questions to start test
-              const q = query(collection(db, questionsCollection), orderBy("order"));
-              const querySnapshot = await getDocs(q);
-              const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-              
-              if (fetchedQuestions.length === 0) {
-                  setView(View.NoQuestions);
-                  return;
-              }
-              setQuestions(fetchedQuestions);
-              setView(View.Intro);
-
-          } catch (error) {
-              console.error("Error in writing test page:", error);
-              setView(View.NoQuestions);
-          }
+            }
+            setQuestions(fetchedQuestions);
+            setView(View.Intro);
         });
+
+      } catch (error) {
+        console.error("Error in writing test page:", error);
+        setView(View.NoQuestions);
+      }
     };
     
     fetchAndDetermineView();
@@ -321,7 +321,7 @@ export default function WritingLevelTestPage() {
     });
   }, [user, router, withLoading, reloadUser]);
 
-  if (!user) {
+  if (loading || !user || view === View.Loading) {
     return null;
   }
   
@@ -366,3 +366,5 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
+
+    
