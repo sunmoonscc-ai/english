@@ -109,19 +109,13 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     }
   };
 
-  const handlePrev = () => {
-    if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
-    }
-  };
-
   const currentQuestion = questions[currentQuestionIndex];
   
   const timeProgress = (timeLeft / timeLimit) * 100;
-  const getTimeProgressColor = () => {
-    if (timeLeft <= 20) return "bg-red-500";
-    if (timeLeft <= 40) return "bg-orange-500";
-    return "bg-green-500";
+  const getTimeTextColor = () => {
+    if (timeLeft <= 20) return "text-red-500";
+    if (timeLeft <= 40) return "text-orange-500";
+    return "text-green-500";
   };
   
   const nonEmptyEssayPrompts = currentQuestion.essayPrompts?.filter(p => p.type && p.prompt) || [];
@@ -189,12 +183,12 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
             <CardTitle>Writing Test</CardTitle>
-            <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeProgressColor())}>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeTextColor())}>
                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
-        <Progress value={timeProgress} className="h-2" indicatorClassName={getTimeProgressColor()} />
+        <Progress value={timeProgress} className="h-2" indicatorClassName={cn(timeLeft <= 20 ? "bg-red-500" : timeLeft <= 40 ? "bg-orange-500" : "bg-green-500")} />
         <CardDescription className="mt-2">
           Question {currentQuestionIndex + 1} of {questions.length}
         </CardDescription>
@@ -212,9 +206,6 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       </CardContent>
       <CardFooter className="flex justify-between">
         <div className="flex gap-2">
-          <Button variant="outline" onClick={handlePrev} disabled={currentQuestionIndex === 0 || isSubmitting}>
-            Previous
-          </Button>
           {currentQuestionIndex < questions.length - 1 ? (
               <Button onClick={handleNext} disabled={isSubmitting}>Next</Button>
           ) : (
@@ -283,6 +274,7 @@ export default function WritingLevelTestPage() {
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
+    setView(View.Finished);
     await withLoading(async () => {
        try {
             const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
