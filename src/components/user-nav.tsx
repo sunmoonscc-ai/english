@@ -14,6 +14,7 @@ import { type User } from "@/components/auth-provider";
 import Link from "next/link";
 import { LogOut, User as UserIcon, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLoading } from "@/contexts/loading-context";
 
 interface UserNavProps {
   user: User;
@@ -22,6 +23,7 @@ interface UserNavProps {
 }
 
 export function UserNav({ user, onSignOut, className }: UserNavProps) {
+  const { showLoading } = useLoading();
   const capitalize = (s: string | undefined) => {
     if (!s) return "";
     return s.charAt(0).toUpperCase() + s.slice(1);
@@ -65,7 +67,7 @@ export function UserNav({ user, onSignOut, className }: UserNavProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-56" align="end" forceMount>
           <DropdownMenuGroup>
-            <Link href="/profile">
+            <Link href="/profile" onClick={() => showLoading()}>
               <DropdownMenuItem className="cursor-pointer focus:bg-sidebar-accent focus:text-sidebar-accent-foreground">
                 <UserIcon className="mr-2 h-4 w-4" />
                 <span>Profile</span>
