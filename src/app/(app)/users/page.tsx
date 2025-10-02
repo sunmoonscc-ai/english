@@ -99,7 +99,12 @@ export default function UsersPage() {
     try {
       const studentDocRef = doc(db, "users", studentId);
       const updateData: any = {
-        [`retakeRequests.${testId}.status`]: 'approved',
+        retakeRequests: {
+          [testId]: {
+             status: 'approved',
+             date: Timestamp.now(),
+          }
+        }
       };
 
       if (testId === 'reading') {
@@ -108,7 +113,7 @@ export default function UsersPage() {
       }
       
        if (testId === 'writing') {
-        updateData.writingScore = deleteField();
+        updateData.writingCefrLevel = deleteField();
         updateData.writingTest = deleteField();
       }
       
@@ -126,7 +131,12 @@ export default function UsersPage() {
     try {
       const studentDocRef = doc(db, "users", studentId);
       await setDoc(studentDocRef, {
-        [`retakeRequests.${testId}.status`]: 'declined',
+        retakeRequests: {
+           [testId]: {
+             status: 'declined',
+             date: Timestamp.now(),
+          }
+        }
       }, { merge: true });
       await fetchUsers();
       toast({ title: "Success", description: `Retake request for ${testId} test has been declined.` });
@@ -398,5 +408,3 @@ export default function UsersPage() {
     </div>
   );
 }
-
-    

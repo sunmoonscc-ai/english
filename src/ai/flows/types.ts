@@ -116,7 +116,8 @@ const GrammarScoreSchema = DetailedScoreSchema.extend({
 });
 
 export const WritingAssessmentOutputSchema = z.object({
-  overallScore: z.number().min(0).max(100).describe("The overall weighted average score for the entire test (0-100)."),
+  cefrLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).describe("The student's estimated CEFR level for writing."),
+  cefrLevelDescription: z.string().describe("A brief explanation for why the CEFR level was assigned."),
   relevanceToTopic: DetailedScoreSchema,
   grammarAndVocabulary: GrammarScoreSchema,
   organizationAndStructure: DetailedScoreSchema,

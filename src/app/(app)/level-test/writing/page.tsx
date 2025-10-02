@@ -281,7 +281,7 @@ export default function WritingLevelTestPage() {
         const userDocRef = doc(db, "users", user.uid);
         await setDoc(userDocRef, {
             writingTest: finalResult,
-            writingScore: assessmentResult.overallScore,
+            writingCefrLevel: assessmentResult.cefrLevel,
             retakeRequests: {
                 ...(user.retakeRequests || {}),
                 writing: {

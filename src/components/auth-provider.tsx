@@ -25,7 +25,7 @@ export interface User extends FirebaseUser {
     reading?: RetakeRequest;
     writing?: RetakeRequest;
   };
-  writingScore?: number;
+  writingCefrLevel?: string;
 }
 
 interface AuthContextType {
@@ -52,7 +52,7 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
                 levelTest: data.levelTest,
                 writingTest: data.writingTest,
                 retakeRequests: data.retakeRequests,
-                writingScore: data.writingScore,
+                writingCefrLevel: data.writingCefrLevel,
             };
         }
     } catch (error) {

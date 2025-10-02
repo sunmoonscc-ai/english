@@ -224,9 +224,12 @@ export default function WritingReportPage() {
             <CardTitle className="text-3xl">{assessment ? 'Assessment Complete' : 'Test Submitted'}</CardTitle>
           </CardHeader>
           <CardContent className="text-center space-y-2">
-             <p className="text-muted-foreground">Overall Score</p>
+             <p className="text-muted-foreground">Estimated CEFR Level</p>
              {assessment ? (
-                <p className="text-6xl font-bold text-primary">{assessment.overallScore.toFixed(0)}<span className="text-2xl text-muted-foreground">/100</span></p>
+                <>
+                    <p className="text-6xl font-bold text-primary">{assessment.cefrLevel}</p>
+                    <p className="text-sm text-muted-foreground pt-2 max-w-xl mx-auto">{assessment.cefrLevelDescription}</p>
+                </>
              ) : (
                 <p className="text-5xl font-bold text-primary">(Processing...)</p>
              )}

@@ -19,8 +19,10 @@ export async function generateWritingAssessment(
   return generateWritingAssessmentFlow(input);
 }
 
-const assessmentPromptText = `You are an experienced English teacher evaluating a student's essay.
-Please evaluate the following essay based on the given topic.
+const assessmentPromptText = `You are an experienced English teacher evaluating a student's essay based on the Common European Framework of Reference for Languages (CEFR).
+Your task is to provide a comprehensive evaluation in JSON format.
+
+Please evaluate the following essay(s) based on the given topic(s).
 
 {{#each questions}}
 ---
@@ -33,32 +35,19 @@ Please evaluate the following essay based on the given topic.
 ---
 {{/each}}
 
-Please provide a comprehensive evaluation in JSON format with the following structure:
-{
-    "overallScore": <number 0-100>,
-    "relevanceToTopic": {
-        "score": <number 0-100>,
-        "comment": "<specific feedback on how well the answer addresses the topic>"
-    },
-    "grammarAndVocabulary": {
-        "score": <number 0-100>,
-        "comment": "<specific feedback on grammar and vocabulary usage>",
-        "errors": ["<list of major errors found, e.g., 'Subject-verb agreement error in sentence...'>"]
-    },
-    "organizationAndStructure": {
-        "score": <number 0-100>,
-        "comment": "<specific feedback on the essay's structure, flow, and coherence>"
-    },
-    "contentQuality": {
-        "score": <number 0-100>,
-        "comment": "<specific feedback on the quality, depth, and clarity of the ideas presented>"
-    },
-    "strengths": ["<list of specific strengths, e.g., 'Good use of complex sentences'>"],
-    "areasForImprovement": ["<list of specific areas to improve, e.g., 'Needs to develop a clearer thesis statement'>"],
-    "suggestions": "<Provide specific, actionable suggestions for the student to improve their writing skills.>"
-}
+Based on all the student's answers, please provide the following in JSON format:
 
-Evaluate thoroughly and provide constructive feedback. Your entire response must be in the JSON format defined by the output schema.
+1.  **cefrLevel**: Determine the student's overall writing proficiency and assign ONE CEFR level from this list: "A1", "A2", "B1", "B2", "C1", "C2".
+2.  **cefrLevelDescription**: Briefly explain WHY you chose this CEFR level, referencing the student's performance in their writing.
+3.  **relevanceToTopic**: Score (0-100) and comment on how well the answer addresses the topic.
+4.  **grammarAndVocabulary**: Score (0-100), comment on grammar/vocabulary, and list major errors.
+5.  **organizationAndStructure**: Score (0-100) and comment on the essay's structure and flow.
+6.  **contentQuality**: Score (0-100) and comment on the quality and clarity of the ideas.
+7.  **strengths**: List specific strengths.
+8.  **areasForImprovement**: List specific areas for improvement.
+9.  **suggestions**: Provide actionable suggestions for the student.
+
+Your entire response must be in the JSON format defined by the output schema.
 `;
 
 const generateWritingAssessmentPrompt = ai.definePrompt({
@@ -66,7 +55,7 @@ const generateWritingAssessmentPrompt = ai.definePrompt({
   input: { schema: GenerateWritingAssessmentInputSchema },
   output: { schema: WritingAssessmentOutputSchema },
   prompt: assessmentPromptText,
-  model: googleAI.model('gemini-1.5-flash'),
+  model: googleAI.model('gemini-2.5-flash'),
   config: {
     temperature: 0.4,
   },

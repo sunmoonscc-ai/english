@@ -93,16 +93,16 @@ const TeacherView = () => {
     
     const formatTestResults = (student: Student) => {
         const readingResult = student.level ? `Reading: ${student.level}` : 'Reading: (no)';
-        const writingResult = student.writingScore ? `Writing: ${student.writingScore.toFixed(1)}` : 'Writing: (no)';
+        const writingResult = student.writingCefrLevel ? `Writing: ${student.writingCefrLevel}` : 'Writing: (no)';
 
-        if (!student.level && !student.writingScore) {
+        if (!student.level && !student.writingCefrLevel) {
             return <span className="font-bold text-lg text-muted-foreground">Not Tested</span>;
         }
 
         return (
              <div className="flex flex-col items-end text-sm">
                 <span className={student.level ? 'font-semibold text-primary' : 'font-normal text-muted-foreground'}>{readingResult}</span>
-                <span className={student.writingScore ? 'font-semibold text-primary' : 'font-normal text-muted-foreground'}>{writingResult}</span>
+                <span className={student.writingCefrLevel ? 'font-semibold text-primary' : 'font-normal text-muted-foreground'}>{writingResult}</span>
             </div>
         );
     };
@@ -154,7 +154,7 @@ const TeacherView = () => {
                                                             <div>
                                                                 <p className="font-semibold">Writing Test</p>
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                                <p className="mt-1">Submitted</p>
+                                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
                                                             </div>
                                                             <Button asChild variant="outline" size="sm">
                                                               <Link href={`/level-test/writing/report?studentId=${student.id}&from=history`}>View Report</Link>
@@ -261,7 +261,7 @@ const StudentView = () => {
                                             <div>
                                                 <p className="font-semibold">Writing Test</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-2">Submitted</p>
+                                                <p className="mt-2">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
                                             </div>
                                             <Button onClick={() => handleViewReport(`/level-test/writing/report`)} variant="outline" size="sm">
                                                 View Report

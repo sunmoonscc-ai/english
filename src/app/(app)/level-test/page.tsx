@@ -127,9 +127,9 @@ export default function LevelTestCategoryPage() {
                     {user.level}
                   </Badge>
                 )}
-                 {category.id === 'writing' && user && typeof user.writingScore === 'number' && (
+                 {category.id === 'writing' && user?.writingCefrLevel && (
                     <Badge variant="outline" className="absolute top-4 right-4 text-base font-bold p-2">
-                        {user.writingScore.toFixed(1)}
+                        {user.writingCefrLevel}
                     </Badge>
                  )}
               </CardContent>
