@@ -46,7 +46,6 @@ const formatDate = (date: any) => {
 const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
-    const [loadingStudent, setLoadingStudent] = useState<string | null>(null);
 
     const fetchStudents = useCallback(async () => {
         try {
@@ -62,7 +61,6 @@ const TeacherView = () => {
     const fetchStudentHistory = useCallback(async (studentId: string) => {
         if (studentHistories[studentId]) return; // Already fetched
 
-        setLoadingStudent(studentId);
         let fullHistory: any[] = [];
         try {
             const userDoc = await getDoc(doc(db, "users", studentId));
@@ -84,14 +82,28 @@ const TeacherView = () => {
             setStudentHistories(prev => ({...prev, [studentId]: fullHistory}));
         } catch (error) {
             console.error(`Error fetching history for student ${studentId}:`, error);
-        } finally {
-            setLoadingStudent(null);
         }
     }, [studentHistories]);
 
     useEffect(() => {
         fetchStudents();
     }, [fetchStudents]);
+    
+    const formatTestResults = (student: Student) => {
+        const readingResult = student.level ? `Reading: ${student.level}` : 'Reading: (no)';
+        const writingResult = student.writingScore ? `Writing: ${student.writingScore.toFixed(1)}` : 'Writing: (no)';
+
+        if (!student.level && !student.writingScore) {
+            return <span className="font-bold text-lg text-muted-foreground">Not Tested</span>;
+        }
+
+        return (
+             <div className="flex flex-col items-end text-sm">
+                <span className={student.level ? 'font-semibold text-primary' : 'font-normal text-muted-foreground'}>{readingResult}</span>
+                <span className={student.writingScore ? 'font-semibold text-primary' : 'font-normal text-muted-foreground'}>{writingResult}</span>
+            </div>
+        );
+    };
     
     return (
         <Card>
@@ -109,13 +121,11 @@ const TeacherView = () => {
                             <AccordionTrigger>
                                 <div className="flex justify-between items-center w-full pr-4">
                                     <span className="font-semibold truncate">{student.displayName}</span>
-                                    <span className={`font-bold text-lg ${student.level ? 'text-primary' : 'text-muted-foreground'}`}>
-                                        {student.level || "Not Tested"}
-                                    </span>
+                                    {formatTestResults(student)}
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
-                                {loadingStudent === student.id ? null : studentHistories[student.id] ? (
+                                {studentHistories[student.id] ? (
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
                                         {studentHistories[student.id].map((item, index) => {
