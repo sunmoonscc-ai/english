@@ -41,11 +41,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (loading || !user) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return null;
   }
   
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
