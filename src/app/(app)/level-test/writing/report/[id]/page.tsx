@@ -67,28 +67,35 @@ export default function WritingReportPage() {
         }
         
         let submissionData = submissionDoc.data();
+        setSubmission(submissionData); // Render basic report first
 
         if (!submissionData.assessment) {
             setIsGenerating(true);
-            const questionsWithAnswers: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
-                ...q,
-                userAnswer: submissionData.answers[q.id] || "",
-            }));
+            try {
+              const questionsWithAnswers: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
+                  ...q,
+                  userAnswer: submissionData.answers[q.id] || "",
+              }));
 
-            const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
-            
-            await updateDoc(submissionDocRef, { assessment: assessmentResult });
-            const userDocRef = doc(db, "users", targetUserId);
-            await updateDoc(userDocRef, { writingScore: assessmentResult.overallScore });
-            
-            submissionData = { ...submissionData, assessment: assessmentResult };
-            if (targetUserId === user?.uid) {
-                await reloadUser();
+              const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
+              
+              await updateDoc(submissionDocRef, { assessment: assessmentResult });
+              
+              const userDocRef = doc(db, "users", targetUserId);
+              await updateDoc(userDocRef, { writingScore: assessmentResult.overallScore });
+              
+              setSubmission(prev => prev ? { ...prev, assessment: assessmentResult } : null);
+              
+              if (targetUserId === user?.uid) {
+                  await reloadUser();
+              }
+            } catch (aiError) {
+                console.error("AI assessment generation failed:", aiError);
+                // Don't block the UI, just log the error. The user can still see their submission.
+            } finally {
+                setIsGenerating(false);
             }
-            setIsGenerating(false);
         }
-
-        setSubmission(submissionData);
 
       } catch (err) {
         console.error('Error fetching or generating report:', err);
@@ -192,7 +199,7 @@ export default function WritingReportPage() {
   }
 
   if (!submission) {
-    return null;
+    return null; // The global loader is active while submission is null
   }
   
   const assessment: WritingAssessmentOutput | null = submission.assessment;
@@ -241,7 +248,7 @@ export default function WritingReportPage() {
           </CardFooter>
         </Card>
 
-        {assessment && (
+        {assessment ? (
           <>
             <Card>
               <CardHeader>
@@ -310,6 +317,38 @@ export default function WritingReportPage() {
                 </CardContent>
             </Card>
           </>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>Your Submission</CardTitle>
+              <CardDescription>Your answers have been submitted. AI assessment is pending.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-8">
+              {submission.questions.map((question: any, index: number) => {
+                  const userAnswer = submission.answers[question.id] || "";
+                  const selectedPromptType = submission.selectedEssayPrompts?.[question.id];
+                  const selectedPrompt = question.essayPrompts?.find((p: any) => p.type === selectedPromptType);
+                  return (
+                      <div key={index}>
+                          <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
+                           {question.type === 'essay' && selectedPrompt && (
+                              <div className="mb-4 p-3 border rounded-md bg-blue-50 border-blue-200">
+                                  <p className="text-sm font-semibold text-blue-800">Topic: {selectedPrompt.type}</p>
+                                  <p className="text-sm text-blue-700">{selectedPrompt.prompt}</p>
+                              </div>
+                          )}
+                          <div className="space-y-2 mb-4">
+                              <h4 className="font-semibold text-muted-foreground">Your Answer</h4>
+                              <div className="p-4 border rounded-md bg-muted/50 min-h-[100px] whitespace-pre-wrap">
+                                  {userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
+                              </div>
+                          </div>
+                          {index < submission.questions.length - 1 && <Separator className="my-8"/>}
+                      </div>
+                  );
+              })}
+            </CardContent>
+          </Card>
         )}
       </div>
     </div>

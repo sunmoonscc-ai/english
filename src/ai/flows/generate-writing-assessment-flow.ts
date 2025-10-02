@@ -21,11 +21,7 @@ export async function generateWritingAssessment(
   return generateWritingAssessmentFlow(input);
 }
 
-const assessmentPrompt = ai.definePrompt({
-  name: 'writingAssessmentPrompt',
-  input: { schema: GenerateWritingAssessmentInputSchema },
-  output: { schema: WritingAssessmentOutputSchema },
-  prompt: `You are an expert English teacher, specialized in assessing written tests for language learners.
+const assessmentPrompt = `You are an expert English teacher, specialized in assessing written tests for language learners.
 Your task is to provide a detailed, fair, and encouraging assessment for a series of answers provided by a student.
 
 Here are the questions and the student's answers:
@@ -52,8 +48,7 @@ After assessing each question individually, provide:
 2.  **Overall Feedback**: Write a summary paragraph. Start by highlighting the student's strengths. Then, gently point out the main areas for improvement based on the patterns you observed across all answers. End with an encouraging closing remark.
 
 Your entire response MUST be in the JSON format defined by the output schema.
-`,
-});
+`;
 
 
 const generateWritingAssessmentFlow = ai.defineFlow(
@@ -73,7 +68,7 @@ const generateWritingAssessmentFlow = ai.defineFlow(
     
     const { output } = await ai.generate({
         model: 'google/gemini-1.5-pro-latest',
-        prompt: assessmentPrompt.prompt,
+        prompt: assessmentPrompt,
         input: promptInput,
         output: {
             schema: WritingAssessmentOutputSchema,
