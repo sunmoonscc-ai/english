@@ -243,7 +243,6 @@ enum View {
   Intro = 'intro',
   Testing = 'testing',
   NoQuestions = 'no_questions',
-  Loading = 'loading',
 }
 
 
@@ -251,7 +250,7 @@ export default function WritingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [view, setView] = useState<View>(View.Loading);
+  const [view, setView] = useState<View>(View.Intro);
   const { withLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
@@ -259,9 +258,8 @@ export default function WritingLevelTestPage() {
   useEffect(() => {
     if (loading || !user) return;
 
-    const fetchAndDetermineView = async () => {
+    withLoading(async () => {
       try {
-        // Check for existing submissions first, without showing a global loader
         const submissionsQuery = query(
           collection(db, `users/${user.uid}/writingTests`),
           orderBy('date', 'desc'),
@@ -276,27 +274,22 @@ export default function WritingLevelTestPage() {
           return;
         }
 
-        // If no submission or retake approved, show loader and fetch questions
-        await withLoading(async () => {
-            const q = query(collection(db, questionsCollection), orderBy("order"));
-            const querySnapshot = await getDocs(q);
-            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-            
-            if (fetchedQuestions.length === 0) {
-                setView(View.NoQuestions);
-                return;
-            }
-            setQuestions(fetchedQuestions);
-            setView(View.Intro);
-        });
+        const q = query(collection(db, questionsCollection), orderBy("order"));
+        const querySnapshot = await getDocs(q);
+        const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+        
+        if (fetchedQuestions.length === 0) {
+            setView(View.NoQuestions);
+            return;
+        }
+        setQuestions(fetchedQuestions);
+        setView(View.Intro);
 
       } catch (error) {
         console.error("Error in writing test page:", error);
         setView(View.NoQuestions);
       }
-    };
-    
-    fetchAndDetermineView();
+    });
 
   }, [user, loading, router, withLoading]);
 
@@ -321,7 +314,7 @@ export default function WritingLevelTestPage() {
     });
   }, [user, router, withLoading, reloadUser]);
 
-  if (loading || !user || view === View.Loading) {
+  if (loading || !user) {
     return null;
   }
   
@@ -347,7 +340,7 @@ export default function WritingLevelTestPage() {
             </Card>
         )}
 
-        {view === View.Intro && (
+        {view === View.Intro && questions.length > 0 && (
             <TestIntroduction
                 onStartTest={() => setView(View.Testing)}
                 totalQuestions={questions.length}
@@ -366,5 +359,3 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
-
-    
