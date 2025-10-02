@@ -8,7 +8,7 @@
 // An example of a side effect would be starting a web server.
 
 import { genkit } from 'genkit';
-import { googleAI } from '@genkit-ai/googleai';
+import { googleAI } from '@genkit-ai/google-genai';
 
 // Register flows
 import '@/ai/flows/level-test-flow.ts';
@@ -21,7 +21,7 @@ import '@/ai/flows/conversation-report-flow.ts';
 
 
 export default genkit({
-  plugins: [googleAI({ apiVersion: 'v1' })],
+  plugins: [googleAI()],
   flowStateStore: 'firebase',
   traceStore: 'firebase',
 });
