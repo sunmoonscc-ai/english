@@ -68,8 +68,8 @@ export default function SignupPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
     await withLoading(async () => {
-      setIsSubmitting(true);
       try {
         const userCredential = await createUserWithEmailAndPassword(
             auth,
@@ -103,10 +103,9 @@ export default function SignupPage() {
               title: "Signup Failed",
               description: error.message || "An unexpected error occurred.",
           });
-      } finally {
-        setIsSubmitting(false);
       }
-    }, 'Creating your account...');
+    });
+    setIsSubmitting(false);
   }
 
   return (

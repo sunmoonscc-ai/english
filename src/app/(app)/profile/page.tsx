@@ -104,7 +104,7 @@ export default function ProfilePage() {
       } finally {
         setIsSubmittingProfile(false);
       }
-    }, 'Updating profile...');
+    });
   }
 
   async function onPasswordSubmit(values: z.infer<typeof passwordFormSchema>) {
@@ -133,7 +133,7 @@ export default function ProfilePage() {
       } finally {
         setIsSubmittingPassword(false);
       }
-    }, 'Changing password...');
+    });
   }
 
   if (loading) {

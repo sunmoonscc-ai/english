@@ -54,8 +54,8 @@ export default function LoginPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
+    setIsSubmitting(true);
     await withLoading(async () => {
-      setIsSubmitting(true);
       try {
         await signInWithEmailAndPassword(auth, values.email, values.password);
         toast({
@@ -69,10 +69,9 @@ export default function LoginPage() {
             title: "Login Failed",
             description: "Please check your email and password.",
         });
-      } finally {
-        setIsSubmitting(false);
       }
-    }, 'Signing in...');
+    });
+    setIsSubmitting(false);
   }
 
   return (

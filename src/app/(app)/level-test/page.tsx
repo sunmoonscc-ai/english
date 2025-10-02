@@ -81,7 +81,7 @@ export default function LevelTestCategoryPage() {
       // We add a small delay to ensure the loading screen is visible
       // during the page transition.
       await new Promise(resolve => setTimeout(resolve, 100));
-    }, "Navigating...");
+    });
   };
 
   return (

@@ -161,7 +161,7 @@ const QuestionForm = ({
               description: "An error occurred while generating the explanation. Please try again."
           });
       }
-    }, 'Generating explanation...');
+    });
     setIsAiLoading(false);
   };
 
@@ -431,7 +431,7 @@ export default function ManageReadingQuestionsPage() {
           description: "Could not load questions."
         });
       }
-    }, 'Loading questions...');
+    });
     setIsLoading(false);
   }, [toast, withLoading]);
 
@@ -481,7 +481,7 @@ export default function ManageReadingQuestionsPage() {
           description: "Could not save the question."
         });
       }
-    }, questionId ? 'Saving question...' : 'Adding question...');
+    });
   };
 
   const handleDeleteQuestion = async (questionId: string) => {
@@ -499,7 +499,7 @@ export default function ManageReadingQuestionsPage() {
           description: "Could not delete the question."
         });
       }
-    }, 'Deleting question...');
+    });
   };
 
 

@@ -281,7 +281,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
             } finally {
                 setIsDownloading(false);
             }
-        }, "Generating PDF report...");
+        });
     };
     
     const getOptionText = (question: Question, optionId: string) => {
@@ -310,7 +310,7 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
         } finally {
           setIsRequesting(false);
         }
-      }, "Sending request...");
+      });
     };
 
     const renderFooter = () => {
@@ -434,59 +434,57 @@ export default function ReadingLevelTestPage() {
     if (loading || !user) return;
 
     const fetchAndDetermineView = async () => {
-        await withLoading(async () => {
-            let userForView: User | null = null;
-            if (studentId) {
-                // Admin/Teacher is viewing a student's results
-                try {
-                    const userDoc = await getDoc(doc(db, "users", studentId));
-                    if (userDoc.exists()) {
-                        userForView = { ...userDoc.data(), uid: userDoc.id } as User;
-                    } else {
-                        toast({ variant: 'destructive', title: 'Error', description: 'Student not found.' });
-                        router.push('/dashboard');
-                        return;
-                    }
-                } catch {
-                    toast({ variant: 'destructive', title: 'Error', description: 'Failed to load student data.' });
+        let userForView: User | null = null;
+        if (studentId) {
+            // Admin/Teacher is viewing a student's results
+            try {
+                const userDoc = await getDoc(doc(db, "users", studentId));
+                if (userDoc.exists()) {
+                    userForView = { ...userDoc.data(), uid: userDoc.id } as User;
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: 'Student not found.' });
                     router.push('/dashboard');
                     return;
                 }
-            } else {
-                // User is viewing their own test/results
-                userForView = user;
+            } catch {
+                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load student data.' });
+                router.push('/dashboard');
+                return;
             }
+        } else {
+            // User is viewing their own test/results
+            userForView = user;
+        }
+        
+        setTargetUser(userForView);
+
+        try {
+            const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+            const querySnapshot = await getDocs(q);
+            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+            setQuestions(fetchedQuestions);
             
-            setTargetUser(userForView);
-
-            try {
-                const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
-                const querySnapshot = await getDocs(q);
-                const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-                setQuestions(fetchedQuestions);
-                
-                if (fetchedQuestions.length === 0) {
-                    setView('no_questions');
-                    return;
-                }
-
-                if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
-                    setView('results');
-                } else {
-                    if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
-                        setView('no_questions'); // Teachers/Admins can't take the test themselves
-                    } else {
-                        setView('intro');
-                    }
-                }
-            } catch (error) {
-                toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
+            if (fetchedQuestions.length === 0) {
                 setView('no_questions');
+                return;
             }
-        }, "Loading test data...");
+
+            if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
+                setView('results');
+            } else {
+                if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
+                    setView('no_questions'); // Teachers/Admins can't take the test themselves
+                } else {
+                    setView('intro');
+                }
+            }
+        } catch (error) {
+            toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
+            setView('no_questions');
+        }
     };
     
-    fetchAndDetermineView();
+    withLoading(fetchAndDetermineView);
 
   }, [user, loading, studentId, router, toast, withLoading]);
 
@@ -510,7 +508,7 @@ export default function ReadingLevelTestPage() {
                description: "Failed to submit your test. Please try again.",
            });
        }
-    }, "Submitting your test...");
+    });
   }, [user, reloadUser, toast, withLoading]);
 
   const handleRetakeRequest = useCallback(async () => {

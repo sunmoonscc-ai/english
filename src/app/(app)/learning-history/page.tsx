@@ -59,7 +59,7 @@ const TeacherView = () => {
             } catch (error) {
                 console.error("Error fetching students:", error);
             }
-        }, "Loading student histories...");
+        });
         setIsLoading(false);
     }, [withLoading]);
 
@@ -152,7 +152,7 @@ const StudentView = ({ user }: { user: User }) => {
             } catch (error) {
                 console.error("Error fetching learning history:", error);
             }
-        }, "Loading your history...");
+        });
 
         setIsLoading(false);
     }, [user, withLoading]);

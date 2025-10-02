@@ -33,16 +33,10 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Loader2, Trash2, KeyRound, ArrowUpDown, MoreVertical } from 'lucide-react';
+import { Loader2, Trash2, KeyRound, ArrowUpDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { resetUserPassword, deleteUserInServer } from '@/ai/flows/user-management-flow';
 import { Badge } from '@/components/ui/badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { cn } from '@/lib/utils';
 import React from 'react';
 import { useLoading } from '@/contexts/loading-context';
@@ -83,23 +77,25 @@ export default function UsersPage() {
 
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
-    try {
-      const querySnapshot = await getDocs(collection(db, 'users'));
-      const fetchedUsers = querySnapshot.docs.map(
-        (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
-      );
-      setUsers(fetchedUsers);
-    } catch (error) {
-      console.error('Error fetching users:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'Could not load users.',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
+    await withLoading(async () => {
+      try {
+        const querySnapshot = await getDocs(collection(db, 'users'));
+        const fetchedUsers = querySnapshot.docs.map(
+          (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
+        );
+        setUsers(fetchedUsers);
+      } catch (error) {
+        console.error('Error fetching users:', error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Could not load users.',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    });
+  }, [toast, withLoading]);
 
   useEffect(() => {
     if (loading) return;
@@ -110,15 +106,10 @@ export default function UsersPage() {
     fetchUsers();
   }, [user, loading, router, isAdmin, fetchUsers]);
 
-  const runAction = async (actionId: string, fn: () => Promise<void>, loadingMessage: string) => {
-    await withLoading(async () => {
-      setActionLoading(prev => ({...prev, [actionId]: true}));
-      try {
-        await fn();
-      } finally {
-        setActionLoading(prev => ({...prev, [actionId]: false}));
-      }
-    }, loadingMessage);
+  const runAction = async (actionId: string, fn: () => Promise<void>) => {
+    setActionLoading(prev => ({...prev, [actionId]: true}));
+    await withLoading(fn);
+    setActionLoading(prev => ({...prev, [actionId]: false}));
   }
   
   const handleApprove = async (studentId: string) => {
@@ -136,7 +127,7 @@ export default function UsersPage() {
         console.error("Error approving request:", error);
         toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
       }
-    }, "Approving request...");
+    });
   };
 
   const handleDecline = async (studentId: string) => {
@@ -152,7 +143,7 @@ export default function UsersPage() {
         console.error("Error declining request:", error);
         toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
       }
-    }, "Declining request...");
+    });
   };
 
   const handleResetPassword = async (targetUser: AppUser) => {
@@ -174,7 +165,7 @@ export default function UsersPage() {
             description: `Could not reset password for ${targetUser.displayName}.`,
         });
       }
-    }, `Resetting password for ${targetUser.displayName}...`);
+    });
   };
 
   const handleDeleteUser = async (uid: string) => {
@@ -194,7 +185,7 @@ export default function UsersPage() {
           console.error("Error deleting user:", error);
           toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
       }
-    }, "Deleting user...");
+    });
   };
 
   const handleSort = (key: SortKey) => {

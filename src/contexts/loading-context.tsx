@@ -5,32 +5,29 @@ import React, { createContext, useState, useContext, ReactNode, useCallback } fr
 
 interface LoadingContextType {
   isLoading: boolean;
-  loadingMessage: string | null;
-  showLoading: (message?: string) => void;
+  showLoading: () => void;
   hideLoading: () => void;
-  withLoading: <T>(asyncFn: () => Promise<T>, message?: string) => Promise<T>;
+  withLoading: <T>(asyncFn: () => Promise<T>) => Promise<T>;
 }
 
 const LoadingContext = createContext<LoadingContextType | undefined>(undefined);
 
 export const LoadingProvider = ({ children }: { children: ReactNode }) => {
   const [isLoading, setIsLoading] = useState(false);
-  const [loadingMessage, setLoadingMessage] = useState<string | null>(null);
+  const loadingMessage = 'Loading...';
 
-  const showLoading = useCallback((message: string = 'Loading...') => {
-    setLoadingMessage(message);
+  const showLoading = useCallback(() => {
     setIsLoading(true);
   }, []);
 
   const hideLoading = useCallback(() => {
     setIsLoading(false);
-    setLoadingMessage(null);
   }, []);
 
   const withLoading = useCallback(
-    async <T,>(asyncFn: () => Promise<T>, message: string = 'Loading...'): Promise<T> => {
+    async <T,>(asyncFn: () => Promise<T>): Promise<T> => {
       const startTime = Date.now();
-      showLoading(message);
+      showLoading();
       try {
         return await asyncFn();
       } finally {
@@ -47,7 +44,7 @@ export const LoadingProvider = ({ children }: { children: ReactNode }) => {
   );
 
   return (
-    <LoadingContext.Provider value={{ isLoading, loadingMessage, showLoading, hideLoading, withLoading }}>
+    <LoadingContext.Provider value={{ isLoading, showLoading, hideLoading, withLoading }}>
       {children}
     </LoadingContext.Provider>
   );
