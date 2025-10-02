@@ -8,6 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 import {
     ConversationReportInputSchema,
     ConversationReportOutput,
@@ -42,6 +43,7 @@ Then, provide **Overall Feedback**. This should be a summary of their performanc
 
 Your entire response must be in the JSON format defined by the output schema. For the 'original' field in 'feedbackItems', it must be an exact copy of the user's message from the history.
 `,
+  model: googleAI.model('gemini-2.5-flash'),
 });
 
 const conversationReportFlow = ai.defineFlow(
