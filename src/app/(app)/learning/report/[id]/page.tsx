@@ -17,7 +17,6 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Lightbulb, CheckCircle2, MessageSquareWarning, Pencil, Download } from 'lucide-react';
-import { Translatable } from '@/components/translatable';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -106,12 +105,7 @@ export default function ReportPage() {
   };
 
   const handleBack = () => {
-    // Teachers/admins should always go back to the history page.
-    if (user?.job === 'teacher' || user?.email?.toLowerCase() === 'admin@gmail.com') {
-        router.push('/learning-history');
-    } else {
-        router.back();
-    }
+    router.push('/learning-history');
   }
 
   if (!conversation) {
@@ -120,10 +114,10 @@ export default function ReportPage() {
         {error ? (
           <>
             <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
-            <h1 className="text-2xl font-bold text-destructive"><Translatable>Error</Translatable></h1>
+            <h1 className="text-2xl font-bold text-destructive">Error</h1>
             <p className="text-muted-foreground">{error}</p>
             <Button onClick={() => router.push('/learning-history')} className="mt-4">
-              <ArrowLeft className="mr-2" /> <Translatable>Back to History</Translatable>
+              <ArrowLeft className="mr-2" /> Back to History
             </Button>
           </>
         ) : (
@@ -136,23 +130,23 @@ export default function ReportPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="flex items-center justify-between print:hidden mb-6">
-            <h1 className="text-3xl font-bold tracking-tight"><Translatable>Conversation Report</Translatable></h1>
+            <h1 className="text-3xl font-bold tracking-tight">Conversation Report</h1>
             <div className="flex gap-2">
                 <Button variant="outline" onClick={handleBack}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    <Translatable>Back</Translatable>
+                    Back
                 </Button>
                 <Button onClick={handleDownload}>
                     <Download className="mr-2 h-4 w-4" />
-                    <Translatable>Download</Translatable>
+                    Download
                 </Button>
             </div>
         </div>
       <div className="space-y-6" ref={reportRef}>
         <Card className="print:shadow-none print:border-none">
           <CardHeader>
-            <CardTitle><Translatable>Overall Feedback</Translatable></CardTitle>
-            <CardDescription><Translatable>A summary of your performance in the '{conversation.scenarioTitle}' scenario.</Translatable></CardDescription>
+            <CardTitle>Overall Feedback</CardTitle>
+            <CardDescription>A summary of your performance in the '{conversation.scenarioTitle}' scenario.</CardDescription>
           </CardHeader>
           <CardContent>
             {report ? (
@@ -165,8 +159,8 @@ export default function ReportPage() {
 
         <Card className="print:shadow-none print:border-none">
             <CardHeader>
-                <CardTitle><Translatable>Detailed Analysis</Translatable></CardTitle>
-                <CardDescription><Translatable>Here's a turn-by-turn breakdown of your conversation.</Translatable></CardDescription>
+                <CardTitle>Detailed Analysis</CardTitle>
+                <CardDescription>Here's a turn-by-turn breakdown of your conversation.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
                 {conversation.history.filter((msg: Message) => msg.role === 'model' && conversation.history.find((m: Message) => m.role === 'user')).map((msg: Message, index: number) => {

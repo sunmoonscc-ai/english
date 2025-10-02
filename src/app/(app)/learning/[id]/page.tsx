@@ -14,7 +14,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Translatable } from '@/components/translatable';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import type { Scenario } from '../page';
@@ -31,25 +30,23 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
         <Card className="text-center max-w-xl">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl"><Translatable>{scenario.situation}</Translatable></CardTitle>
+                <CardTitle className="text-3xl">{scenario.situation}</CardTitle>
                 <CardDescription>
-                    <Translatable>with</Translatable> {scenario.agentName}
+                    with {scenario.agentName}
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                  <p className="text-lg">
-                    <Translatable>
                         The role-play will last for <span className="font-bold">{TIME_LIMIT_SECONDS}</span> seconds.
-                    </Translatable>
                 </p>
-                <p className="text-muted-foreground"><Translatable>{scenario.instruction}</Translatable></p>
-                <p className="text-muted-foreground"><Translatable>Please press the button below when you are ready.</Translatable></p>
+                <p className="text-muted-foreground">{scenario.instruction}</p>
+                <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
             <CardFooter className="flex-col gap-4">
                 <Button onClick={onStartTest} size="lg">
-                    <Translatable>Start Conversation</Translatable>
+                    Start Conversation
                 </Button>
-                 <Button variant="ghost" size="sm" onClick={() => window.history.back()}><Translatable>Back to Scenarios</Translatable></Button>
+                 <Button variant="ghost" size="sm" onClick={() => window.history.back()}>Back to Scenarios</Button>
             </CardFooter>
         </Card>
     );
@@ -220,8 +217,8 @@ export default function RolePlayingPage() {
                 <CardHeader className="border-b">
                     <div className="flex justify-between items-center mb-2">
                         <div>
-                            <CardTitle><Translatable>{scenario.situation}</Translatable></CardTitle>
-                            <CardDescription><Translatable>with</Translatable> {scenario.agentName}</CardDescription>
+                            <CardTitle>{scenario.situation}</CardTitle>
+                            <CardDescription>with {scenario.agentName}</CardDescription>
                         </div>
                         <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : timeLeft <= 20 ? 'text-orange-500' : 'text-green-500')}>
                             <Timer className={cn("h-5 w-5", { "animate-pulse": timeLeft <= 10 })}/>
@@ -249,7 +246,7 @@ export default function RolePlayingPage() {
                 <CardFooter className="border-t p-4 md:p-6">
                     <div className="flex w-full items-center space-x-2">
                          <Button onClick={finishConversation} variant="destructive" disabled={isSending}>
-                            <Translatable>Finish.</Translatable>
+                            Finish.
                         </Button>
                         <Input
                             type="text"
