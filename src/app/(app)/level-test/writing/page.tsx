@@ -35,7 +35,7 @@ export interface Question {
   order: number;
 }
 
-const TIME_LIMIT_SECONDS = 60 * 20; // 20 minutes
+const TIME_LIMIT_SECONDS = 60; // 60 seconds
 
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (
@@ -47,7 +47,7 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{Math.floor(timeLimit / 60)}</span> minutes to complete it.
+                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{timeLimit}</span> seconds to complete it.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
@@ -73,10 +73,17 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const handleSubmit = useCallback(async () => {
+  const handleSubmit = useCallback(async (isAutoSubmit = false) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
+
+    if (isAutoSubmit) {
+       toast({
+        title: "Time's Up!",
+        description: "Submitting your test automatically."
+      });
+    }
 
     const testResultData = {
         answers,
@@ -86,18 +93,14 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     await onTestComplete(testResultData);
     setIsSubmitting(false);
 
-  }, [isSubmitting, answers, onTestComplete]);
+  }, [isSubmitting, answers, onTestComplete, toast]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
       setTimeLeft(prevTime => {
         if (prevTime <= 1) {
           if(timerRef.current) clearInterval(timerRef.current);
-          toast({
-            title: "Time's Up!",
-            description: "Submitting your test automatically."
-          });
-          handleSubmit();
+          handleSubmit(true);
           return 0;
         }
         return prevTime - 1;
@@ -107,7 +110,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [handleSubmit, toast]);
+  }, [handleSubmit]);
 
   const handleAnswerChange = (questionId: string, answer: string) => {
     setAnswers(prev => ({ ...prev, [questionId]: answer }));
@@ -129,8 +132,8 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   
   const timeProgress = (timeLeft / timeLimit) * 100;
   const getTimeProgressColor = () => {
-    if (timeLeft <= 60) return "bg-red-500";
-    if (timeLeft <= 120) return "bg-orange-500";
+    if (timeLeft <= 20) return "bg-red-500";
+    if (timeLeft <= 40) return "bg-orange-500";
     return "bg-green-500";
   };
 
@@ -178,12 +181,12 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
             <CardTitle>Writing Test</CardTitle>
-            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 60 ? 'text-red-500' : timeLeft <= 120 ? 'text-orange-500' : 'text-green-500')}>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 20 ? 'text-red-500' : timeLeft <= 40 ? 'text-orange-500' : 'text-green-500')}>
                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
-        <Progress value={timeProgress} className="h-2 [&>div]:bg-green-500" indicatorClassName={getTimeProgressColor()} />
+        <Progress value={timeProgress} className="h-2" indicatorClassName={getTimeProgressColor()} />
         <CardDescription className="mt-2">
           Question {currentQuestionIndex + 1} of {questions.length}
         </CardDescription>
@@ -206,7 +209,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
         {currentQuestionIndex < questions.length - 1 ? (
           <Button onClick={handleNext}>Next</Button>
         ) : (
-          <Button onClick={handleSubmit} disabled={isSubmitting}>
+          <Button onClick={() => handleSubmit(false)} disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Submit
           </Button>
@@ -260,16 +263,13 @@ export default function WritingLevelTestPage() {
     
     withLoading(fetchAndDetermineView);
 
-  }, [user, loading, withLoading]);
+  }, [user, loading, withLoading, toast]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
     await withLoading(async () => {
        try {
-            // Note: Writing test is not for level-up, just for submission and review.
-            // We can store the results in a subcollection.
             await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
-
             await reloadUser();
             setView(View.Finished);
        } catch (error) {
@@ -340,7 +340,7 @@ export default function WritingLevelTestPage() {
                     <p className="text-muted-foreground">Your teacher will review it soon.</p>
                 </CardContent>
                  <CardFooter className="justify-center">
-                    <Button onClick={() => router.push('/level-test')}>Back to Tests</Button>
+                    <Button onClick={() => router.push('/learning-history')}>View History</Button>
                  </CardFooter>
             </Card>
         )}
