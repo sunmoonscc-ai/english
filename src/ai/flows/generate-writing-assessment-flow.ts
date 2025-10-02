@@ -78,16 +78,9 @@ const generateWritingAssessmentFlow = ai.defineFlow(
             ...assessmentPrompt,
             input: promptInput,
         },
-        model: 'gemini-1.5-flash-latest'
+        model: 'gemini-1.5-pro-latest'
     });
-
-    if (output) {
-      output.assessments.forEach((assessment, index) => {
-        // The `question` field is NOT part of the Zod schema, so we don't add it.
-        // The client will merge the question data.
-      });
-    }
-
+    
     return output!;
   }
 );

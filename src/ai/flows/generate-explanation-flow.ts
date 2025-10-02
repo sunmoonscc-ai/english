@@ -64,7 +64,7 @@ const generateExplanationFlow = ai.defineFlow(
             ...generateExplanationPrompt,
             input,
         },
-        model: 'gemini-1.5-flash-latest'
+        model: 'gemini-1.5-pro-latest'
     });
     return output!;
   }
