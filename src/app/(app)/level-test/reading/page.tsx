@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useLoading } from '@/contexts/loading-context';
 import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 
 export interface Question {
@@ -29,7 +30,8 @@ export interface Question {
   passage?: string;
   text: string;
   type: 'multiple-choice' | 'short-answer' | 'essay';
-  options: { id: string, text: string }[];
+  options?: { id: string, text: string }[];
+  essayPrompts?: { type: string, prompt: string }[];
   answer: string;
   explanation: string;
   order: number;
@@ -168,7 +170,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
                     onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
                     className="space-y-2"
                 >
-                    {currentQuestion.options.map((opt) => (
+                    {currentQuestion.options?.map((opt) => (
                     <div key={opt.id} className="flex items-center space-x-2">
                         <RadioGroupItem value={opt.id} id={`${currentQuestion.id}-${opt.id}`} />
                         <Label htmlFor={`${currentQuestion.id}-${opt.id}`} className="text-base font-normal">({opt.id}) {opt.text}</Label>
@@ -186,12 +188,30 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
             );
         case 'essay':
             return (
-                 <Textarea 
-                    value={answers[currentQuestion.id] || ''}
-                    onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
-                    placeholder="Type your essay here..."
-                    className="h-48"
-                />
+                <Tabs defaultValue={currentQuestion.essayPrompts?.[0].type} className="w-full">
+                  <TabsList>
+                    {currentQuestion.essayPrompts?.map(prompt => (
+                      <TabsTrigger key={prompt.type} value={prompt.type}>{prompt.type}</TabsTrigger>
+                    ))}
+                  </TabsList>
+                  {currentQuestion.essayPrompts?.map(prompt => (
+                     <TabsContent key={prompt.type} value={prompt.type}>
+                       <Card>
+                         <CardHeader>
+                           <CardDescription>{prompt.prompt}</CardDescription>
+                         </CardHeader>
+                         <CardContent>
+                            <Textarea 
+                                value={answers[currentQuestion.id] || ''}
+                                onChange={(e) => handleAnswerChange(currentQuestion.id, e.target.value)}
+                                placeholder="Type your essay here..."
+                                className="h-48"
+                            />
+                         </CardContent>
+                       </Card>
+                     </TabsContent>
+                  ))}
+                </Tabs>
             );
         default:
             return null;
@@ -557,7 +577,7 @@ export default function ReadingLevelTestPage() {
     
     withLoading(fetchAndDetermineView);
 
-  }, [user, loading, studentId, withLoading]);
+  }, [user, loading, studentId, toast, router, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -652,3 +672,5 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
+
+    

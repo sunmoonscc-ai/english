@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
 import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, query } from 'firebase/firestore';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,11 @@ import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
 import { GenerateExplanationInput } from '@/ai/flows/types';
 import { useLoading } from '@/contexts/loading-context';
 
+const essayPromptSchema = z.object({
+  type: z.string().min(1, 'Type is required.'),
+  prompt: z.string().min(1, 'Prompt is required.'),
+});
+
 const questionFormSchema = z.object({
   passage: z.string().optional(),
   text: z.string().min(1, 'Question text is required.'),
@@ -55,7 +60,8 @@ const questionFormSchema = z.object({
     id: z.string(),
     text: z.string(),
   })).optional(),
-  answer: z.string(), // Now optional for essay
+  essayPrompts: z.array(essayPromptSchema).optional(),
+  answer: z.string(),
   explanation: z.string().min(1, 'Explanation is required.'),
   order: z.coerce.number().min(1, 'Order must be at least 1.'),
 }).refine(data => {
@@ -74,6 +80,14 @@ const questionFormSchema = z.object({
 }, {
     message: 'An answer must be provided for Short Answer questions.',
     path: ['answer'],
+}).refine(data => {
+    if (data.type === 'essay') {
+        return data.essayPrompts && data.essayPrompts.length === 3 && data.essayPrompts.every(p => p.type && p.prompt);
+    }
+    return true;
+}, {
+    message: 'For essay questions, 3 prompts with types and text are required.',
+    path: ['essayPrompts'],
 });
 
 
@@ -97,6 +111,12 @@ const QuestionForm = ({
     { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' },
   ];
 
+  const defaultEssayPrompts = [
+    { type: 'Type A', prompt: '' },
+    { type: 'Type B', prompt: '' },
+    { type: 'Type C', prompt: '' },
+  ];
+
   const form = useForm<QuestionFormValues>({
     resolver: zodResolver(questionFormSchema),
     defaultValues: question
@@ -104,6 +124,7 @@ const QuestionForm = ({
           ...question,
           passage: question.passage || '',
           options: question.type === 'multiple-choice' && question.options && question.options.length === 4 ? question.options : defaultOptions,
+          essayPrompts: question.type === 'essay' && question.essayPrompts && question.essayPrompts.length === 3 ? question.essayPrompts : defaultEssayPrompts,
           answer: question.answer || '',
         }
       : {
@@ -111,6 +132,7 @@ const QuestionForm = ({
           text: '',
           type: 'multiple-choice',
           options: defaultOptions,
+          essayPrompts: defaultEssayPrompts,
           answer: '',
           explanation: '',
           order: 1,
@@ -118,17 +140,25 @@ const QuestionForm = ({
   });
   
   const questionType = form.watch('type');
+  const { fields } = useFieldArray({
+    control: form.control,
+    name: "essayPrompts",
+  });
 
   const handleGenerateExplanation = async () => {
     const values = form.getValues();
 
-    const requiredFieldsForType = {
-        'multiple-choice': values.text && values.answer && values.options?.every(opt => opt.text),
-        'short-answer': values.text && values.answer,
-        'essay': values.text,
-    };
+    let isReady = false;
+    if (values.type === 'multiple-choice') {
+        isReady = !!(values.text && values.answer && values.options?.every(opt => opt.text));
+    } else if (values.type === 'short-answer') {
+        isReady = !!(values.text && values.answer);
+    } else if (values.type === 'essay') {
+        isReady = !!(values.text && values.essayPrompts?.every(p => p.prompt));
+    }
 
-    if (!requiredFieldsForType[values.type]) {
+
+    if (!isReady) {
         toast({
             variant: "destructive",
             title: "Missing Information",
@@ -144,7 +174,7 @@ const QuestionForm = ({
               passage: values.passage,
               questionText: values.text,
               options: values.type === 'multiple-choice' ? values.options : undefined,
-              answer: values.type === 'essay' ? (values.answer || 'A good essay for this topic would discuss...') : values.answer,
+              answer: values.answer || "A good response would discuss...",
           };
           
           const result = await generateExplanation(input);
@@ -174,7 +204,7 @@ const QuestionForm = ({
     <Card>
       <CardHeader>
         <CardTitle>{question ? 'Edit Question' : 'Add New Question'}</CardTitle>
-        <CardDescription>Manage questions for the Writing test here.</CardDescription>
+        <CardDescription>Manage questions for the Writing test here. You can create multiple choice, short answer, and essay questions.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -212,9 +242,9 @@ const QuestionForm = ({
               name="text"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Question Text</FormLabel>
+                  <FormLabel>Question Text / Main Essay Topic</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="The company's CEO has implemented..." {...field} />
+                    <Textarea placeholder="e.g., What is the main idea of the passage? or Discuss the pros and cons of technology." {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -231,10 +261,13 @@ const QuestionForm = ({
                     <RadioGroup
                         onValueChange={(value) => {
                             field.onChange(value);
-                            form.setValue('answer', '');
-                            if (value !== 'multiple-choice') {
-                                form.setValue('options', defaultOptions);
-                            }
+                            form.reset({
+                                ...form.getValues(),
+                                type: value as any,
+                                answer: '',
+                                options: defaultOptions,
+                                essayPrompts: defaultEssayPrompts
+                            });
                         }}
                         value={field.value}
                         className="flex flex-wrap gap-4"
@@ -310,7 +343,40 @@ const QuestionForm = ({
             )}
 
              {questionType === 'essay' && (
-                <FormField
+                <div className="space-y-4 rounded-md border p-4">
+                  <Label>Essay Prompts</Label>
+                  <p className="text-sm text-muted-foreground">Define three different prompts for the main topic. The student will choose one to answer.</p>
+                  {fields.map((field, index) => (
+                    <div key={field.id} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <FormField
+                        control={form.control}
+                        name={`essayPrompts.${index}.type`}
+                        render={({ field }) => (
+                          <FormItem className="md:col-span-1">
+                            <FormLabel>Prompt {index + 1} Type</FormLabel>
+                            <FormControl>
+                              <Input placeholder={`e.g., For`} {...field} />
+                            </FormControl>
+                             <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`essayPrompts.${index}.prompt`}
+                        render={({ field }) => (
+                          <FormItem className="md:col-span-2">
+                            <FormLabel>Prompt {index + 1} Text</FormLabel>
+                            <FormControl>
+                              <Textarea placeholder={`e.g., Argue in favor of...`} {...field} />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  ))}
+                   <FormField
                     control={form.control}
                     name="answer"
                     render={({ field }) => (
@@ -323,6 +389,7 @@ const QuestionForm = ({
                         </FormItem>
                     )}
                 />
+                </div>
             )}
 
             <FormField
@@ -476,11 +543,14 @@ export default function ManageWritingQuestionsPage() {
   const handleSaveQuestion = async (data: QuestionFormValues, questionId?: string) => {
     await withLoading(async () => {
       const finalData: any = { ...data };
-      if (finalData.type !== 'multiple-choice') {
-          delete finalData.options;
+      if (data.type !== 'multiple-choice') {
+        delete finalData.options;
       }
-      if (finalData.type === 'essay') {
-          finalData.answer = data.answer || '';
+       if (data.type !== 'essay') {
+        delete finalData.essayPrompts;
+      }
+      if (data.type === 'essay') {
+        finalData.answer = data.answer || '';
       }
 
       try {
@@ -578,3 +648,5 @@ export default function ManageWritingQuestionsPage() {
     </div>
   );
 }
+
+    
