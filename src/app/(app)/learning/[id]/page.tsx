@@ -7,7 +7,7 @@ import { continueConversation } from '@/ai/flows/role-play-flow';
 import { RolePlayInput } from '@/ai/flows/types';
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, serverTimestamp } from 'firebase/firestore';
 
 import { Send, Timer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -107,6 +107,8 @@ export default function RolePlayingPage() {
     const [userInput, setUserInput] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
+    const [docId, setDocId] = useState<string | null>(null);
+
 
     const timerRef = useRef<NodeJS.Timeout | null>(null);
     const chatContainerRef = useRef<HTMLDivElement>(null);
@@ -129,49 +131,28 @@ export default function RolePlayingPage() {
         }
     }, [history]);
     
-    const finishConversation = useCallback(async () => {
-        if (isSending) return; // Prevent multiple submissions
+    const finishConversation = useCallback(() => {
         if (timerRef.current) clearInterval(timerRef.current);
-        if (!user || !scenario || history.length <= 1) { // 1 for the initial welcome message
+        if (!docId) { 
             router.push('/learning');
             return;
         }
+        router.push(`/learning/report/${docId}`);
+    }, [docId, router]);
 
-        setIsSending(true);
-
-        try {
-            const conversationData = {
-                userId: user.uid,
-                scenarioId: scenario.id,
-                scenarioTitle: scenario.title,
-                history,
-                date: serverTimestamp(),
-            };
-
-            const docRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), conversationData);
-            
-            router.push(`/learning/report/${docRef.id}`);
-
-        } catch (error) {
-            console.error("Error saving conversation:", error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "Failed to save your conversation. Please try again."
-            });
-            setIsSending(false);
-            router.push('/learning');
-        }
-    }, [user, scenario, history, router, toast, isSending]);
 
     useEffect(() => {
+        let isFinished = false;
         if (view !== 'chatting') return;
 
         timerRef.current = setInterval(() => {
             setTimeLeft(prevTime => {
                 if (prevTime <= 1) {
                     if(timerRef.current) clearInterval(timerRef.current);
-                    finishConversation();
+                    if (!isFinished) {
+                        finishConversation();
+                        isFinished = true;
+                    }
                     return 0;
                 }
                 return prevTime - 1;
@@ -181,38 +162,66 @@ export default function RolePlayingPage() {
         return () => {
             if (timerRef.current) clearInterval(timerRef.current);
         };
-    }, [view]);
+    }, [view, finishConversation]);
 
 
-    const handleStart = () => {
-        if (!scenario) return;
-        setHistory([{ role: 'model', content: scenario.welcomeMessage }]);
-        setView('chatting');
+    const handleStart = async () => {
+        if (!scenario || !user) return;
+        
+        const initialHistory: Message[] = [{ role: 'model', content: scenario.welcomeMessage }];
+        setHistory(initialHistory);
+        
+        try {
+            const conversationData = {
+                userId: user.uid,
+                scenarioId: scenario.id,
+                scenarioTitle: scenario.title,
+                history: initialHistory,
+                date: serverTimestamp(),
+            };
+            const newDocRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), conversationData);
+            setDocId(newDocRef.id);
+            setView('chatting');
+        } catch (error) {
+            console.error("Error starting conversation:", error);
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: "Failed to start the conversation. Please try again."
+            });
+        }
     };
 
     const handleSendMessage = async () => {
-        if (!userInput.trim() || isSending || !scenario) return;
+        if (!userInput.trim() || isSending || !scenario || !docId) return;
 
         const newUserMessage: Message = { role: 'user', content: userInput.trim() };
-        const newHistory = [...history, newUserMessage];
-        setHistory(newHistory);
+        const currentHistory = [...history, newUserMessage];
+        setHistory(currentHistory);
         setUserInput('');
         setIsSending(true);
 
         try {
             const input: RolePlayInput = {
                 scenarioPrompt: scenario.prompt,
-                history: newHistory.map(m => ({role: m.role as 'user' | 'model', content: m.content})),
+                history: currentHistory.map(m => ({role: m.role as 'user' | 'model', content: m.content})),
             };
             
             const result = await continueConversation(input);
 
+            let finalHistory = currentHistory;
             if (result.response) {
                 const aiMessage: Message = { role: 'model', content: result.response };
-                setHistory(prev => [...prev, aiMessage]);
+                finalHistory = [...currentHistory, aiMessage];
+                setHistory(finalHistory);
             } else {
                 throw new Error("AI did not provide a response.");
             }
+
+            // Update the document in Firestore
+            const docRef = doc(db, `users/${user.uid}/rolePlays`, docId);
+            await setDoc(docRef, { history: finalHistory }, { merge: true });
+
         } catch (error) {
             console.error(error);
             toast({
