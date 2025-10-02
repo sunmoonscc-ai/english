@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { BookOpen, PenSquare } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useRouter } from "next/navigation";
+import { useLoading } from "@/contexts/loading-context";
 
 interface TestCategory {
   id: string;
@@ -33,6 +35,18 @@ const testCategories: TestCategory[] = [
 ];
 
 export default function ManageQuestionsCategoryPage() {
+  const router = useRouter();
+  const { withLoading } = useLoading();
+
+  const handleCardClick = (href: string) => {
+    withLoading(async () => {
+      router.push(href);
+      // We add a small delay to ensure the loading screen is visible
+      // during the page transition.
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }, "Navigating...");
+  };
+
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
@@ -45,23 +59,23 @@ export default function ManageQuestionsCategoryPage() {
         {testCategories.map((category) => {
           const Icon = category.icon;
           return (
-            <Link href={category.href} key={category.id}>
-              <Card 
-                className="h-full overflow-hidden transition-shadow duration-300 flex flex-col hover:shadow-xl"
-              >
-                <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
-                  <Icon className="h-16 w-16 text-primary" />
-                </CardHeader>
-                <CardContent className="pt-6 flex-grow">
-                    <CardTitle className="text-xl">
-                      {category.title}
-                    </CardTitle>
-                    <CardDescription className="mt-2 text-muted-foreground">
-                      {category.description}
-                    </CardDescription>
-                </CardContent>
-              </Card>
-            </Link>
+            <Card
+              key={category.id}
+              className="h-full overflow-hidden transition-shadow duration-300 flex flex-col hover:shadow-xl cursor-pointer"
+              onClick={() => handleCardClick(category.href)}
+            >
+              <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
+                <Icon className="h-16 w-16 text-primary" />
+              </CardHeader>
+              <CardContent className="pt-6 flex-grow">
+                <CardTitle className="text-xl">
+                  {category.title}
+                </CardTitle>
+                <CardDescription className="mt-2 text-muted-foreground">
+                  {category.description}
+                </CardDescription>
+              </CardContent>
+            </Card>
           );
         })}
       </div>
