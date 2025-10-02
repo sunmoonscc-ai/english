@@ -291,12 +291,13 @@ export default function WritingLevelTestPage() {
             },
         }, { merge: true });
         
+        await reloadUser();
         router.push(`/level-test/writing/report`);
 
     } catch (error) {
        console.error("Writing test submission failed:", error);
     }
-  }, [user, router]);
+  }, [user, router, reloadUser]);
   
   if (loading || !user || !isReady) {
     return null;
