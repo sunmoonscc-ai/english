@@ -106,11 +106,12 @@ export const GenerateWritingAssessmentInputSchema = z.object({
 export type GenerateWritingAssessmentInput = z.infer<typeof GenerateWritingAssessmentInputSchema>;
 
 const AssessmentScoresSchema = z.object({
-  grammar: z.number().describe("Score for grammar (1-5)."),
-  vocabulary: z.number().describe("Score for vocabulary (1-5)."),
-  clarity: z.number().describe("Score for clarity and readability (1-5)."),
-  coherence: z.number().describe("Score for coherence and structure (1-5)."),
+  grammar: z.number().min(1).max(5).describe("Score for grammar (1-5)."),
+  vocabulary: z.number().min(1).max(5).describe("Score for vocabulary (1-5)."),
+  clarity: z.number().min(1).max(5).describe("Score for clarity and readability (1-5)."),
+  coherence: z.number().min(1).max(5).describe("Score for coherence and structure (1-5)."),
 });
+export type AssessmentScores = z.infer<typeof AssessmentScoresSchema>;
 
 const AssessmentItemSchema = z.object({
   feedback: z.string().describe("Specific feedback for the student's answer to this question."),
@@ -118,7 +119,7 @@ const AssessmentItemSchema = z.object({
 });
 
 export const WritingAssessmentOutputSchema = z.object({
-  overallScore: z.number().describe("The overall weighted average score for the entire test (1-5)."),
+  overallScore: z.number().min(1).max(5).describe("The overall weighted average score for the entire test (1-5)."),
   overallFeedback: z.string().describe("Overall feedback summarizing the student's performance, strengths, and areas for improvement."),
   assessments: z.array(AssessmentItemSchema).describe("An array of detailed assessments for each question answered."),
 });

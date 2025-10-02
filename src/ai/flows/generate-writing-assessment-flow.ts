@@ -13,9 +13,7 @@ import {
   GenerateWritingAssessmentInputSchema,
   WritingAssessmentOutput,
   WritingAssessmentOutputSchema,
-  QuestionWithAnswer
 } from "@/ai/flows/types";
-import { z } from 'zod';
 
 export async function generateWritingAssessment(
   input: GenerateWritingAssessmentInput
@@ -25,6 +23,8 @@ export async function generateWritingAssessment(
 
 const assessmentPrompt = ai.definePrompt({
   name: 'writingAssessmentPrompt',
+  input: { schema: GenerateWritingAssessmentInputSchema },
+  output: { schema: WritingAssessmentOutputSchema },
   prompt: `You are an expert English teacher, specialized in assessing written tests for language learners.
 Your task is to provide a detailed, fair, and encouraging assessment for a series of answers provided by a student.
 
@@ -48,12 +48,13 @@ For each question, please provide:
 2.  **Feedback**: Provide specific, constructive feedback on the student's answer. Point out strengths and weaknesses. If there are errors, explain them and suggest corrections. Keep the tone helpful.
 
 After assessing each question individually, provide:
-1.  **Overall Score**: Calculate a weighted average of all individual scores to give a final score out of 5.
+1.  **Overall Score**: Calculate a weighted average of all individual scores to give a final score out of 5. Round to one decimal place.
 2.  **Overall Feedback**: Write a summary paragraph. Start by highlighting the student's strengths. Then, gently point out the main areas for improvement based on the patterns you observed across all answers. End with an encouraging closing remark.
 
 Your entire response MUST be in the JSON format defined by the output schema.
 `,
 });
+
 
 const generateWritingAssessmentFlow = ai.defineFlow(
   {
@@ -69,13 +70,17 @@ const generateWritingAssessmentFlow = ai.defineFlow(
         userAnswer: q.userAnswer || "",
       }))
     };
-
+    
     const { output } = await ai.generate({
+        model: 'google/gemini-1.5-pro-latest',
         prompt: assessmentPrompt.prompt,
         input: promptInput,
         output: {
             schema: WritingAssessmentOutputSchema,
         },
+        config: {
+          temperature: 0.3,
+        }
     });
     
     if (!output) {

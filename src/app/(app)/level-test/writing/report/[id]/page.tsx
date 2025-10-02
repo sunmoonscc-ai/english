@@ -15,12 +15,25 @@ import {
   CardFooter,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send } from 'lucide-react';
+import { Loader2, ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send, FileText, Star } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import { useLoading } from '@/contexts/loading-context';
+import { generateWritingAssessment } from '@/ai/flows/generate-writing-assessment-flow';
+import type { QuestionWithAnswer, WritingAssessmentOutput, AssessmentScores } from '@/ai/flows/types';
+import { Progress } from '@/components/ui/progress';
+
+const ScoreBar = ({ score, label }: { score: number, label: string }) => (
+    <div className="w-full">
+        <div className="flex justify-between items-center mb-1">
+            <span className="text-sm font-medium text-muted-foreground">{label}</span>
+            <span className="text-sm font-bold">{score} / 5</span>
+        </div>
+        <Progress value={score * 20} className="h-2" />
+    </div>
+);
 
 export default function WritingReportPage() {
   const router = useRouter();
@@ -32,6 +45,7 @@ export default function WritingReportPage() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isRequesting, setIsRequesting] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
 
 
@@ -52,15 +66,37 @@ export default function WritingReportPage() {
           return;
         }
         
-        const submissionData = submissionDoc.data();
+        let submissionData = submissionDoc.data();
+
+        if (!submissionData.assessment) {
+            setIsGenerating(true);
+            const questionsWithAnswers: QuestionWithAnswer[] = submissionData.questions.map((q: any) => ({
+                ...q,
+                userAnswer: submissionData.answers[q.id] || "",
+            }));
+
+            const assessmentResult = await generateWritingAssessment({ questions: questionsWithAnswers });
+            
+            await updateDoc(submissionDocRef, { assessment: assessmentResult });
+            const userDocRef = doc(db, "users", targetUserId);
+            await updateDoc(userDocRef, { writingScore: assessmentResult.overallScore });
+            
+            submissionData = { ...submissionData, assessment: assessmentResult };
+            if (targetUserId === user?.uid) {
+                await reloadUser();
+            }
+            setIsGenerating(false);
+        }
+
         setSubmission(submissionData);
 
       } catch (err) {
         console.error('Error fetching or generating report:', err);
-        setError('Failed to load the report.');
+        setError('Failed to load or generate the report.');
+        setIsGenerating(false);
       }
     });
-  }, [reportId, targetUserId, withLoading]);
+  }, [reportId, targetUserId, withLoading, user?.uid, reloadUser]);
 
   useEffect(() => {
     if (loading) return;
@@ -158,6 +194,8 @@ export default function WritingReportPage() {
   if (!submission) {
     return null;
   }
+  
+  const assessment: WritingAssessmentOutput | null = submission.assessment;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -177,53 +215,102 @@ export default function WritingReportPage() {
       <div className="space-y-6" ref={reportRef}>
         <Card className="print:shadow-none print:border-none">
           <CardHeader className="text-center">
-            <BrainCircuit className="mx-auto h-16 w-16 text-primary" />
-            <CardTitle className="text-3xl">Test Submitted</CardTitle>
+            {assessment ? <BrainCircuit className="mx-auto h-16 w-16 text-primary" /> : <FileText className="mx-auto h-16 w-16 text-muted-foreground" />}
+            <CardTitle className="text-3xl">{assessment ? 'Assessment Complete' : 'Test Submitted'}</CardTitle>
           </CardHeader>
           <CardContent className="text-center space-y-2">
-             <p className="text-muted-foreground">Your Estimated Level</p>
-             <p className="text-5xl font-bold text-primary">(Unknown)</p>
-             <p className="text-xs text-muted-foreground pt-2">AI assessment will be available soon.</p>
+             <p className="text-muted-foreground">Overall Score</p>
+             {assessment ? (
+                <p className="text-5xl font-bold text-primary">{assessment.overallScore.toFixed(1)}</p>
+             ) : (
+                <p className="text-5xl font-bold text-primary">(Unknown)</p>
+             )}
+             
+             {isGenerating && (
+                <div className='flex items-center justify-center gap-2 pt-2'>
+                    <Loader2 className="h-4 w-4 animate-spin"/>
+                    <p className="text-sm text-muted-foreground">AI assessment is in progress...</p>
+                </div>
+             )}
+             {!assessment && !isGenerating && (
+                 <p className="text-xs text-muted-foreground pt-2">AI assessment will be available soon.</p>
+             )}
           </CardContent>
           <CardFooter className="flex-col gap-4">
             {renderRetakeFooter()}
           </CardFooter>
         </Card>
 
-        <Card className="print:shadow-none print:border-none">
-            <CardHeader>
-                <CardTitle>Detailed Review</CardTitle>
-                <CardDescription>Here is a copy of your submission.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-8">
-                {submission.questions.map((question: any, index: number) => {
-                    const userAnswer = submission.answers[question.id] || "";
-                    const selectedPromptType = submission.selectedEssayPrompts?.[question.id];
-                    const selectedPrompt = question.essayPrompts?.find((p: any) => p.type === selectedPromptType);
+        {assessment && (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>Overall Feedback</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="leading-relaxed">{assessment.overallFeedback}</p>
+              </CardContent>
+            </Card>
 
-                    return (
-                        <div key={index}>
-                            <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
-                            
-                            {question.type === 'essay' && selectedPrompt && (
-                                <div className="mb-4 p-3 border rounded-md bg-blue-50 border-blue-200">
-                                    <p className="text-sm font-semibold text-blue-800">Topic: {selectedPrompt.type}</p>
-                                    <p className="text-sm text-blue-700">{selectedPrompt.prompt}</p>
-                                </div>
-                            )}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Detailed Review</CardTitle>
+                    <CardDescription>Here is a question-by-question breakdown of your submission and the AI's feedback.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-8">
+                    {submission.questions.map((question: any, index: number) => {
+                        const userAnswer = submission.answers[question.id] || "";
+                        const selectedPromptType = submission.selectedEssayPrompts?.[question.id];
+                        const selectedPrompt = question.essayPrompts?.find((p: any) => p.type === selectedPromptType);
+                        const itemAssessment = assessment.assessments[index];
 
-                            <div className="space-y-2">
-                                <h4 className="font-semibold text-muted-foreground">Your Answer</h4>
-                                <div className="p-4 border rounded-md bg-muted/50 min-h-[100px] whitespace-pre-wrap">
-                                    {userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
+                        return (
+                            <div key={index}>
+                                <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
+                                
+                                {question.type === 'essay' && selectedPrompt && (
+                                    <div className="mb-4 p-3 border rounded-md bg-blue-50 border-blue-200">
+                                        <p className="text-sm font-semibold text-blue-800">Topic: {selectedPrompt.type}</p>
+                                        <p className="text-sm text-blue-700">{selectedPrompt.prompt}</p>
+                                    </div>
+                                )}
+
+                                <div className="space-y-2 mb-4">
+                                    <h4 className="font-semibold text-muted-foreground">Your Answer</h4>
+                                    <div className="p-4 border rounded-md bg-muted/50 min-h-[100px] whitespace-pre-wrap">
+                                        {userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
+                                    </div>
                                 </div>
+
+                                {itemAssessment && (
+                                  <div className="space-y-4">
+                                      <h4 className="font-semibold text-muted-foreground">AI Assessment</h4>
+                                      <div className="p-4 border rounded-md space-y-4">
+                                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                              <ScoreBar score={itemAssessment.scores.grammar} label="Grammar" />
+                                              <ScoreBar score={itemAssessment.scores.vocabulary} label="Vocabulary" />
+                                              <ScoreBar score={itemAssessment.scores.clarity} label="Clarity" />
+                                              <ScoreBar score={itemAssessment.scores.coherence} label="Coherence" />
+                                          </div>
+                                          <Separator />
+                                           <div>
+                                              <div className="flex items-center gap-2 mb-2">
+                                                <Star className="h-5 w-5 text-yellow-500 fill-yellow-400" />
+                                                <p className="font-bold">Feedback</p>
+                                              </div>
+                                              <p className="text-sm leading-relaxed">{itemAssessment.feedback}</p>
+                                           </div>
+                                      </div>
+                                  </div>
+                                )}
+                                {index < submission.questions.length - 1 && <Separator className="my-8"/>}
                             </div>
-                            {index < submission.questions.length - 1 && <Separator className="my-8"/>}
-                        </div>
-                    );
-                })}
-            </CardContent>
-        </Card>
+                        );
+                    })}
+                </CardContent>
+            </Card>
+          </>
+        )}
       </div>
     </div>
   );

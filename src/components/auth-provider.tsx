@@ -4,7 +4,7 @@
 import React, { createContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { User as FirebaseUser, onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, Timestamp, collection, query, limit, getDocs } from "firebase/firestore";
+import { doc, getDoc, Timestamp, collection, query, limit, getDocs, orderBy } from "firebase/firestore";
 
 export interface RetakeRequest {
   status: 'none' | 'pending' | 'approved' | 'declined';
@@ -24,7 +24,7 @@ export interface User extends FirebaseUser {
     reading?: RetakeRequest;
     writing?: RetakeRequest;
   };
-  hasCompletedWritingTest?: boolean;
+  writingScore?: number;
 }
 
 interface AuthContextType {
@@ -50,13 +50,18 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
                 level: data.level,
                 levelTest: data.levelTest,
                 retakeRequests: data.retakeRequests,
-                hasCompletedWritingTest: data.hasCompletedWritingTest || false,
+                writingScore: data.writingScore,
             };
         } else {
              // Check for writing test submissions if not in user doc
-            const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), limit(1));
+            const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), orderBy('date', 'desc'), limit(1));
             const writingTestsSnapshot = await getDocs(writingTestsQuery);
-            fullUser.hasCompletedWritingTest = !writingTestsSnapshot.empty;
+             if (!writingTestsSnapshot.empty) {
+                const latestSubmission = writingTestsSnapshot.docs[0].data();
+                if(latestSubmission.assessment) {
+                    fullUser.writingScore = latestSubmission.assessment.overallScore;
+                }
+             }
         }
 
     } catch (error) {
