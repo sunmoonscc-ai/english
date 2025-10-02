@@ -47,6 +47,7 @@ const formatDate = (date: any) => {
 const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
     const { withLoading } = useLoading();
 
     const fetchStudents = useCallback(async () => {
@@ -62,6 +63,33 @@ const TeacherView = () => {
         });
         setIsLoading(false);
     }, [withLoading]);
+
+    const fetchStudentHistory = useCallback(async (studentId: string) => {
+        if (studentHistories[studentId]) return; // Already fetched
+
+        let fullHistory: any[] = [];
+        try {
+            const userDoc = await getDoc(doc(db, "users", studentId));
+            if (userDoc.exists() && userDoc.data().levelTest) {
+                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
+            }
+
+            const writingTestsSnapshot = await getDocs(collection(db, `users/${studentId}/writingTests`));
+            writingTestsSnapshot.forEach(doc => {
+                fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
+            });
+
+            fullHistory.sort((a, b) => {
+                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                return dateB - dateA;
+            });
+            
+            setStudentHistories(prev => ({...prev, [studentId]: fullHistory}));
+        } catch (error) {
+            console.error(`Error fetching history for student ${studentId}:`, error);
+        }
+    }, [studentHistories]);
 
     useEffect(() => {
         fetchStudents();
@@ -81,7 +109,7 @@ const TeacherView = () => {
           </CardHeader>
           <CardContent>
              {students.length > 0 ? (
-                <Accordion type="single" collapsible className="w-full">
+                <Accordion type="single" collapsible className="w-full" onValueChange={fetchStudentHistory}>
                     {students.map((student) => (
                         <AccordionItem value={student.id} key={student.id}>
                             <AccordionTrigger>
@@ -93,26 +121,54 @@ const TeacherView = () => {
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
-                                <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
-                                    {student.levelTest?.date ? (
-                                         <li className="p-4 rounded-lg border bg-background">
-                                            <div className="flex justify-between items-center">
-                                                <div>
-                                                    <p className="font-semibold">Level Test</p>
-                                                    <p className="text-sm text-muted-foreground">{formatDate(student.levelTest.date)}</p>
-                                                     <p className="mt-1">Result: <span className="font-bold text-primary">{student.level}</span></p>
-                                                </div>
-                                                <Button asChild variant="outline" size="sm">
-                                                    <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
-                                                </Button>
-                                            </div>
-                                        </li>
+                                {studentHistories[student.id] ? (
+                                    studentHistories[student.id].length > 0 ? (
+                                    <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
+                                        {studentHistories[student.id].map((item, index) => {
+                                            if (item.type === 'levelTest') {
+                                                return (
+                                                    <li key={`level-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
+                                                        <div className="flex justify-between items-center">
+                                                            <div>
+                                                                <p className="font-semibold">Level Test - Reading</p>
+                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
+                                                            </div>
+                                                            <Button asChild variant="outline" size="sm">
+                                                                <Link href={`/level-test/reading?studentId=${student.id}`}>View Report</Link>
+                                                            </Button>
+                                                        </div>
+                                                    </li>
+                                                )
+                                            }
+                                            if (item.type === 'writingTest') {
+                                                return (
+                                                    <li key={`writing-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
+                                                        <div className="flex justify-between items-center">
+                                                            <div>
+                                                                <p className="font-semibold">Writing Test</p>
+                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                                <p className="mt-1">Submitted</p>
+                                                            </div>
+                                                            {/* Update link when writing report page is ready */}
+                                                            {/* <Button asChild variant="outline" size="sm">
+                                                                <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`}>View Report</Link>
+                                                            </Button> */}
+                                                        </div>
+                                                    </li>
+                                                )
+                                            }
+                                            return null;
+                                        })}
+                                    </ul>
                                     ) : (
-                                       <li className="p-4 rounded-lg border bg-background">
+                                        <div className="p-4 rounded-lg border bg-background">
                                             <p className="text-muted-foreground">No activities recorded yet.</p>
-                                        </li>
-                                    )}
-                                </ul>
+                                        </div>
+                                    )
+                                ) : (
+                                    <div className="flex justify-center py-4"><Loader2 className="h-6 w-6 animate-spin" /></div>
+                                )}
                             </AccordionContent>
                         </AccordionItem>
                     ))}
@@ -141,6 +197,12 @@ const StudentView = ({ user }: { user: User }) => {
                 if (userDoc.exists() && userDoc.data().levelTest) {
                     fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
                 }
+
+                const writingTestsSnapshot = await getDocs(collection(db, `users/${user.uid}/writingTests`));
+                writingTestsSnapshot.forEach(doc => {
+                    fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
+                });
+
 
                 fullHistory.sort((a, b) => {
                     const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
@@ -182,13 +244,31 @@ const StudentView = ({ user }: { user: User }) => {
                                     <li key={`level-test-${index}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
-                                                <p className="font-semibold">Level Test</p>
+                                                <p className="font-semibold">Level Test - Reading</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-2">Completed with level: <span className="font-bold text-primary">{item.level}</span></p>
+                                                <p className="mt-2">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
                                             <Button asChild variant="outline" size="sm">
                                                 <Link href="/level-test/reading">View Report</Link>
                                             </Button>
+                                        </div>
+                                    </li>
+                                );
+                            }
+
+                             if (item.type === 'writingTest') {
+                                return (
+                                    <li key={`writing-test-${item.id}`} className="p-4 rounded-lg border">
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <p className="font-semibold">Writing Test</p>
+                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                <p className="mt-2">Submitted</p>
+                                            </div>
+                                            {/* Report view for writing test is not implemented yet */}
+                                            {/* <Button asChild variant="outline" size="sm">
+                                                <Link href={`/level-test/writing/report/${item.id}`}>View Submission</Link>
+                                            </Button> */}
                                         </div>
                                     </li>
                                 );
