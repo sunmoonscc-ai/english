@@ -79,6 +79,12 @@ const TeacherView = () => {
                 fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
             });
 
+            const rolePlaysSnapshot = await getDocs(collection(db, `users/${studentId}/rolePlays`));
+            rolePlaysSnapshot.forEach(doc => {
+                fullHistory.push({ id: doc.id, type: 'rolePlay', ...doc.data() });
+            });
+
+
             fullHistory.sort((a, b) => {
                 const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
                 const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
@@ -143,17 +149,30 @@ const TeacherView = () => {
                                             }
                                             if (item.type === 'writingTest') {
                                                 return (
-                                                    <li key={`writing-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
+                                                    <li key={`writing-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
                                                         <div className="flex justify-between items-center">
                                                             <div>
                                                                 <p className="font-semibold">Writing Test</p>
                                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
-                                                            {/* Update link when writing report page is ready */}
-                                                            {/* <Button asChild variant="outline" size="sm">
+                                                            <Button asChild variant="outline" size="sm">
                                                                 <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`}>View Report</Link>
-                                                            </Button> */}
+                                                            </Button>
+                                                        </div>
+                                                    )
+                                            }
+                                            if (item.type === 'rolePlay') {
+                                                return (
+                                                    <li key={`roleplay-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
+                                                        <div className="flex justify-between items-center">
+                                                             <div>
+                                                                <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
+                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                            </div>
+                                                            <Button asChild variant="outline" size="sm">
+                                                                <Link href={`/learning/report/${item.id}?studentId=${student.id}`}>View Report</Link>
+                                                            </Button>
                                                         </div>
                                                     </li>
                                                 )
@@ -201,6 +220,11 @@ const StudentView = ({ user }: { user: User }) => {
                 const writingTestsSnapshot = await getDocs(collection(db, `users/${user.uid}/writingTests`));
                 writingTestsSnapshot.forEach(doc => {
                     fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
+                });
+
+                const rolePlaysSnapshot = await getDocs(collection(db, `users/${user.uid}/rolePlays`));
+                rolePlaysSnapshot.forEach(doc => {
+                    fullHistory.push({ id: doc.id, type: 'rolePlay', ...doc.data() });
                 });
 
 
@@ -265,15 +289,30 @@ const StudentView = ({ user }: { user: User }) => {
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
                                                 <p className="mt-2">Submitted</p>
                                             </div>
-                                            {/* Report view for writing test is not implemented yet */}
-                                            {/* <Button asChild variant="outline" size="sm">
-                                                <Link href={`/level-test/writing/report/${item.id}`}>View Submission</Link>
-                                            </Button> */}
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href={`/level-test/writing/report/${item.id}`}>View Report</Link>
+                                            </Button>
                                         </div>
                                     </li>
                                 );
                             }
                             
+                            if (item.type === 'rolePlay') {
+                                return (
+                                    <li key={`roleplay-${item.id}`} className="p-4 rounded-lg border">
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
+                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                            </div>
+                                            <Button asChild variant="outline" size="sm">
+                                                <Link href={`/learning/report/${item.id}`}>View Report</Link>
+                                            </Button>
+                                        </div>
+                                    </li>
+                                );
+                            }
+
                             return null;
                         })}
                     </ul>

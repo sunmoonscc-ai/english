@@ -5,13 +5,13 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, addDoc } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle, Timer } from "lucide-react";
+import { Loader2, Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
@@ -33,7 +33,7 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{timeLimit}</span> seconds to complete it.
+                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{Math.floor(timeLimit / 60)}</span> minutes to complete it.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
@@ -49,7 +49,7 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
 
 const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   questions: Question[];
-  onTestComplete: (result: { answers: Record<string, string>; }) => void;
+  onTestComplete: (result: { answers: Record<string, string>; questions: Question[] }) => void;
   timeLimit: number;
 }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -73,13 +73,14 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
 
     const testResultData = {
         answers,
-        date: new Date(),
+        questions,
+        date: Timestamp.now(),
     };
     
     onTestComplete(testResultData);
     setIsSubmitting(false);
 
-  }, [isSubmitting, answers, onTestComplete, toast]);
+  }, [isSubmitting, answers, onTestComplete, toast, questions]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -240,7 +241,7 @@ export default function WritingLevelTestPage() {
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<View>(View.Loading);
-  const { withLoading } = useLoading();
+  const { withLoading, showLoading, hideLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
 
@@ -248,6 +249,7 @@ export default function WritingLevelTestPage() {
     if (loading || !user) return;
 
     const fetchAndDetermineView = async () => {
+        showLoading();
         try {
             const q = query(collection(db, questionsCollection), orderBy("order"));
             const querySnapshot = await getDocs(q);
@@ -263,25 +265,27 @@ export default function WritingLevelTestPage() {
 
         } catch (error) {
             setView(View.NoQuestions);
+        } finally {
+            hideLoading();
         }
     };
     
-    withLoading(fetchAndDetermineView);
+    fetchAndDetermineView();
 
-  }, [user, loading, withLoading]);
+  }, [user, loading, showLoading, hideLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
     await withLoading(async () => {
        try {
-            await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
+            const docRef = await addDoc(collection(db, `users/${user.uid}/writingTests`), testResultData);
             await reloadUser();
-            setView(View.Finished);
+            router.push(`/level-test/writing/report/${docRef.id}`);
        } catch (error) {
            console.error("Writing test submission failed:", error);
        }
     });
-  }, [user, reloadUser, withLoading]);
+  }, [user, reloadUser, withLoading, router]);
 
   if (view === View.Loading || !user) {
     return (
@@ -329,21 +333,6 @@ export default function WritingLevelTestPage() {
             />
         )}
 
-        {view === View.Finished && (
-            <Card className="text-center">
-                <CardHeader>
-                    <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
-                    <CardTitle>Test Submitted!</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <p>Your writing test has been submitted successfully.</p>
-                    <p className="text-muted-foreground">Your teacher will review it soon.</p>
-                </CardContent>
-                 <CardFooter className="justify-center">
-                    <Button onClick={() => router.push('/learning-history')}>View History</Button>
-                 </CardFooter>
-            </Card>
-        )}
       </div>
     </div>
   );

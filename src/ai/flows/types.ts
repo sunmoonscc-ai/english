@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import type { Question } from '@/app/(app)/level-test/reading/page';
 
 // For generate-explanation-flow.ts
 const OptionSchema = z.object({
@@ -80,3 +81,32 @@ export const RolePlayOutputSchema = z.object({
 });
 
 export type RolePlayOutput = z.infer<typeof RolePlayOutputSchema>;
+
+
+// For generate-writing-assessment-flow.ts
+export type QuestionWithAnswer = Question & { userAnswer: string };
+
+export const GenerateWritingAssessmentInputSchema = z.object({
+  questions: z.array(z.any()).describe("An array of questions, each with the student's answer."),
+});
+export type GenerateWritingAssessmentInput = z.infer<typeof GenerateWritingAssessmentInputSchema>;
+
+const AssessmentScoresSchema = z.object({
+  grammar: z.number().describe("Score for grammar (1-5)."),
+  vocabulary: z.number().describe("Score for vocabulary (1-5)."),
+  clarity: z.number().describe("Score for clarity and readability (1-5)."),
+  coherence: z.number().describe("Score for coherence and structure (1-5)."),
+});
+
+const AssessmentItemSchema = z.object({
+  question: z.any().describe("The original question object."),
+  feedback: z.string().describe("Specific feedback for the student's answer to this question."),
+  scores: AssessmentScoresSchema,
+});
+
+export const WritingAssessmentOutputSchema = z.object({
+  overallScore: z.number().describe("The overall weighted average score for the entire test (1-5)."),
+  overallFeedback: z.string().describe("Overall feedback summarizing the student's performance, strengths, and areas for improvement."),
+  assessments: z.array(AssessmentItemSchema).describe("An array of detailed assessments for each question answered."),
+});
+export type WritingAssessmentOutput = z.infer<typeof WritingAssessmentOutputSchema>;
