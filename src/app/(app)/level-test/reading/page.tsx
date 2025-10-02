@@ -143,7 +143,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
@@ -516,6 +516,7 @@ export default function ReadingLevelTestPage() {
   const [targetUser, setTargetUser] = useState<User | null>(null);
   
   const studentId = searchParams.get('studentId');
+  const from = searchParams.get('from');
   const questionsCollection = "levelTestQuestions";
 
   useEffect(() => {
@@ -560,10 +561,14 @@ export default function ReadingLevelTestPage() {
             if (userForView.levelTest && !readingRetakeApproved) {
                 setView('results');
             } else {
-                 const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
-                if (user.job === 'teacher' && !isAdmin) {
-                     setView('no_questions');
-                } else {
+                const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
+                const isTeacherOnly = user.job === 'teacher' && !isAdmin;
+
+                if (studentId) { // If admin/teacher is viewing a student report, always show results.
+                    setView('results');
+                } else if (isTeacherOnly) { // Teachers cannot take tests.
+                    setView('no_questions');
+                } else { // Student or Admin taking test.
                     setView('intro');
                 }
             }
@@ -579,8 +584,7 @@ export default function ReadingLevelTestPage() {
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
     try {
-        const userDocRef = doc(db, "users", user.uid);
-        await setDoc(userDocRef, {
+        await setDoc(doc(db, "users", user.uid), {
             level: testResultData.level,
             levelTest: testResultData,
             'retakeRequests.reading': {
@@ -597,8 +601,7 @@ export default function ReadingLevelTestPage() {
 
   const handleRetakeRequest = useCallback(async () => {
       if (!user?.uid) return;
-      const userDocRef = doc(db, "users", user.uid);
-      await setDoc(userDocRef, {
+      await setDoc(doc(db, "users", user.uid), {
         'retakeRequests.reading': {
           status: 'pending',
           date: Timestamp.now(),
@@ -607,7 +610,7 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
   
-  if (loading || !user) {
+  if (loading || !user || !targetUser) {
     return null;
   }
   
@@ -627,9 +630,9 @@ export default function ReadingLevelTestPage() {
                             Manage Questions
                         </Button>
                      )}
-                     {!((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) && (
-                        <Button className="mt-4" onClick={() => router.push('/level-test')}>Back to Tests</Button>
-                     )}
+                     {!(user.job === 'teacher' || user.email === 'admin@gmail.com') || studentId ? (
+                        <Button className="mt-4" onClick={() => router.push(from === 'history' ? '/learning-history' : '/level-test')}>Back</Button>
+                     ) : null}
                 </CardContent>
             </Card>
         )}
@@ -651,7 +654,7 @@ export default function ReadingLevelTestPage() {
             />
         )}
 
-        {view === 'results' && targetUser && (
+        {view === 'results' && (
             <TestResultViewer 
                 user={targetUser} 
                 questions={questions} 
@@ -664,3 +667,5 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
+
+    
