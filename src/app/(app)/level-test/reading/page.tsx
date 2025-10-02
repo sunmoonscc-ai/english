@@ -148,6 +148,10 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   };
 
   const currentQuestion = questions[currentQuestionIndex];
+
+  if (!currentQuestion) {
+    return null;
+  }
   
   const timeProgress = (timeLeft / timeLimit) * 100;
   const getTimeProgressColor = () => {
@@ -638,7 +642,7 @@ export default function ReadingLevelTestPage() {
             />
         )}
 
-        {view === 'testing' && !studentId &&(
+        {view === 'testing' && !studentId && (
             <TestTaker 
                 questions={questions} 
                 onTestComplete={handleTestComplete} 
@@ -660,5 +664,3 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
-
-    
