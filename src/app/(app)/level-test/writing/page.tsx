@@ -282,19 +282,21 @@ export default function WritingLevelTestPage() {
         await setDoc(userDocRef, {
             writingTest: finalResult,
             writingScore: assessmentResult.overallScore,
-            'retakeRequests.writing': {
-                status: 'none',
-                date: Timestamp.now()
+            retakeRequests: {
+                ...(user.retakeRequests || {}),
+                writing: {
+                    status: 'none',
+                    date: Timestamp.now()
+                }
             },
         }, { merge: true });
         
-        await reloadUser();
         router.push(`/level-test/writing/report`);
 
     } catch (error) {
        console.error("Writing test submission failed:", error);
     }
-  }, [user, router, reloadUser]);
+  }, [user, router]);
   
   if (loading || !user || !isReady) {
     return null;
@@ -343,5 +345,3 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
-
-    
