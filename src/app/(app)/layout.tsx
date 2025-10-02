@@ -36,7 +36,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [user, loading, router]);
   
   useEffect(() => {
-    // This should only run on the client to avoid hydration errors.
     const now = new Date();
     setVersion(format(now, "yyyyMMdd_HHmm"));
   }, []);
@@ -52,7 +51,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 
   const navItems = [
-    // Common items for authenticated users
     { href: "/dashboard", icon: Home, label: "Dashboard" },
     { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
     { href: "/learning", icon: BookOpen, label: "Learning" },
@@ -60,7 +58,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   ];
 
   const adminNavItems = [
-    // Admin-only items
     { href: "/manage-learning", icon: BookOpen, label: "Manage Learning", separator: true },
     { href: "/level-test/manage", icon: Edit, label: "Manage Questions" },
     { href: "/users", icon: Users, label: "Users" },

@@ -1,9 +1,8 @@
 
 "use client";
 
-import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { BookOpen, PenSquare } from "lucide-react";
+import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -15,22 +14,57 @@ interface TestCategory {
   description: string;
   icon: LucideIcon;
   href: string;
+  disabled: boolean;
 }
 
 const testCategories: TestCategory[] = [
   {
     id: "reading",
-    title: "Reading Test",
+    title: "Reading",
     description: "Manage questions for the reading comprehension test.",
     icon: BookOpen,
     href: "/level-test/manage/reading",
+    disabled: false,
   },
   {
     id: "writing",
-    title: "Writing Test",
+    title: "Writing",
     description: "Manage questions for the writing evaluation test.",
     icon: PenSquare,
-    href: "/level-test/manage/writing",
+    href: "/level-test/manage/reading", // Pointing to the unified manager
+    disabled: false,
+  },
+    {
+    id: "speaking",
+    title: "Speaking",
+    description: "Test your fluency, pronunciation, and spoken interaction.",
+    icon: Mic,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "listening",
+    title: "Listening",
+    description: "Check your comprehension of spoken English.",
+    icon: Headphones,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "vocabulary",
+    title: "Vocabulary",
+    description: "Measure the range and accuracy of your vocabulary.",
+    icon: SpellCheck,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "grammar",
+    title: "Grammar",
+    description: "Evaluate your knowledge of English grammatical structures.",
+    icon: Brain,
+    href: "#",
+    disabled: true,
   },
 ];
 
@@ -41,9 +75,6 @@ export default function ManageQuestionsCategoryPage() {
   const handleCardClick = (href: string) => {
     withLoading(async () => {
       router.push(href);
-      // We add a small delay to ensure the loading screen is visible
-      // during the page transition.
-      await new Promise(resolve => setTimeout(resolve, 100));
     });
   };
 
@@ -52,20 +83,26 @@ export default function ManageQuestionsCategoryPage() {
       <div className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight">Manage Questions</h1>
         <p className="text-muted-foreground">
-          Select a test category to add, edit, or delete questions.
+          Select a test category to add, edit, or delete questions. More tests are coming soon.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
         {testCategories.map((category) => {
           const Icon = category.icon;
+           const isClickable = !category.disabled;
           return (
             <Card
               key={category.id}
-              className="h-full overflow-hidden transition-shadow duration-300 flex flex-col hover:shadow-xl cursor-pointer"
-              onClick={() => handleCardClick(category.href)}
+              className={cn(
+                "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
+                !isClickable
+                  ? "bg-muted/50 cursor-not-allowed"
+                  : "hover:shadow-xl cursor-pointer"
+              )}
+              onClick={isClickable ? () => handleCardClick(category.href) : undefined}
             >
               <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
-                <Icon className="h-16 w-16 text-primary" />
+                 <Icon className={cn("h-16 w-16", !isClickable ? "text-muted-foreground" : "text-primary")} />
               </CardHeader>
               <CardContent className="pt-6 flex-grow">
                 <CardTitle className="text-xl">

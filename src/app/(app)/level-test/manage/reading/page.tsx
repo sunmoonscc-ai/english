@@ -43,29 +43,38 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { Question } from '../../../level-test/reading/page';
-import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
+import { generateExplanation, GenerateExplanationInput } from '@/ai/flows/generate-explanation-flow';
 import { useLoading } from '@/contexts/loading-context';
 
 const questionFormSchema = z.object({
   passage: z.string().optional(),
   text: z.string().min(1, 'Question text is required.'),
-  type: z.enum(['multiple-choice', 'short-answer']),
+  type: z.enum(['multiple-choice', 'short-answer', 'essay']),
   options: z.array(z.object({
     id: z.string(),
-    text: z.string().min(1, 'Option text cannot be empty.'),
+    text: z.string(),
   })).optional(),
-  answer: z.string().min(1, 'An answer must be provided.'),
+  answer: z.string(),
   explanation: z.string().min(1, 'Explanation is required.'),
   order: z.coerce.number().min(1, 'Order must be at least 1.'),
 }).refine(data => {
     if (data.type === 'multiple-choice') {
-        return data.options && data.options.length === 4 && data.options.every(opt => opt.text.length > 0);
+        return data.options && data.options.length === 4 && data.options.every(opt => opt.text.trim().length > 0) && data.answer.trim().length > 0;
     }
     return true;
 }, {
-    message: 'For multiple-choice questions, 4 options are required and cannot be empty.',
+    message: 'For multiple-choice questions, 4 options and a correct answer are required.',
     path: ['options'],
+}).refine(data => {
+    if (data.type === 'short-answer') {
+        return data.answer.trim().length > 0;
+    }
+    return true;
+}, {
+    message: 'An answer must be provided for Short Answer questions.',
+    path: ['answer'],
 });
+
 
 type QuestionFormValues = z.infer<typeof questionFormSchema>;
 
@@ -90,21 +99,16 @@ const QuestionForm = ({
           ...question,
           passage: question.passage || '',
           options: question.type === 'multiple-choice' && question.options ? question.options : [
-            { id: '1', text: '' },
-            { id: '2', text: '' },
-            { id: '3', text: '' },
-            { id: '4', text: '' },
+            { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' },
           ],
+          answer: question.answer || '',
         }
       : {
           passage: '',
           text: '',
           type: 'multiple-choice',
           options: [
-            { id: '1', text: '' },
-            { id: '2', text: '' },
-            { id: '3', text: '' },
-            { id: '4', text: '' },
+            { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' },
           ],
           answer: '',
           explanation: '',
@@ -122,6 +126,8 @@ const QuestionForm = ({
   useEffect(() => {
     if (question?.type === 'multiple-choice' && question.options) {
       replace(question.options);
+    } else if (questionType !== 'multiple-choice') {
+      replace([]);
     } else {
        replace([
         { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' }
@@ -129,15 +135,20 @@ const QuestionForm = ({
     }
   }, [question, questionType, replace]);
   
-
   const handleGenerateExplanation = async () => {
     const values = form.getValues();
 
-    if (!values.text || !values.answer) {
+    const requiredFieldsForType = {
+        'multiple-choice': values.text && values.answer && values.options?.every(opt => opt.text),
+        'short-answer': values.text && values.answer,
+        'essay': values.text,
+    };
+
+    if (!requiredFieldsForType[values.type]) {
         toast({
             variant: "destructive",
             title: "Missing Information",
-            description: "To generate an AI explanation, please provide the question text and the correct answer.",
+            description: "To generate an AI explanation, please provide the question text and any required answer/options.",
         });
         return;
     }
@@ -145,12 +156,15 @@ const QuestionForm = ({
     setIsAiLoading(true);
     await withLoading(async () => {
       try {
-          const result = await generateExplanation({
+          const input: GenerateExplanationInput = {
               passage: values.passage,
               questionText: values.text,
               options: values.type === 'multiple-choice' ? values.options : undefined,
-              answer: values.answer
-          });
+              answer: values.answer || (values.type === 'essay' ? 'A good essay for this topic would discuss...' : ''),
+          };
+          
+          const result = await generateExplanation(input);
+
           form.setValue('explanation', result.explanation, { shouldValidate: true });
           toast({ title: "Success", description: "AI has generated an explanation." });
       } catch (error) {
@@ -232,14 +246,13 @@ const QuestionForm = ({
                     <RadioGroup
                         onValueChange={(value) => {
                             field.onChange(value);
-                            if (value === 'short-answer') {
-                                form.setValue('options', []);
-                                form.setValue('answer', '');
-                            } else {
+                            form.setValue('answer', '');
+                            if (value === 'multiple-choice') {
                                 form.setValue('options', [
                                     { id: '1', text: '' }, { id: '2', text: '' }, { id: '3', text: '' }, { id: '4', text: '' }
                                 ]);
-                                form.setValue('answer', '');
+                            } else {
+                                form.setValue('options', []);
                             }
                         }}
                         value={field.value}
@@ -252,6 +265,10 @@ const QuestionForm = ({
                         <FormItem className="flex items-center space-x-2 space-y-0">
                             <FormControl><RadioGroupItem value="short-answer" /></FormControl>
                             <FormLabel className="font-normal">Short Answer</FormLabel>
+                        </FormItem>
+                        <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl><RadioGroupItem value="essay" /></FormControl>
+                            <FormLabel className="font-normal">Essay</FormLabel>
                         </FormItem>
                     </RadioGroup>
                     </FormControl>
@@ -311,6 +328,22 @@ const QuestionForm = ({
                 />
             )}
 
+            {questionType === 'essay' && (
+                <FormField
+                    control={form.control}
+                    name="answer"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Model Answer / Keywords (Optional)</FormLabel>
+                        <FormControl>
+                            <Textarea placeholder="For evaluation guidance, enter keywords or a model answer." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            )}
+
             <FormField
               control={form.control}
               name="explanation"
@@ -351,11 +384,20 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
 
     const getCorrectOptionText = (question: Question): string => {
         if (question.type !== 'multiple-choice' || !question.options) {
-            return question.answer;
+            return question.answer || 'N/A';
         }
         const correctOption = question.options.find(opt => opt.id === question.answer);
         return correctOption ? `(${question.answer}) ${correctOption.text}` : `Invalid Answer ID: ${question.answer}`;
     };
+    
+    const getQuestionTypeLabel = (type: string) => {
+        switch(type) {
+            case 'multiple-choice': return 'Multiple Choice';
+            case 'short-answer': return 'Short Answer';
+            case 'essay': return 'Essay';
+            default: return 'Unknown';
+        }
+    }
 
     return (
         <ul className="space-y-4">
@@ -364,8 +406,8 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
             <div className="flex justify-between items-start">
                 <div className="flex-1">
                     <p className="font-semibold">{q.order}. {q.text}</p>
-                    <p className="text-sm text-blue-500 font-mono mt-1">[{q.type}]</p>
-                    <p className="text-sm text-green-600 mt-1">
+                    <p className="text-sm text-blue-500 font-mono mt-1">[{getQuestionTypeLabel(q.type)}]</p>
+                    <p className="text-sm text-green-600 mt-1 truncate">
                         Answer: {getCorrectOptionText(q)}
                     </p>
                 </div>
@@ -405,7 +447,7 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
     );
 };
 
-export default function ManageReadingQuestionsPage() {
+export default function ManageQuestionsPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -415,11 +457,13 @@ export default function ManageReadingQuestionsPage() {
   const { withLoading } = useLoading();
 
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
+  const questionsCollection = "levelTestQuestions";
 
   const fetchQuestions = useCallback(async () => {
+    setIsLoading(true);
     await withLoading(async () => {
       try {
-        const q = query(collection(db, "levelTestQuestions"), orderBy("order"));
+        const q = query(collection(db, questionsCollection), orderBy("order"));
         const querySnapshot = await getDocs(q);
         const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
         setQuestions(fetchedQuestions);
@@ -459,14 +503,18 @@ export default function ManageReadingQuestionsPage() {
       } else {
           delete finalData.options;
       }
+      
+      if (finalData.type === 'essay') {
+          finalData.answer = data.answer || ''; // Allow empty answer for essay
+      }
 
       try {
         if (questionId) {
-          const questionDocRef = doc(db, "levelTestQuestions", questionId);
+          const questionDocRef = doc(db, questionsCollection, questionId);
           await updateDoc(questionDocRef, finalData);
           toast({ title: "Success", description: "Question updated successfully." });
         } else {
-          await addDoc(collection(db, "levelTestQuestions"), finalData);
+          await addDoc(collection(db, questionsCollection), finalData);
           toast({ title: "Success", description: "Question added successfully." });
         }
 
@@ -487,9 +535,9 @@ export default function ManageReadingQuestionsPage() {
   const handleDeleteQuestion = async (questionId: string) => {
     await withLoading(async () => {
       try {
-        await deleteDoc(doc(db, "levelTestQuestions", questionId));
+        await deleteDoc(doc(db, questionsCollection, questionId));
         toast({ title: "Success", description: "Question deleted successfully." });
-        await fetchQuestions(); // Refetch after deleting
+        await fetchQuestions();
         setQuestions(prev => prev.filter(q => q.id !== questionId));
       } catch (error) {
         console.error("Error deleting question:", error);
@@ -528,8 +576,8 @@ export default function ManageReadingQuestionsPage() {
       <Card>
         <CardHeader className="flex flex-row justify-between items-center">
           <div>
-            <CardTitle>Manage Reading Test Questions</CardTitle>
-            <CardDescription>Add, edit, or delete reading test questions (Multiple Choice, Short Answer).</CardDescription>
+            <CardTitle>Manage Test Questions</CardTitle>
+            <CardDescription>Add, edit, or delete questions for all test types.</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test/manage')}>
