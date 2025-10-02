@@ -5,6 +5,7 @@
  * - generateWritingAssessment - A function that analyzes the student's answers and provides scores and feedback.
  */
 import { ai } from '@/ai/genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 import {
   GenerateWritingAssessmentInput,
   GenerateWritingAssessmentInputSchema,
@@ -65,7 +66,7 @@ const generateWritingAssessmentPrompt = ai.definePrompt({
   input: { schema: GenerateWritingAssessmentInputSchema },
   output: { schema: WritingAssessmentOutputSchema },
   prompt: assessmentPromptText,
-  model: 'gemini-2.5-flash',
+  model: googleAI.model('gemini-2.5-flash'),
   config: {
     temperature: 0.4,
   },

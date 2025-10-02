@@ -8,6 +8,7 @@
  */
 
 import {ai} from '@/ai/genkit';
+import { googleAI } from '@genkit-ai/google-genai';
 import { GenerateExplanationInput, GenerateExplanationInputSchema, GenerateExplanationOutputSchema, GenerateExplanationOutput } from '@/ai/flows/types';
 
 export async function generateExplanation(
@@ -50,7 +51,7 @@ Based on the information above, please generate a detailed explanation.
 - Keep the tone helpful and encouraging.
 - The entire explanation MUST be in English.
 `,
-  model: 'gemini-2.5-flash',
+  model: googleAI.model('gemini-2.5-flash'),
 });
 
 const generateExplanationFlow = ai.defineFlow(
