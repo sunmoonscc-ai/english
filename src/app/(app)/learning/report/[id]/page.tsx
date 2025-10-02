@@ -6,10 +6,8 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { doc, getDoc, DocumentData, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import {
-  generateConversationReport,
-  ConversationReportOutput,
-} from '@/ai/flows/conversation-report-flow';
+import { generateConversationReport } from '@/ai/flows/conversation-report-flow';
+import { ConversationReportOutput } from '@/ai/flows/types';
 import {
   Card,
   CardContent,

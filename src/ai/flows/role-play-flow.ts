@@ -5,26 +5,8 @@
  */
 import { ai } from '@/ai/genkit';
 import { Message } from 'genkit';
-import { z } from 'zod';
+import { RolePlayInput, RolePlayInputSchema, RolePlayOutput, RolePlayOutputSchema } from '@/ai/flows/types';
 
-// Define schema for a history message
-const HistoryMessageSchema = z.object({
-  role: z.enum(['user', 'model']),
-  content: z.string(),
-});
-
-const RolePlayInputSchema = z.object({
-  scenarioPrompt: z.string().describe("The initial prompt defining the AI's role and the situation."),
-  history: z.array(HistoryMessageSchema).describe("The conversation history between the user and the model."),
-});
-
-export type RolePlayInput = z.infer<typeof RolePlayInputSchema>;
-
-const RolePlayOutputSchema = z.object({
-  response: z.string().describe("The AI's next response in the conversation."),
-});
-
-export type RolePlayOutput = z.infer<typeof RolePlayOutputSchema>;
 
 function toChatHistory(
   scenarioPrompt: string,

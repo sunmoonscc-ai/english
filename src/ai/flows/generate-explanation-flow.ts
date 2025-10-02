@@ -5,30 +5,10 @@
  * @fileOverview This file defines a Genkit flow for generating an explanation for a quiz question.
  *
  * - generateExplanation - A function that creates a detailed explanation for a question.
- * - GenerateExplanationInput - The input type for the generateExplanation function.
- * - GenerateExplanationOutput - The return type for the generateExplanation function.
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'zod';
-
-const OptionSchema = z.object({
-    id: z.string(),
-    text: z.string(),
-});
-
-export const GenerateExplanationInputSchema = z.object({
-  questionText: z.string().describe('The text of the quiz question.'),
-  options: z.array(OptionSchema).optional().describe('The multiple-choice options for the question.'),
-  answer: z.string().describe('The correct answer. For multiple-choice, this is the ID of the correct option (e.g., "a", "b"). For short-answer, this is the correct text. For essays, this may be a model answer or empty.'),
-  passage: z.string().optional().describe('An optional passage or context associated with the question.'),
-});
-export type GenerateExplanationInput = z.infer<typeof GenerateExplanationInputSchema>;
-
-const GenerateExplanationOutputSchema = z.object({
-  explanation: z.string().describe('A detailed explanation of why the answer is correct, written in English with good readability (using line breaks and bullet points).'),
-});
-export type GenerateExplanationOutput = z.infer<typeof GenerateExplanationOutputSchema>;
+import { GenerateExplanationInput, GenerateExplanationInputSchema, GenerateExplanationOutputSchema, GenerateExplanationOutput } from '@/ai/flows/types';
 
 export async function generateExplanation(
   input: GenerateExplanationInput

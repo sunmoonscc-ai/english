@@ -3,7 +3,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { continueConversation, RolePlayInput } from '@/ai/flows/role-play-flow';
+import { continueConversation } from '@/ai/flows/role-play-flow';
+import { RolePlayInput } from '@/ai/flows/types';
 import { useAuth } from '@/hooks/use-auth';
 import { db } from '@/lib/firebase';
 import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';

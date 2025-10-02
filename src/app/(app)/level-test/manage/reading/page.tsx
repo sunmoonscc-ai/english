@@ -43,7 +43,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import type { Question } from '../../../level-test/reading/page';
-import { generateExplanation, GenerateExplanationInput } from '@/ai/flows/generate-explanation-flow';
+import { generateExplanation } from '@/ai/flows/generate-explanation-flow';
+import { GenerateExplanationInput } from '@/ai/flows/types';
 import { useLoading } from '@/contexts/loading-context';
 
 const questionFormSchema = z.object({
@@ -141,14 +142,14 @@ const QuestionForm = ({
     const requiredFieldsForType = {
         'multiple-choice': values.text && values.answer && values.options?.every(opt => opt.text),
         'short-answer': values.text && values.answer,
-        'essay': values.text,
+        'essay': values.text, // Essay can generate without an answer
     };
 
     if (!requiredFieldsForType[values.type]) {
         toast({
             variant: "destructive",
             title: "Missing Information",
-            description: "To generate an AI explanation, please provide the question text and any required answer/options.",
+            description: "To generate an AI explanation, please provide the question text and any required answer/options for the selected type.",
         });
         return;
     }
@@ -504,8 +505,8 @@ export default function ManageQuestionsPage() {
           delete finalData.options;
       }
       
-      if (finalData.type === 'essay') {
-          finalData.answer = data.answer || ''; // Allow empty answer for essay
+      if (finalData.type === 'essay' && !finalData.answer) {
+          finalData.answer = ''; // Ensure answer is empty string if not provided for essay
       }
 
       try {
@@ -552,11 +553,7 @@ export default function ManageQuestionsPage() {
 
 
   if (loading || !isAdmin) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return null;
   }
 
   if (editingQuestion !== undefined) {

@@ -5,39 +5,17 @@
  * @fileOverview This file defines a Genkit flow for generating a report on a role-playing conversation.
  *
  * - generateConversationReport - A function that analyzes the conversation and provides feedback.
- * - ConversationReportInput - The input type for the generateConversationReport function.
- * - ConversationReportOutput - The return type for the generateConversationReport function.
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'zod';
-
-const MessageSchema = z.object({
-  role: z.enum(['user', 'model']),
-  content: z.string(),
-});
-
-const ConversationReportInputSchema = z.object({
-  scenarioTitle: z.string().describe("The title of the role-playing scenario."),
-  history: z.array(MessageSchema).describe("The full conversation history between the user and the model."),
-});
-export type ConversationReportInput = z.infer<typeof ConversationReportInputSchema>;
-
-const FeedbackItemSchema = z.object({
-    original: z.string().describe("The user's original sentence."),
-    feedback: z.string().describe("Specific feedback on the original sentence, explaining what was good, what could be improved, or what was incorrect."),
-    suggestion: z.string().describe("A better or alternative way to phrase the sentence."),
-});
-
-const ConversationReportOutputSchema = z.object({
-  overallFeedback: z.string().describe("Overall feedback on the user's performance in the conversation, written in a friendly and encouraging tone, like a good teacher."),
-  feedbackItems: z.array(FeedbackItemSchema).describe("An array of specific feedback for each of the user's sentences."),
-});
-export type ConversationReportOutput = z.infer<typeof ConversationReportOutputSchema>;
-
+import {
+    ConversationReportInputSchema,
+    ConversationReportOutput,
+    ConversationReportOutputSchema
+} from "@/ai/flows/types";
 
 export async function generateConversationReport(
-  input: ConversationReportInput
+  input: { scenarioTitle: string; history: { role: 'user' | 'model'; content: string }[] }
 ): Promise<ConversationReportOutput> {
   return conversationReportFlow(input);
 }
