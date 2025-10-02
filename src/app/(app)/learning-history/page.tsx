@@ -17,7 +17,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Loader2 } from "lucide-react";
 import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
@@ -48,7 +47,6 @@ const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
     const [loadingStudent, setLoadingStudent] = useState<string | null>(null);
-    const router = useRouter();
 
     const fetchStudents = useCallback(async () => {
         try {
@@ -76,12 +74,6 @@ const TeacherView = () => {
             writingTestsSnapshot.forEach(doc => {
                 fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
             });
-
-            const rolePlaysSnapshot = await getDocs(collection(db, `users/${studentId}/rolePlays`));
-            rolePlaysSnapshot.forEach(doc => {
-                fullHistory.push({ id: doc.id, type: 'rolePlay', ...doc.data() });
-            });
-
 
             fullHistory.sort((a, b) => {
                 const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
@@ -123,9 +115,7 @@ const TeacherView = () => {
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
-                                {loadingStudent === student.id ? (
-                                    <div className="flex justify-center py-4"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
-                                ) : studentHistories[student.id] ? (
+                                {loadingStudent === student.id ? null : studentHistories[student.id] ? (
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
                                         {studentHistories[student.id].map((item, index) => {
@@ -155,21 +145,6 @@ const TeacherView = () => {
                                                                 <p className="mt-1">Submitted</p>
                                                             </div>
                                                             <Link href={`/level-test/writing/report/${item.id}?studentId=${student.id}`} passHref>
-                                                              <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
-                                                            </Link>
-                                                        </div>
-                                                    </li>
-                                                )
-                                            }
-                                            if (item.type === 'rolePlay') {
-                                                return (
-                                                    <li key={`roleplay-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
-                                                        <div className="flex justify-between items-center">
-                                                             <div>
-                                                                <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
-                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                            </div>
-                                                            <Link href={`/learning/report/${item.id}?studentId=${student.id}`} passHref>
                                                               <Button asChild variant="outline" size="sm"><a>View Report</a></Button>
                                                             </Link>
                                                         </div>
@@ -216,12 +191,6 @@ const StudentView = ({ user }: { user: User }) => {
             writingTestsSnapshot.forEach(doc => {
                 fullHistory.push({ id: doc.id, type: 'writingTest', ...doc.data() });
             });
-
-            const rolePlaysSnapshot = await getDocs(collection(db, `users/${user.uid}/rolePlays`));
-            rolePlaysSnapshot.forEach(doc => {
-                fullHistory.push({ id: doc.id, type: 'rolePlay', ...doc.data() });
-            });
-
 
             fullHistory.sort((a, b) => {
                 const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
@@ -289,22 +258,6 @@ const StudentView = ({ user }: { user: User }) => {
                                 );
                             }
                             
-                            if (item.type === 'rolePlay') {
-                                return (
-                                    <li key={`roleplay-${item.id}`} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-center">
-                                            <div>
-                                                <p className="font-semibold">Role-play: {item.scenarioTitle}</p>
-                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                            </div>
-                                            <Button onClick={() => handleViewReport(`/learning/report/${item.id}`)} variant="outline" size="sm">
-                                                View Report
-                                            </Button>
-                                        </div>
-                                    </li>
-                                );
-                            }
-
                             return null;
                         })}
                     </ul>
