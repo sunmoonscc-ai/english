@@ -20,19 +20,19 @@ interface TestCategory {
 const testCategories: TestCategory[] = [
   {
     id: "reading",
-    title: "Reading",
-    description: "Manage questions for the reading comprehension test.",
+    title: "Reading & Writing",
+    description: "Manage questions for the unified level test.",
     icon: BookOpen,
     href: "/level-test/manage/reading",
     disabled: false,
   },
   {
     id: "writing",
-    title: "Writing",
-    description: "Manage questions for the writing evaluation test.",
+    title: "Writing (Legacy)",
+    description: "This is now part of the unified Reading & Writing test.",
     icon: PenSquare,
-    href: "/level-test/manage/writing",
-    disabled: false,
+    href: "#",
+    disabled: true,
   },
     {
     id: "speaking",
@@ -73,6 +73,7 @@ export default function ManageQuestionsCategoryPage() {
   const { withLoading } = useLoading();
 
   const handleCardClick = (href: string) => {
+    if (href === "#") return;
     withLoading(async () => {
       router.push(href);
     });

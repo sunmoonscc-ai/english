@@ -22,8 +22,8 @@ interface TestCategory {
 const testCategories: TestCategory[] = [
   {
     id: "reading",
-    title: "Reading",
-    description: "Assess your ability to understand written texts.",
+    title: "Level Test",
+    description: "Assess your English skills with a comprehensive test.",
     icon: BookOpen,
     href: "/level-test/reading",
     disabled: false,
@@ -33,8 +33,8 @@ const testCategories: TestCategory[] = [
     title: "Writing",
     description: "Evaluate your skills in writing clear, structured text.",
     icon: PenSquare,
-    href: "/level-test/writing",
-    disabled: false,
+    href: "#",
+    disabled: true,
   },
   {
     id: "speaking",
@@ -76,6 +76,7 @@ export default function LevelTestCategoryPage() {
   const { withLoading } = useLoading();
 
   const handleCardClick = (href: string) => {
+    if (href === '#') return;
     withLoading(async () => {
       router.push(href);
     });

@@ -50,22 +50,30 @@ import { useLoading } from '@/contexts/loading-context';
 const questionFormSchema = z.object({
   passage: z.string().optional(),
   text: z.string().min(1, 'Question text is required.'),
-  type: z.enum(['multiple-choice', 'short-answer']),
+  type: z.enum(['multiple-choice', 'short-answer', 'essay']),
   options: z.array(z.object({
     id: z.string(),
     text: z.string(),
   })).optional(),
-  answer: z.string().min(1, 'Answer is required.'),
+  answer: z.string(), // Now optional for essay
   explanation: z.string().min(1, 'Explanation is required.'),
   order: z.coerce.number().min(1, 'Order must be at least 1.'),
 }).refine(data => {
     if (data.type === 'multiple-choice') {
-        return data.options && data.options.length === 4 && data.options.every(opt => opt.text.trim().length > 0);
+        return data.options && data.options.length === 4 && data.options.every(opt => opt.text.trim().length > 0) && data.answer.trim().length > 0;
     }
     return true;
 }, {
-    message: 'For multiple-choice questions, 4 options are required.',
+    message: 'For multiple-choice questions, 4 options and a selected answer are required.',
     path: ['options'],
+}).refine(data => {
+    if (data.type === 'short-answer') {
+        return data.answer.trim().length > 0;
+    }
+    return true;
+}, {
+    message: 'An answer must be provided for Short Answer questions.',
+    path: ['answer'],
 });
 
 
@@ -117,6 +125,7 @@ const QuestionForm = ({
     const requiredFieldsForType = {
         'multiple-choice': values.text && values.answer && values.options?.every(opt => opt.text),
         'short-answer': values.text && values.answer,
+        'essay': values.text,
     };
 
     if (!requiredFieldsForType[values.type]) {
@@ -135,7 +144,7 @@ const QuestionForm = ({
               passage: values.passage,
               questionText: values.text,
               options: values.type === 'multiple-choice' ? values.options : undefined,
-              answer: values.answer,
+              answer: values.answer || (values.type === 'essay' ? 'A good essay for this topic would discuss...' : ''),
           };
           
           const result = await generateExplanation(input);
@@ -164,7 +173,8 @@ const QuestionForm = ({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{question ? 'Edit Reading Question' : 'Add New Reading Question'}</CardTitle>
+        <CardTitle>{question ? 'Edit Question' : 'Add New Question'}</CardTitle>
+        <CardDescription>Manage questions for all level tests here.</CardDescription>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -222,9 +232,12 @@ const QuestionForm = ({
                         onValueChange={(value) => {
                             field.onChange(value);
                             form.setValue('answer', '');
+                            if (value !== 'multiple-choice') {
+                                form.setValue('options', defaultOptions);
+                            }
                         }}
                         value={field.value}
-                        className="flex space-x-4"
+                        className="flex flex-wrap gap-4"
                     >
                         <FormItem className="flex items-center space-x-2 space-y-0">
                             <FormControl><RadioGroupItem value="multiple-choice" /></FormControl>
@@ -233,6 +246,10 @@ const QuestionForm = ({
                         <FormItem className="flex items-center space-x-2 space-y-0">
                             <FormControl><RadioGroupItem value="short-answer" /></FormControl>
                             <FormLabel className="font-normal">Short Answer</FormLabel>
+                        </FormItem>
+                         <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl><RadioGroupItem value="essay" /></FormControl>
+                            <FormLabel className="font-normal">Essay</FormLabel>
                         </FormItem>
                     </RadioGroup>
                     </FormControl>
@@ -292,6 +309,22 @@ const QuestionForm = ({
                 />
             )}
 
+             {questionType === 'essay' && (
+                <FormField
+                    control={form.control}
+                    name="answer"
+                    render={({ field }) => (
+                        <FormItem>
+                        <FormLabel>Model Answer / Keywords (Optional)</FormLabel>
+                        <FormControl>
+                            <Textarea placeholder="For evaluation guidance, enter keywords or a model answer." {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            )}
+
             <FormField
               control={form.control}
               name="explanation"
@@ -342,6 +375,7 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
         switch(type) {
             case 'multiple-choice': return 'Multiple Choice';
             case 'short-answer': return 'Short Answer';
+            case 'essay': return 'Essay';
             default: return 'Unknown';
         }
     }
@@ -354,9 +388,11 @@ const QuestionList = ({ questions, setEditingQuestion, handleDeleteQuestion }: {
                 <div className="flex-1">
                     <p className="font-semibold">{q.order}. {q.text}</p>
                     <p className="text-sm text-blue-500 font-mono mt-1">[{getQuestionTypeLabel(q.type)}]</p>
-                    <p className="text-sm text-green-600 mt-1 truncate">
-                        Answer: {getCorrectOptionText(q)}
-                    </p>
+                    {q.type !== 'essay' && (
+                        <p className="text-sm text-green-600 mt-1 truncate">
+                            Answer: {getCorrectOptionText(q)}
+                        </p>
+                    )}
                 </div>
                 <div className="flex gap-2 ml-4">
                 <Button variant="outline" size="icon" onClick={() => setEditingQuestion(q)}>
@@ -443,6 +479,9 @@ export default function ManageReadingQuestionsPage() {
       if (finalData.type !== 'multiple-choice') {
           delete finalData.options;
       }
+      if (finalData.type === 'essay') {
+          finalData.answer = '';
+      }
 
       try {
         if (questionId) {
@@ -508,8 +547,8 @@ export default function ManageReadingQuestionsPage() {
       <Card>
         <CardHeader className="flex flex-row justify-between items-center">
           <div>
-            <CardTitle>Manage Reading Questions</CardTitle>
-            <CardDescription>Add, edit, or delete Multiple Choice and Short Answer questions.</CardDescription>
+            <CardTitle>Manage Level Test Questions</CardTitle>
+            <CardDescription>Add, edit, or delete questions for the level test.</CardDescription>
           </div>
           <div className="flex gap-2">
             <Button onClick={() => router.push('/level-test/manage')}>
