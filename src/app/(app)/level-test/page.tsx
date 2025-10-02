@@ -89,13 +89,13 @@ export default function LevelTestCategoryPage() {
         const submissionSnapshot = await getDocs(submissionsQuery);
         if (!submissionSnapshot.empty) {
           const latestSubmissionId = submissionSnapshot.docs[0].id;
-          router.push(`/level-test/writing/report/${latestSubmissionId}`);
+          router.push(`/level-test/writing/report/${latestSubmissionId}?from=level-test`);
           return;
         }
       }
     }
     
-    router.push(category.href);
+    router.push(`${category.href}?from=level-test`);
   };
 
   return (

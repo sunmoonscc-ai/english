@@ -52,13 +52,15 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
                 retakeRequests: data.retakeRequests,
                 writingScore: data.writingScore,
             };
-        } else {
-             // Check for writing test submissions if not in user doc
+        }
+        
+        // If writingScore is not on the main user doc, check the latest test submission.
+        if (fullUser.writingScore === undefined) {
             const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), orderBy('date', 'desc'), limit(1));
             const writingTestsSnapshot = await getDocs(writingTestsQuery);
              if (!writingTestsSnapshot.empty) {
                 const latestSubmission = writingTestsSnapshot.docs[0].data();
-                if(latestSubmission.assessment) {
+                if(latestSubmission.assessment && typeof latestSubmission.assessment.overallScore === 'number') {
                     fullUser.writingScore = latestSubmission.assessment.overallScore;
                 }
              }

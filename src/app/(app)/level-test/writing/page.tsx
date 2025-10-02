@@ -111,6 +111,10 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
 
   const currentQuestion = questions[currentQuestionIndex];
   
+  if (!currentQuestion) {
+    return null;
+  }
+
   const timeProgress = (timeLeft / timeLimit) * 100;
   const getTimeTextColor = () => {
     if (timeLeft <= timeLimit * 0.1) return "text-red-500";
@@ -271,7 +275,7 @@ export default function WritingLevelTestPage() {
             },
             hasCompletedWritingTest: true,
         }, { merge: true });
-        await reloadUser();
+
         router.push(`/level-test/writing/report/${docRef.id}`);
     } catch (error) {
        console.error("Writing test submission failed:", error);
@@ -325,5 +329,3 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
-
-    

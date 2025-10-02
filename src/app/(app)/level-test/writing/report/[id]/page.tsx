@@ -74,7 +74,7 @@ export default function WritingReportPage() {
           
           if(assessmentResult) {
             const updatedSubmissionData = { ...submissionData, assessment: assessmentResult };
-            await setDoc(submissionDocRef, { assessment: assessmentResult, 'assessment.overallScore': assessmentResult.overallScore }, { merge: true });
+            await setDoc(submissionDocRef, { assessment: assessmentResult }, { merge: true });
             setSubmission(updatedSubmissionData);
             
             // Also update the user's main document if it's their own report
