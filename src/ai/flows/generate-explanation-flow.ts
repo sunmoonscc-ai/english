@@ -50,6 +50,7 @@ Based on the information above, please generate a detailed explanation.
 - Keep the tone helpful and encouraging.
 - The entire explanation MUST be in English.
 `,
+  model: 'gemini-2.5-flash',
 });
 
 const generateExplanationFlow = ai.defineFlow(
