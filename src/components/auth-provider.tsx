@@ -4,7 +4,7 @@
 import React, { createContext, useState, useEffect, ReactNode, useCallback } from "react";
 import { User as FirebaseUser, onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/lib/firebase";
-import { doc, getDoc, Timestamp } from "firebase/firestore";
+import { doc, getDoc, Timestamp, collection, query, limit, getDocs } from "firebase/firestore";
 
 export interface RetakeRequest {
   status: 'none' | 'pending' | 'approved' | 'declined';
@@ -23,7 +23,8 @@ export interface User extends FirebaseUser {
   retakeRequests?: {
     reading?: RetakeRequest;
     writing?: RetakeRequest;
-  }
+  };
+  hasCompletedWritingTest?: boolean;
 }
 
 interface AuthContextType {
@@ -36,27 +37,32 @@ interface AuthContextType {
 export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
+    let fullUser: User = { ...firebaseUser };
     try {
         const userDocRef = doc(db, "users", firebaseUser.uid);
         const userDoc = await getDoc(userDocRef);
 
         if (userDoc.exists()) {
             const data = userDoc.data();
-            // Combine Firebase Auth user data with Firestore data
-            const fullUser: User = {
-                ...firebaseUser,
+            fullUser = {
+                ...fullUser,
                 job: data.job,
                 level: data.level,
                 levelTest: data.levelTest,
                 retakeRequests: data.retakeRequests,
             };
-            return fullUser;
         }
+
+        // Check for writing test submissions
+        const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), limit(1));
+        const writingTestsSnapshot = await getDocs(writingTestsQuery);
+        fullUser.hasCompletedWritingTest = !writingTestsSnapshot.empty;
+
     } catch (error) {
         console.error("Error fetching user data from Firestore:", error);
     }
-    // If Firestore data doesn't exist or fails, return the basic Firebase user
-    return firebaseUser as User;
+    
+    return fullUser;
 }
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {

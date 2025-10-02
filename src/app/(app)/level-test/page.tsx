@@ -122,6 +122,11 @@ export default function LevelTestCategoryPage() {
                     {user.level}
                   </Badge>
                 )}
+                 {category.id === 'writing' && user?.hasCompletedWritingTest && (
+                  <Badge variant="outline" className="absolute top-4 right-4 text-base font-bold p-2">
+                    (Unknown)
+                  </Badge>
+                )}
               </CardContent>
             </Card>
           );
