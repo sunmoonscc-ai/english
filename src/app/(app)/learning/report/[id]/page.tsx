@@ -38,7 +38,12 @@ export default function ReportPage() {
 
 
   const reportId = params.id as string;
-  const targetUserId = user?.uid;
+  
+  // Allow teachers/admins to view student reports
+  const searchParams = new URLSearchParams(window.location.search);
+  const studentId = searchParams.get('studentId');
+  const targetUserId = studentId || user?.uid;
+
 
   const fetchReport = useCallback(async () => {
     if (!targetUserId || !reportId) return;
@@ -79,7 +84,8 @@ export default function ReportPage() {
   }, [fetchReport]);
 
   const getFeedbackForMessage = (userMessage: string) => {
-    return report?.feedbackItems.find(item => item.original.toLowerCase() === userMessage.toLowerCase());
+    if (!report?.feedbackItems) return null;
+    return report.feedbackItems.find(item => item.original.toLowerCase() === userMessage.toLowerCase());
   };
   
   const handleDownload = async () => {
@@ -103,7 +109,11 @@ export default function ReportPage() {
   };
 
   const handleBack = () => {
-    router.push('/learning-history');
+    if (searchParams.get('from') === 'history') {
+      router.push('/learning-history');
+    } else {
+      router.push('/learning');
+    }
   }
 
   if (!conversation) {
@@ -114,8 +124,8 @@ export default function ReportPage() {
             <MessageSquareWarning className="h-12 w-12 text-destructive mb-4" />
             <h1 className="text-2xl font-bold text-destructive">Error</h1>
             <p className="text-muted-foreground">{error}</p>
-            <Button onClick={() => router.push('/learning-history')} className="mt-4">
-              <ArrowLeft className="mr-2" /> Back to History
+            <Button onClick={handleBack} className="mt-4">
+              <ArrowLeft className="mr-2" /> Back
             </Button>
           </>
         ) : (
@@ -161,53 +171,51 @@ export default function ReportPage() {
                 <CardDescription>Here's a turn-by-turn breakdown of your conversation.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                {conversation.history.filter((msg: Message) => msg.role === 'model' && conversation.history.find((m: Message) => m.role === 'user')).map((msg: Message, index: number) => {
-                    const userMessage = conversation.history.filter((m: Message) => m.role === 'user')[index];
-                    const feedback = userMessage ? getFeedbackForMessage(userMessage.content) : null;
-                    return (
-                        <div key={index}>
-                            {/* AI Message */}
-                            <div className="flex justify-start mb-2">
+                {conversation.history.filter((m: Message) => m.role === 'user' || m.role === 'model').map((msg: Message, index: number) => {
+                    if (msg.role === 'model') {
+                         return (
+                            <div key={index} className="flex justify-start">
                                 <div className="rounded-lg border p-3 max-w-[75%] bg-muted">
                                     <p className="text-base">{msg.content}</p>
                                 </div>
                             </div>
+                        );
+                    }
 
-                            {/* User Message and Feedback */}
-                            {userMessage && (
-                                <div className="flex justify-end mb-4">
-                                    <div className="w-full md:w-3/4 lg:w-2/3">
-                                         <div className="rounded-lg border p-3 max-w-[100%] bg-primary text-primary-foreground mb-2">
-                                            <p className="text-base">{userMessage.content}</p>
-                                        </div>
-                                        {feedback && (
-                                            <div className="space-y-3 mt-2 text-sm">
-                                                <div className="p-3 rounded-md bg-green-50 border border-green-200 text-green-800">
-                                                    <div className="flex items-start gap-3">
-                                                        <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0" />
-                                                        <div>
-                                                            <p className="font-bold">Feedback</p>
-                                                            <p>{feedback.feedback}</p>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                 <div className="p-3 rounded-md bg-blue-50 border border-blue-200 text-blue-800">
-                                                    <div className="flex items-start gap-3">
-                                                        <Pencil className="h-5 w-5 mt-0.5 shrink-0" />
-                                                        <div>
-                                                            <p className="font-bold">Suggestion</p>
-                                                            <p>{feedback.suggestion}</p>
-                                                        </div>
-                                                    </div>
+                    // msg.role === 'user'
+                    const feedback = getFeedbackForMessage(msg.content);
+                    return (
+                       <div key={index} className="flex justify-end">
+                            <div className="w-full md:w-3/4 lg:w-2/3">
+                                <div className="rounded-lg border p-3 max-w-[100%] bg-primary text-primary-foreground mb-2">
+                                <p className="text-base">{msg.content}</p>
+                                </div>
+                                {report && !feedback && <div className="p-3 mt-2 text-sm rounded-md bg-gray-50 border border-gray-200 text-gray-800">Processing feedback...</div>}
+                                {feedback && (
+                                    <div className="space-y-3 mt-2 text-sm">
+                                        <div className="p-3 rounded-md bg-green-50 border border-green-200 text-green-800">
+                                            <div className="flex items-start gap-3">
+                                                <CheckCircle2 className="h-5 w-5 mt-0.5 shrink-0" />
+                                                <div>
+                                                    <p className="font-bold">Feedback</p>
+                                                    <p>{feedback.feedback}</p>
                                                 </div>
                                             </div>
-                                        )}
+                                        </div>
+                                         <div className="p-3 rounded-md bg-blue-50 border border-blue-200 text-blue-800">
+                                            <div className="flex items-start gap-3">
+                                                <Pencil className="h-5 w-5 mt-0.5 shrink-0" />
+                                                <div>
+                                                    <p className="font-bold">Suggestion</p>
+                                                    <p>{feedback.suggestion}</p>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
-                            )}
-                            {index < (conversation.history.filter((m: Message) => m.role === 'user').length - 1) && <Separator />}
+                                )}
+                            </div>
                         </div>
-                    );
+                    )
                 })}
             </CardContent>
         </Card>
@@ -215,7 +223,3 @@ export default function ReportPage() {
     </div>
   );
 }
-
-    
-
-    

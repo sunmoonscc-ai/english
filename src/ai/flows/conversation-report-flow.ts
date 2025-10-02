@@ -40,7 +40,7 @@ For each of the user's sentences, provide:
 
 Then, provide **Overall Feedback**. This should be a summary of their performance, highlighting their strengths and areas for improvement in a positive and encouraging manner. Start with a compliment.
 
-Your entire response must be in the JSON format defined by the output schema.
+Your entire response must be in the JSON format defined by the output schema. For the 'original' field in 'feedbackItems', it must be an exact copy of the user's message from the history.
 `,
 });
 

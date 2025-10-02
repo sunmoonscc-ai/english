@@ -133,12 +133,12 @@ export default function RolePlayingPage() {
     
     const finishConversation = useCallback(() => {
         if (timerRef.current) clearInterval(timerRef.current);
-        if (!docId) { 
-            router.push('/learning');
+        if (isSending || !docId) { 
+            if (!docId) router.push('/learning');
             return;
         }
         router.push(`/learning/report/${docId}`);
-    }, [docId, router]);
+    }, [docId, router, isSending]);
 
 
     useEffect(() => {
@@ -229,7 +229,8 @@ export default function RolePlayingPage() {
                 title: 'An error occurred',
                 description: 'Could not get a response from the AI.',
             });
-            setHistory(history); // Revert history
+            // Revert history to the state before sending the message
+            setHistory(history);
         } finally {
             setIsSending(false);
         }
@@ -309,5 +310,3 @@ export default function RolePlayingPage() {
         </div>
     );
 }
-
-    
