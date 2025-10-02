@@ -2,24 +2,19 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
-import { User } from "@/components/auth-provider";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, doc, updateDoc, query, orderBy, getDoc, Timestamp, addDoc } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, addDoc } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer, PlusCircle, MinusCircle } from "lucide-react";
+import { Loader2, CheckCircle, Timer } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
-import { Separator } from '@/components/ui/separator';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
 import { useLoading } from '@/contexts/loading-context';
 import { Textarea } from '@/components/ui/textarea';
 import type { Question } from '../reading/page';
@@ -54,7 +49,7 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
 
 const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   questions: Question[];
-  onTestComplete: (result: { answers: Record<string, string>; }) => Promise<void>;
+  onTestComplete: (result: { answers: Record<string, string>; }) => void;
   timeLimit: number;
 }) => {
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -81,7 +76,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
         date: new Date(),
     };
     
-    await onTestComplete(testResultData);
+    onTestComplete(testResultData);
     setIsSubmitting(false);
 
   }, [isSubmitting, answers, onTestComplete, toast]);
@@ -127,6 +122,8 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     if (timeLeft <= 40) return "bg-orange-500";
     return "bg-green-500";
   };
+  
+  const nonEmptyEssayPrompts = currentQuestion.essayPrompts?.filter(p => p.type && p.prompt) || [];
 
   const renderQuestionInput = () => {
     switch(currentQuestion.type) {
@@ -154,14 +151,15 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
                 />
             );
         case 'essay':
+             if (nonEmptyEssayPrompts.length === 0) return null;
              return (
-                <Tabs defaultValue={currentQuestion.essayPrompts?.[0].type} className="w-full">
+                <Tabs defaultValue={nonEmptyEssayPrompts[0].type} className="w-full">
                   <TabsList>
-                    {currentQuestion.essayPrompts?.map(prompt => (
+                    {nonEmptyEssayPrompts.map(prompt => (
                       <TabsTrigger key={prompt.type} value={prompt.type}>{prompt.type}</TabsTrigger>
                     ))}
                   </TabsList>
-                  {currentQuestion.essayPrompts?.map(prompt => (
+                  {nonEmptyEssayPrompts.map(prompt => (
                      <TabsContent key={prompt.type} value={prompt.type}>
                        <Card>
                          <CardHeader>
@@ -242,7 +240,6 @@ export default function WritingLevelTestPage() {
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<View>(View.Loading);
-  const { toast } = useToast();
   const { withLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
@@ -265,14 +262,13 @@ export default function WritingLevelTestPage() {
             setView(View.Intro);
 
         } catch (error) {
-            toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
             setView(View.NoQuestions);
         }
     };
     
     withLoading(fetchAndDetermineView);
 
-  }, [user, loading, withLoading, toast]);
+  }, [user, loading, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -283,14 +279,9 @@ export default function WritingLevelTestPage() {
             setView(View.Finished);
        } catch (error) {
            console.error("Writing test submission failed:", error);
-           toast({
-               variant: "destructive",
-               title: "Submission Failed",
-               description: "Failed to submit your test. Please try again.",
-           });
        }
     });
-  }, [user, reloadUser, toast, withLoading]);
+  }, [user, reloadUser, withLoading]);
 
   if (view === View.Loading || !user) {
     return (

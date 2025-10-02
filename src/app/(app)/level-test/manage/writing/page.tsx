@@ -48,8 +48,8 @@ import { GenerateExplanationInput } from '@/ai/flows/types';
 import { useLoading } from '@/contexts/loading-context';
 
 const essayPromptSchema = z.object({
-  type: z.string().min(1, 'Type is required.'),
-  prompt: z.string().min(1, 'Prompt is required.'),
+  type: z.string(),
+  prompt: z.string(),
 });
 
 const questionFormSchema = z.object({
@@ -82,11 +82,15 @@ const questionFormSchema = z.object({
     path: ['answer'],
 }).refine(data => {
     if (data.type === 'essay') {
-        return data.essayPrompts && data.essayPrompts.length === 3 && data.essayPrompts.every(p => p.type && p.prompt);
+      const filledPrompts = data.essayPrompts?.filter(p => p.type.trim() && p.prompt.trim()) || [];
+      const partiallyFilled = data.essayPrompts?.some(p => (p.type.trim() && !p.prompt.trim()) || (!p.type.trim() && p.prompt.trim()));
+      
+      if (partiallyFilled) return false; // Incomplete prompt
+      if (filledPrompts.length === 0) return false; // At least one prompt is required
     }
     return true;
 }, {
-    message: 'For essay questions, 3 prompts with types and text are required.',
+    message: 'For essay questions, at least one prompt (Type and Text) is required. Partially filled prompts are not allowed.',
     path: ['essayPrompts'],
 });
 
@@ -112,9 +116,9 @@ const QuestionForm = ({
   ];
 
   const defaultEssayPrompts = [
-    { type: 'Type A', prompt: '' },
-    { type: 'Type B', prompt: '' },
-    { type: 'Type C', prompt: '' },
+    { type: '', prompt: '' },
+    { type: '', prompt: '' },
+    { type: '', prompt: '' },
   ];
 
   const form = useForm<QuestionFormValues>({
@@ -124,7 +128,9 @@ const QuestionForm = ({
           ...question,
           passage: question.passage || '',
           options: question.type === 'multiple-choice' && question.options && question.options.length === 4 ? question.options : defaultOptions,
-          essayPrompts: question.type === 'essay' && question.essayPrompts && question.essayPrompts.length === 3 ? question.essayPrompts : defaultEssayPrompts,
+          essayPrompts: question.type === 'essay' && question.essayPrompts && question.essayPrompts.length > 0 ? 
+            [...question.essayPrompts, ...Array(Math.max(0, 3 - question.essayPrompts.length)).fill({ type: '', prompt: '' })]
+            : defaultEssayPrompts,
           answer: question.answer || '',
         }
       : {
@@ -154,7 +160,7 @@ const QuestionForm = ({
     } else if (values.type === 'short-answer') {
         isReady = !!(values.text && values.answer);
     } else if (values.type === 'essay') {
-        isReady = !!(values.text && values.essayPrompts?.every(p => p.prompt));
+        isReady = !!(values.text);
     }
 
 
@@ -174,7 +180,7 @@ const QuestionForm = ({
               passage: values.passage,
               questionText: values.text,
               options: values.type === 'multiple-choice' ? values.options : undefined,
-              answer: values.answer || "A good response would discuss...",
+              answer: values.answer || "A good essay for this topic would discuss...",
           };
           
           const result = await generateExplanation(input);
@@ -345,7 +351,7 @@ const QuestionForm = ({
              {questionType === 'essay' && (
                 <div className="space-y-4 rounded-md border p-4">
                   <Label>Essay Prompts</Label>
-                  <p className="text-sm text-muted-foreground">Define three different prompts for the main topic. The student will choose one to answer.</p>
+                   <p className="text-sm text-muted-foreground">Define up to three different prompts for the main topic. At least one is required. The student will choose one to answer.</p>
                   {fields.map((field, index) => (
                     <div key={field.id} className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <FormField
@@ -546,11 +552,11 @@ export default function ManageWritingQuestionsPage() {
       if (data.type !== 'multiple-choice') {
         delete finalData.options;
       }
-       if (data.type !== 'essay') {
-        delete finalData.essayPrompts;
-      }
       if (data.type === 'essay') {
+        finalData.essayPrompts = data.essayPrompts?.filter(p => p.type.trim() && p.prompt.trim()) || [];
         finalData.answer = data.answer || '';
+      } else {
+         delete finalData.essayPrompts;
       }
 
       try {

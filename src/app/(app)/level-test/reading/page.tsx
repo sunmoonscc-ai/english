@@ -148,7 +148,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -160,6 +160,8 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
     if (timeLeft <= 120) return "bg-orange-500";
     return "bg-green-500";
   };
+  
+  const nonEmptyEssayPrompts = currentQuestion.essayPrompts?.filter(p => p.type && p.prompt) || [];
 
   const renderQuestionInput = () => {
     switch(currentQuestion.type) {
@@ -187,14 +189,15 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
                 />
             );
         case 'essay':
+            if (nonEmptyEssayPrompts.length === 0) return null;
             return (
-                <Tabs defaultValue={currentQuestion.essayPrompts?.[0].type} className="w-full">
+                <Tabs defaultValue={nonEmptyEssayPrompts[0].type} className="w-full">
                   <TabsList>
-                    {currentQuestion.essayPrompts?.map(prompt => (
+                    {nonEmptyEssayPrompts.map(prompt => (
                       <TabsTrigger key={prompt.type} value={prompt.type}>{prompt.type}</TabsTrigger>
                     ))}
                   </TabsList>
-                  {currentQuestion.essayPrompts?.map(prompt => (
+                  {nonEmptyEssayPrompts.map(prompt => (
                      <TabsContent key={prompt.type} value={prompt.type}>
                        <Card>
                          <CardHeader>
@@ -511,11 +514,9 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
 export default function ReadingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
   const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
   const [targetUser, setTargetUser] = useState<User | null>(null);
-  const { toast } = useToast();
   const { withLoading } = useLoading();
   
   const studentId = searchParams.get('studentId');
@@ -533,13 +534,11 @@ export default function ReadingLevelTestPage() {
                 if (userDoc.exists()) {
                     userForView = { ...userDoc.data(), uid: userDoc.id } as User;
                 } else {
-                    toast({ variant: 'destructive', title: 'Error', description: 'Student not found.' });
-                    router.push('/dashboard');
+                    setView('no_questions');
                     return;
                 }
             } catch {
-                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load student data.' });
-                router.push('/dashboard');
+                 setView('no_questions');
                 return;
             }
         } else {
@@ -570,14 +569,13 @@ export default function ReadingLevelTestPage() {
                 }
             }
         } catch (error) {
-            toast({ variant: "destructive", title: "Error", description: "Could not load test questions." });
             setView('no_questions');
         }
     };
     
     withLoading(fetchAndDetermineView);
 
-  }, [user, loading, studentId, toast, router, withLoading]);
+  }, [user, loading, studentId, withLoading]);
 
   const handleTestComplete = useCallback(async (testResultData: any) => {
     if (!user) return;
@@ -593,14 +591,9 @@ export default function ReadingLevelTestPage() {
             setView('results');
        } catch (error) {
            console.error("Level test submission failed:", error);
-           toast({
-               variant: "destructive",
-               title: "Submission Failed",
-               description: "Failed to submit your test. Please try again.",
-           });
        }
     });
-  }, [user, reloadUser, toast, withLoading]);
+  }, [user, reloadUser, withLoading]);
 
   const handleRetakeRequest = useCallback(async () => {
       if (!user?.uid) return;
