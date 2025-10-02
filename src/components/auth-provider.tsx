@@ -50,13 +50,14 @@ const fetchFullUserData = async (firebaseUser: FirebaseUser): Promise<User> => {
                 level: data.level,
                 levelTest: data.levelTest,
                 retakeRequests: data.retakeRequests,
+                hasCompletedWritingTest: data.hasCompletedWritingTest || false,
             };
+        } else {
+             // Check for writing test submissions if not in user doc
+            const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), limit(1));
+            const writingTestsSnapshot = await getDocs(writingTestsQuery);
+            fullUser.hasCompletedWritingTest = !writingTestsSnapshot.empty;
         }
-
-        // Check for writing test submissions
-        const writingTestsQuery = query(collection(db, `users/${firebaseUser.uid}/writingTests`), limit(1));
-        const writingTestsSnapshot = await getDocs(writingTestsQuery);
-        fullUser.hasCompletedWritingTest = !writingTestsSnapshot.empty;
 
     } catch (error) {
         console.error("Error fetching user data from Firestore:", error);
@@ -71,14 +72,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const handleAuthStateChanged = useCallback(async (firebaseUser: FirebaseUser | null) => {
     if (firebaseUser) {
-      setLoading(true);
       const fullUser = await fetchFullUserData(firebaseUser);
       setUser(fullUser);
-      setLoading(false);
     } else {
       setUser(null);
-      setLoading(false);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -107,7 +106,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AuthContext.Provider value={value}>
-      {children}
+      {loading ? null : children}
     </AuthContext.Provider>
   );
 };
