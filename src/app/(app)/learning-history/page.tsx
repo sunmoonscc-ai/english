@@ -47,8 +47,8 @@ const formatDate = (date: any) => {
 
 const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [studentHistories, setStudentHistories] = useState<Record<string, any[]>>({});
+    const [loadingStudent, setLoadingStudent] = useState<string | null>(null);
     const { withLoading } = useLoading();
     const router = useRouter();
 
@@ -63,12 +63,12 @@ const TeacherView = () => {
                 console.error("Error fetching students:", error);
             }
         });
-        setIsLoading(false);
     }, [withLoading]);
 
     const fetchStudentHistory = useCallback(async (studentId: string) => {
         if (studentHistories[studentId]) return; // Already fetched
 
+        setLoadingStudent(studentId);
         let fullHistory: any[] = [];
         try {
             const userDoc = await getDoc(doc(db, "users", studentId));
@@ -96,6 +96,8 @@ const TeacherView = () => {
             setStudentHistories(prev => ({...prev, [studentId]: fullHistory}));
         } catch (error) {
             console.error(`Error fetching history for student ${studentId}:`, error);
+        } finally {
+            setLoadingStudent(null);
         }
     }, [studentHistories]);
 
@@ -108,10 +110,6 @@ const TeacherView = () => {
             router.push(path);
         });
     };
-
-    if (isLoading) {
-        return <div className="flex justify-center p-8"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></div>;
-    }
 
     return (
         <Card>
@@ -135,7 +133,9 @@ const TeacherView = () => {
                                 </div>
                             </AccordionTrigger>
                             <AccordionContent>
-                                {studentHistories[student.id] ? (
+                                {loadingStudent === student.id ? (
+                                    <div className="flex justify-center py-4"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+                                ) : studentHistories[student.id] ? (
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
                                         {studentHistories[student.id].map((item, index) => {
@@ -194,9 +194,7 @@ const TeacherView = () => {
                                             <p className="text-muted-foreground">No activities recorded yet.</p>
                                         </div>
                                     )
-                                ) : (
-                                    <div className="flex justify-center py-4"><Loader2 className="h-6 w-6 animate-spin" /></div>
-                                )}
+                                ) : null}
                             </AccordionContent>
                         </AccordionItem>
                     ))}
@@ -211,7 +209,6 @@ const TeacherView = () => {
 
 const StudentView = ({ user }: { user: User }) => {
     const [history, setHistory] = useState<any[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const { withLoading } = useLoading();
     const router = useRouter();
 
@@ -249,8 +246,6 @@ const StudentView = ({ user }: { user: User }) => {
                 console.error("Error fetching learning history:", error);
             }
         });
-
-        setIsLoading(false);
     }, [user, withLoading]);
 
     useEffect(() => {
@@ -262,10 +257,6 @@ const StudentView = ({ user }: { user: User }) => {
             router.push(path);
         });
     };
-
-    if (isLoading) {
-        return <div className="flex justify-center p-8"><Loader2 className="mx-auto h-8 w-8 animate-spin" /></div>;
-    }
 
     return (
         <Card>
@@ -347,11 +338,7 @@ export default function LearningHistoryPage() {
   const { user, loading } = useAuth();
   
   if (loading || !user) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+    return null;
   }
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
 

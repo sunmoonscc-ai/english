@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, Loader2, ClipboardCheck, BookOpen, Edit, Users } from "lucide-react";
+import { Home, History, ClipboardCheck, BookOpen, Edit, Users } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 

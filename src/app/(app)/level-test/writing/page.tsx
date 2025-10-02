@@ -240,7 +240,6 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
 };
 
 enum View {
-  Loading = 'loading',
   Intro = 'intro',
   Testing = 'testing',
   NoQuestions = 'no_questions',
@@ -251,7 +250,7 @@ export default function WritingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const router = useRouter();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [view, setView] = useState<View>(View.Loading);
+  const [view, setView] = useState<View>(View.Intro);
   const { withLoading } = useLoading();
   
   const questionsCollection = "writingTestQuestions";
@@ -322,12 +321,8 @@ export default function WritingLevelTestPage() {
     });
   }, [user, router, withLoading, reloadUser]);
 
-  if (view === View.Loading || !user) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+  if (!user) {
+    return null;
   }
   
   return (

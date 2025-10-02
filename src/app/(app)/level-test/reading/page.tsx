@@ -516,7 +516,7 @@ export default function ReadingLevelTestPage() {
   const { user, loading, reloadUser } = useAuth();
   const searchParams = useSearchParams();
   const [questions, setQuestions] = useState<Question[]>([]);
-  const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
+  const [view, setView] = useState<'intro' | 'testing' | 'results' | 'no_questions'>('intro');
   const [targetUser, setTargetUser] = useState<User | null>(null);
   const { withLoading } = useLoading();
   
@@ -527,56 +527,58 @@ export default function ReadingLevelTestPage() {
     if (loading || !user) return;
 
     const fetchAndDetermineView = async () => {
-        let userForView: User | null = null;
-        if (studentId) {
-            // Admin/Teacher is viewing a student's results
+        await withLoading(async () => {
+            let userForView: User | null = null;
+            if (studentId) {
+                // Admin/Teacher is viewing a student's results
+                try {
+                    const userDoc = await getDoc(doc(db, "users", studentId));
+                    if (userDoc.exists()) {
+                        userForView = { ...userDoc.data(), uid: userDoc.id } as User;
+                    } else {
+                        setView('no_questions');
+                        return;
+                    }
+                } catch {
+                     setView('no_questions');
+                    return;
+                }
+            } else {
+                // User is viewing their own test/results
+                userForView = user;
+            }
+            
+            setTargetUser(userForView);
+
             try {
-                const userDoc = await getDoc(doc(db, "users", studentId));
-                if (userDoc.exists()) {
-                    userForView = { ...userDoc.data(), uid: userDoc.id } as User;
-                } else {
+                const q = query(collection(db, questionsCollection), orderBy("order"));
+                const querySnapshot = await getDocs(q);
+                const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
+                setQuestions(fetchedQuestions);
+                
+                if (fetchedQuestions.length === 0) {
                     setView('no_questions');
                     return;
                 }
-            } catch {
-                 setView('no_questions');
-                return;
-            }
-        } else {
-            // User is viewing their own test/results
-            userForView = user;
-        }
-        
-        setTargetUser(userForView);
+                
+                const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
 
-        try {
-            const q = query(collection(db, questionsCollection), orderBy("order"));
-            const querySnapshot = await getDocs(q);
-            const fetchedQuestions = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Question));
-            setQuestions(fetchedQuestions);
-            
-            if (fetchedQuestions.length === 0) {
-                setView('no_questions');
-                return;
-            }
-            
-            const readingRetakeApproved = userForView?.retakeRequests?.reading?.status === 'approved';
-
-            if (userForView.levelTest && !readingRetakeApproved) {
-                setView('results');
-            } else {
-                if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
-                     setView('no_questions'); // Teachers/Admins can't take the test themselves
+                if (userForView.levelTest && !readingRetakeApproved) {
+                    setView('results');
                 } else {
-                    setView('intro');
+                    if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
+                         setView('no_questions'); // Teachers/Admins can't take the test themselves
+                    } else {
+                        setView('intro');
+                    }
                 }
+            } catch (error) {
+                setView('no_questions');
             }
-        } catch (error) {
-            setView('no_questions');
-        }
+        });
     };
     
-    withLoading(fetchAndDetermineView);
+    fetchAndDetermineView();
 
   }, [user, loading, studentId, withLoading]);
 
@@ -613,12 +615,8 @@ export default function ReadingLevelTestPage() {
       await reloadUser();
   }, [user, reloadUser]);
 
-  if (view === 'loading' || !user) {
-    return (
-      <div className="flex h-full w-full items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
+  if (!user) {
+    return null;
   }
   
   return (
@@ -673,5 +671,3 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
-
-    

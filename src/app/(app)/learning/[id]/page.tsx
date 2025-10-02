@@ -18,6 +18,7 @@ import { Translatable } from '@/components/translatable';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import type { Scenario } from '../page';
+import { useLoading } from '@/contexts/loading-context';
 
 type Message = {
     role: 'user' | 'model' | 'system';
@@ -61,8 +62,9 @@ export default function RolePlayingPage() {
     const params = useParams();
     const { toast } = useToast();
     const { user } = useAuth();
+    const { withLoading } = useLoading();
     
-    const [view, setView] = useState<'loading' | 'intro' | 'chatting'>('loading');
+    const [view, setView] = useState<'intro' | 'chatting'>('intro');
     const [scenario, setScenario] = useState<Scenario | null>(null);
     const [history, setHistory] = useState<Message[]>([]);
     const [userInput, setUserInput] = useState('');
@@ -77,22 +79,23 @@ export default function RolePlayingPage() {
     useEffect(() => {
         const fetchScenario = async () => {
             if (!scenarioId) return;
-            try {
-                const scenarioDoc = await getDoc(doc(db, "rolePlayingScenarios", scenarioId));
-                if (scenarioDoc.exists()) {
-                    setScenario({ id: scenarioDoc.id, ...scenarioDoc.data() } as Scenario);
-                    setView('intro');
-                } else {
-                    toast({ variant: 'destructive', title: 'Error', description: 'Scenario not found.'});
-                    router.replace('/learning');
+            await withLoading(async () => {
+                try {
+                    const scenarioDoc = await getDoc(doc(db, "rolePlayingScenarios", scenarioId));
+                    if (scenarioDoc.exists()) {
+                        setScenario({ id: scenarioDoc.id, ...scenarioDoc.data() } as Scenario);
+                    } else {
+                        toast({ variant: 'destructive', title: 'Error', description: 'Scenario not found.'});
+                        router.replace('/learning');
+                    }
+                } catch (error) {
+                     toast({ variant: 'destructive', title: 'Error', description: 'Failed to load scenario.'});
+                     router.replace('/learning');
                 }
-            } catch (error) {
-                 toast({ variant: 'destructive', title: 'Error', description: 'Failed to load scenario.'});
-                 router.replace('/learning');
-            }
+            });
         };
         fetchScenario();
-    }, [scenarioId, router, toast]);
+    }, [scenarioId, router, toast, withLoading]);
 
     useEffect(() => {
         if (chatContainerRef.current) {
@@ -107,33 +110,35 @@ export default function RolePlayingPage() {
             return;
         }
 
-        setIsSending(true); // Show loading state
-        toast({ title: "Conversation Over", description: "Generating your report..." });
+        await withLoading(async () => {
+            setIsSending(true); // Show loading state
+            toast({ title: "Conversation Over", description: "Generating your report..." });
 
-        try {
-            const conversationData = {
-                userId: user.uid,
-                scenarioId: scenario.id,
-                scenarioTitle: scenario.situation,
-                history,
-                date: serverTimestamp(),
-            };
+            try {
+                const conversationData = {
+                    userId: user.uid,
+                    scenarioId: scenario.id,
+                    scenarioTitle: scenario.situation,
+                    history,
+                    date: serverTimestamp(),
+                };
 
-            const docRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), conversationData);
-            
-            router.push(`/learning/report/${docRef.id}`);
+                const docRef = await addDoc(collection(db, `users/${user.uid}/rolePlays`), conversationData);
+                
+                router.push(`/learning/report/${docRef.id}`);
 
-        } catch (error) {
-            console.error("Error saving conversation:", error);
-            toast({
-                variant: "destructive",
-                title: "Error",
-                description: "Failed to save your conversation. Please try again."
-            });
-            setIsSending(false);
-            router.push('/learning');
-        }
-    }, [user, scenario, history, router, toast]);
+            } catch (error) {
+                console.error("Error saving conversation:", error);
+                toast({
+                    variant: "destructive",
+                    title: "Error",
+                    description: "Failed to save your conversation. Please try again."
+                });
+                setIsSending(false);
+                router.push('/learning');
+            }
+        });
+    }, [user, scenario, history, router, toast, withLoading]);
 
     useEffect(() => {
         if (view !== 'chatting') return;
@@ -204,12 +209,8 @@ export default function RolePlayingPage() {
         return "bg-green-500";
     };
 
-    if (view === 'loading' || !scenario) {
-        return (
-            <div className="flex h-full w-full items-center justify-center">
-                <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-        );
+    if (!scenario) {
+        return null;
     }
     
     if (view === 'intro') {
