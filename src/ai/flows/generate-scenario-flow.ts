@@ -51,7 +51,7 @@ const generateScenarioFlow = ai.defineFlow(
   },
   async (input) => {
     const { output } = await ai.generate({
-      model: 'gemini-1.5-flash-latest',
+      model: 'gemini-pro',
       prompt: {
           ...generateScenarioPrompt,
           input,
