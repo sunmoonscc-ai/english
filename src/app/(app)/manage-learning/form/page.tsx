@@ -105,12 +105,17 @@ export default function ManageLearningFormPage() {
                 situation: data.situation,
             });
 
+            if (!aiResult || !aiResult.agentName || !aiResult.welcomeMessage || !aiResult.prompt) {
+                throw new Error("AI failed to generate required scenario fields.");
+            }
+
             const finalData = {
-                ...data,
+                place: data.place,
+                situation: data.situation,
+                instruction: data.instruction,
                 agentName: aiResult.agentName,
                 welcomeMessage: aiResult.welcomeMessage,
                 prompt: aiResult.prompt,
-                instruction: aiResult.instruction || data.instruction,
                 icon: getIconForPlace(data.place),
                 createdAt: serverTimestamp(),
             };
