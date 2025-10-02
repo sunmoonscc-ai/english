@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
@@ -44,6 +45,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { cn } from '@/lib/utils';
 import React from 'react';
+import { useLoading } from '@/contexts/loading-context';
 
 interface AppUser {
   uid: string;
@@ -74,51 +76,53 @@ export default function UsersPage() {
   const { toast } = useToast();
   const [sortKey, setSortKey] = useState<SortKey>('createdAt');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const { withLoading } = useLoading();
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
 
   const isAdmin = useMemo(() => user?.email?.toLowerCase() === 'admin@gmail.com', [user]);
 
+  const fetchUsers = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const querySnapshot = await getDocs(collection(db, 'users'));
+      const fetchedUsers = querySnapshot.docs.map(
+        (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
+      );
+      setUsers(fetchedUsers);
+    } catch (error) {
+      console.error('Error fetching users:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not load users.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [toast]);
+
   useEffect(() => {
-    const fetchUsers = async () => {
-      if (!isAdmin) return;
-      setIsLoading(true);
-      try {
-        const querySnapshot = await getDocs(collection(db, 'users'));
-        const fetchedUsers = querySnapshot.docs.map(
-          (doc) => ({ ...doc.data(), uid: doc.id } as AppUser)
-        );
-        setUsers(fetchedUsers);
-      } catch (error) {
-        console.error('Error fetching users:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Error',
-          description: 'Could not load users.',
-        });
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
     if (loading) return;
     if (!isAdmin) {
       router.replace('/dashboard');
       return;
     }
     fetchUsers();
-  }, [user, loading, router, isAdmin, toast]);
+  }, [user, loading, router, isAdmin, fetchUsers]);
 
-  const withActionLoading = async (action: string, fn: () => Promise<void>) => {
-    setActionLoading(prev => ({...prev, [action]: true}));
-    try {
-      await fn();
-    } finally {
-      setActionLoading(prev => ({...prev, [action]: false}));
-    }
+  const runAction = async (actionId: string, fn: () => Promise<void>, loadingMessage: string) => {
+    await withLoading(async () => {
+      setActionLoading(prev => ({...prev, [actionId]: true}));
+      try {
+        await fn();
+      } finally {
+        setActionLoading(prev => ({...prev, [actionId]: false}));
+      }
+    }, loadingMessage);
   }
   
   const handleApprove = async (studentId: string) => {
-    await withActionLoading(`approve-${studentId}`, async () => {
+    await runAction(`approve-${studentId}`, async () => {
       try {
         const studentDocRef = doc(db, "users", studentId);
         await updateDoc(studentDocRef, {
@@ -126,35 +130,33 @@ export default function UsersPage() {
           level: deleteField(),
           levelTest: deleteField(),
         });
-        const updatedUsers = users.map(u => u.uid === studentId ? { ...u, retakeRequestStatus: 'approved', level: undefined, levelTest: undefined } : u);
-        setUsers(updatedUsers);
+        await fetchUsers();
         toast({ title: "Success", description: "Retake request approved. The student can now retake the test." });
       } catch(error) {
         console.error("Error approving request:", error);
         toast({ variant: "destructive", title: "Error", description: "Could not approve the request." });
       }
-    });
+    }, "Approving request...");
   };
 
   const handleDecline = async (studentId: string) => {
-    await withActionLoading(`decline-${studentId}`, async () => {
+    await runAction(`decline-${studentId}`, async () => {
       try {
         const studentDocRef = doc(db, "users", studentId);
         await updateDoc(studentDocRef, {
           retakeRequestStatus: 'declined',
         });
-        const updatedUsers = users.map(u => u.uid === studentId ? { ...u, retakeRequestStatus: 'declined' } : u);
-        setUsers(updatedUsers);
+        await fetchUsers();
         toast({ title: "Success", description: "Retake request has been declined." });
       } catch (error) {
         console.error("Error declining request:", error);
         toast({ variant: "destructive", title: "Error", description: "Could not decline the request." });
       }
-    });
+    }, "Declining request...");
   };
 
   const handleResetPassword = async (targetUser: AppUser) => {
-    await withActionLoading(`reset-${targetUser.uid}`, async () => {
+    await runAction(`reset-${targetUser.uid}`, async () => {
       try {
         const result = await resetUserPassword({ uid: targetUser.uid, email: targetUser.email });
         if (!result.success) {
@@ -172,11 +174,11 @@ export default function UsersPage() {
             description: `Could not reset password for ${targetUser.displayName}.`,
         });
       }
-    });
+    }, `Resetting password for ${targetUser.displayName}...`);
   };
 
   const handleDeleteUser = async (uid: string) => {
-    await withActionLoading(`delete-${uid}`, async () => {
+    await runAction(`delete-${uid}`, async () => {
       try {
           const result = await deleteUserInServer({ uid });
           if (result.success) {
@@ -192,7 +194,7 @@ export default function UsersPage() {
           console.error("Error deleting user:", error);
           toast({ variant: "destructive", title: "Error", description: "Could not delete the user." });
       }
-    });
+    }, "Deleting user...");
   };
 
   const handleSort = (key: SortKey) => {

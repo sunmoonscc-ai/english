@@ -22,6 +22,7 @@ import { Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { useLoading } from "@/contexts/loading-context";
 
 const profileFormSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -41,7 +42,9 @@ const passwordFormSchema = z.object({
 export default function ProfilePage() {
   const { user, loading, reloadUser } = useAuth();
   const { toast } = useToast();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { withLoading } = useLoading();
+  const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
+  const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
   
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -76,30 +79,32 @@ export default function ProfilePage() {
       return;
     }
     
-    setIsSubmitting(true);
-    try {
-      await updateProfile(user, { displayName: values.name });
-      
-      const userDocRef = doc(db, "users", user.uid);
-      await setDoc(userDocRef, {
-        displayName: values.name,
-      }, { merge: true });
+    await withLoading(async () => {
+      setIsSubmittingProfile(true);
+      try {
+        await updateProfile(user, { displayName: values.name });
+        
+        const userDocRef = doc(db, "users", user.uid);
+        await setDoc(userDocRef, {
+          displayName: values.name,
+        }, { merge: true });
 
-      await reloadUser();
-      toast({
-        title: "Profile Updated",
-        description: "Your profile has been updated successfully.",
-      });
-    } catch(error) {
-      console.error("Profile update failed:", error);
-      toast({
-          variant: "destructive",
-          title: "Update Failed",
-          description: "Could not update your profile. Please try again.",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+        await reloadUser();
+        toast({
+          title: "Profile Updated",
+          description: "Your profile has been updated successfully.",
+        });
+      } catch(error) {
+        console.error("Profile update failed:", error);
+        toast({
+            variant: "destructive",
+            title: "Update Failed",
+            description: "Could not update your profile. Please try again.",
+        });
+      } finally {
+        setIsSubmittingProfile(false);
+      }
+    }, 'Updating profile...');
   }
 
   async function onPasswordSubmit(values: z.infer<typeof passwordFormSchema>) {
@@ -108,29 +113,35 @@ export default function ProfilePage() {
       return;
     }
 
-    setIsSubmitting(true);
-    try {
-      const credential = EmailAuthProvider.credential(user.email!, values.currentPassword);
-      await reauthenticateWithCredential(user, credential);
-      await updatePassword(user, values.newPassword);
-      toast({
-          title: "Password Updated",
-          description: "Your password has been changed successfully.",
-      });
-      passwordForm.reset();
-    } catch(error) {
-      toast({
-          variant: "destructive",
-          title: "Password Change Failed",
-          description: "Could not change your password. Please check your current password and try again.",
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
+    await withLoading(async () => {
+      setIsSubmittingPassword(true);
+      try {
+        const credential = EmailAuthProvider.credential(user.email!, values.currentPassword);
+        await reauthenticateWithCredential(user, credential);
+        await updatePassword(user, values.newPassword);
+        toast({
+            title: "Password Updated",
+            description: "Your password has been changed successfully.",
+        });
+        passwordForm.reset();
+      } catch(error) {
+        toast({
+            variant: "destructive",
+            title: "Password Change Failed",
+            description: "Could not change your password. Please check your current password and try again.",
+        });
+      } finally {
+        setIsSubmittingPassword(false);
+      }
+    }, 'Changing password...');
   }
 
   if (loading) {
-    return null; // The global loader will be shown via the layout
+    return (
+      <div className="flex h-full w-full items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
   }
 
   return (
@@ -173,9 +184,9 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {isSubmitting ? "Saving..." : "Save Changes"}
+                <Button type="submit" disabled={isSubmittingProfile}>
+                  {isSubmittingProfile && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Changes
                 </Button>
               </form>
             </Form>
@@ -231,9 +242,9 @@ export default function ProfilePage() {
                     </FormItem>
                   )}
                 />
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {isSubmitting ? "Saving..." : "Change Password"}
+                <Button type="submit" disabled={isSubmittingPassword}>
+                  {isSubmittingPassword && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Change Password
                 </Button>
               </form>
             </Form>

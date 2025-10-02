@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { User } from "@/components/auth-provider";
 import {
@@ -21,6 +22,7 @@ import { collection, query, where, getDocs, Timestamp, doc, getDoc } from "fireb
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useLoading } from "@/contexts/loading-context";
 
 interface Student extends User {
   id: string;
@@ -46,23 +48,23 @@ const TeacherView = () => {
     const [students, setStudents] = useState<Student[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
-        const fetchStudents = async () => {
-            setIsLoading(true);
-            try {
-                const q = query(collection(db, "users"), where("job", "==", "student"));
-                const querySnapshot = await getDocs(q);
-                const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-                setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
-            } catch (error) {
-                console.error("Error fetching students:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchStudents();
+    const fetchStudents = useCallback(async () => {
+        setIsLoading(true);
+        try {
+            const q = query(collection(db, "users"), where("job", "==", "student"));
+            const querySnapshot = await getDocs(q);
+            const studentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
+            setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
+        } catch (error) {
+            console.error("Error fetching students:", error);
+        } finally {
+            setIsLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        fetchStudents();
+    }, [fetchStudents]);
 
     if (isLoading) {
         return <Loader2 className="mx-auto h-8 w-8 animate-spin" />;
@@ -126,35 +128,35 @@ const StudentView = ({ user }: { user: User }) => {
     const [history, setHistory] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    useEffect(() => {
-        const fetchHistory = async () => {
-            if (!user.uid) return;
-            setIsLoading(true);
-            try {
-                let fullHistory: any[] = [];
-                
-                const userDoc = await getDoc(doc(db, "users", user.uid));
-                if (userDoc.exists() && userDoc.data().levelTest) {
-                    fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
-                }
-
-                fullHistory.sort((a, b) => {
-                    const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
-                    const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
-                    return dateB - dateA;
-                });
-                
-                setHistory(fullHistory);
-
-            } catch (error) {
-                console.error("Error fetching learning history:", error);
-            } finally {
-                setIsLoading(false);
+    const fetchHistory = useCallback(async () => {
+        if (!user.uid) return;
+        setIsLoading(true);
+        try {
+            let fullHistory: any[] = [];
+            
+            const userDoc = await getDoc(doc(db, "users", user.uid));
+            if (userDoc.exists() && userDoc.data().levelTest) {
+                fullHistory.push({ type: 'levelTest', ...userDoc.data().levelTest });
             }
-        };
 
-        fetchHistory();
+            fullHistory.sort((a, b) => {
+                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                return dateB - dateA;
+            });
+            
+            setHistory(fullHistory);
+
+        } catch (error) {
+            console.error("Error fetching learning history:", error);
+        } finally {
+            setIsLoading(false);
+        }
     }, [user]);
+
+    useEffect(() => {
+        fetchHistory();
+    }, [fetchHistory]);
 
     if (isLoading) {
         return <Loader2 className="mx-auto h-8 w-8 animate-spin" />;

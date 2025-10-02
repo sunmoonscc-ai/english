@@ -20,6 +20,7 @@ import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { useLoading } from '@/contexts/loading-context';
 
 export interface Question {
   id: string;
@@ -59,7 +60,7 @@ const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartT
 
 const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   questions: Question[];
-  onTestComplete: (result: { answers: Record<string, string>; score: number; level: string; }) => void;
+  onTestComplete: (result: { answers: Record<string, string>; score: number; level: string; }) => Promise<void>;
   user: User;
   timeLimit: number;
 }) => {
@@ -100,27 +101,10 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
         score,
         level,
     };
+    
+    await onTestComplete(testResultData);
+    setIsSubmitting(false);
 
-    try {
-      if (user) {
-        const userDocRef = doc(db, "users", user.uid);
-        await updateDoc(userDocRef, {
-          level,
-          levelTest: testResultData,
-          retakeRequestStatus: 'none', // Reset request status after test
-        });
-        onTestComplete(testResultData);
-      }
-    } catch (error) {
-      console.error("Level test submission failed:", error);
-      toast({
-        variant: "destructive",
-        title: "An error occurred",
-        description: "Failed to submit your test. Please try again.",
-      });
-    } finally {
-        setIsSubmitting(false);
-    }
   }, [isSubmitting, questions, answers, user, onTestComplete, toast]);
 
   useEffect(() => {
@@ -156,7 +140,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev + 1);
+      setCurrentQuestionIndex(prev => prev - 1);
     }
   };
 
@@ -195,7 +179,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
         {currentQuestion.type === 'multiple-choice' ? (
           <RadioGroup
             value={answers[currentQuestion.id] || ''}
-            onValueChange={(value) => handleAnswerChange(currentQuestion.id, value)}
+            onValuechaange={(value) => handleAnswerChange(currentQuestion.id, value)}
             className="space-y-2"
           >
             {currentQuestion.options.map((opt) => (
@@ -230,13 +214,14 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   );
 };
 
-const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, questions: Question[], onRetakeRequest?: () => void }) => {
+const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, questions: Question[], onRetakeRequest?: () => Promise<void> }) => {
     const reportRef = useRef<HTMLDivElement>(null);
     const [isDownloading, setIsDownloading] = useState(false);
     const [isRequesting, setIsRequesting] = useState(false);
     const [expandedExplanations, setExpandedExplanations] = useState<Set<string>>(new Set());
     const router = useRouter();
     const { toast } = useToast();
+    const { withLoading } = useLoading();
 
     const { level, levelTest, retakeRequestStatus, displayName } = user;
     const { answers, score } = levelTest || {};
@@ -269,26 +254,34 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
     
     const handleDownload = async () => {
         if (!reportRef.current) return;
-        setIsDownloading(true);
-        try {
-            const canvas = await html2canvas(reportRef.current, { scale: 2 });
-            const imgData = canvas.toDataURL('image/png');
-            
-            const now = new Date();
-            const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${displayName || 'user'}.pdf`;
+        
+        await withLoading(async () => {
+            setIsDownloading(true);
+            try {
+                const canvas = await html2canvas(reportRef.current, { scale: 2 });
+                const imgData = canvas.toDataURL('image/png');
+                
+                const now = new Date();
+                const fileName = `${format(now, 'yyyyMMdd_HHmm')}_${displayName || 'user'}.pdf`;
 
-            const pdf = new jsPDF({
-                orientation: 'p',
-                unit: 'px',
-                format: [canvas.width, canvas.height],
-            });
-            pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
-            pdf.save(fileName);
-        } catch (error) {
-            console.error("Error generating PDF:", error);
-        } finally {
-            setIsDownloading(false);
-        }
+                const pdf = new jsPDF({
+                    orientation: 'p',
+                    unit: 'px',
+                    format: [canvas.width, canvas.height],
+                });
+                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                pdf.save(fileName);
+            } catch (error) {
+                console.error("Error generating PDF:", error);
+                 toast({
+                    variant: "destructive",
+                    title: "Download Failed",
+                    description: "Could not generate the PDF report."
+                });
+            } finally {
+                setIsDownloading(false);
+            }
+        }, "Generating PDF report...");
     };
     
     const getOptionText = (question: Question, optionId: string) => {
@@ -299,23 +292,25 @@ const TestResultViewer = ({ user, questions, onRetakeRequest }: { user: User, qu
 
     const handleRetakeRequest = async () => {
       if (!onRetakeRequest) return;
-      setIsRequesting(true);
-      try {
-        await onRetakeRequest();
-        toast({
-          title: "Request Sent",
-          description: "Your request to retake the test has been sent to the administrator."
-        });
-      } catch (error) {
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Failed to send your request. Please try again."
-        });
-        console.error("Error sending retake request: ", error);
-      } finally {
-        setIsRequesting(false);
-      }
+      await withLoading(async () => {
+        setIsRequesting(true);
+        try {
+          await onRetakeRequest();
+          toast({
+            title: "Request Sent",
+            description: "Your request to retake the test has been sent to the administrator."
+          });
+        } catch (error) {
+          toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Failed to send your request. Please try again."
+          });
+          console.error("Error sending retake request: ", error);
+        } finally {
+          setIsRequesting(false);
+        }
+      }, "Sending request...");
     };
 
     const renderFooter = () => {
@@ -431,6 +426,7 @@ export default function ReadingLevelTestPage() {
   const [view, setView] = useState<'loading' | 'intro' | 'testing' | 'results' | 'no_questions'>('loading');
   const [targetUser, setTargetUser] = useState<User | null>(null);
   const { toast } = useToast();
+  const { withLoading } = useLoading();
   
   const studentId = searchParams.get('studentId');
 
@@ -476,8 +472,8 @@ export default function ReadingLevelTestPage() {
             if (userForView.levelTest && userForView.retakeRequestStatus !== 'approved') {
                 setView('results');
             } else {
-                if (user.job === 'teacher' && !studentId) {
-                    setView('no_questions'); // Teachers can't take the test themselves
+                if ((user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId) {
+                    setView('no_questions'); // Teachers/Admins can't take the test themselves
                 } else {
                     setView('intro');
                 }
@@ -492,11 +488,28 @@ export default function ReadingLevelTestPage() {
 
   }, [user, loading, studentId, router, toast]);
 
-  const handleTestComplete = useCallback(async () => {
-    setView('loading');
-    await reloadUser();
-    // The useEffect will re-run with the updated user data and determine the view.
-  }, [reloadUser]);
+  const handleTestComplete = useCallback(async (testResultData: any) => {
+    if (!user) return;
+    await withLoading(async () => {
+       try {
+            const userDocRef = doc(db, "users", user.uid);
+            await updateDoc(userDocRef, {
+                level: testResultData.level,
+                levelTest: testResultData,
+                retakeRequestStatus: 'none',
+            });
+            await reloadUser();
+            setView('results');
+       } catch (error) {
+           console.error("Level test submission failed:", error);
+           toast({
+               variant: "destructive",
+               title: "Submission Failed",
+               description: "Failed to submit your test. Please try again.",
+           });
+       }
+    }, "Submitting your test...");
+  }, [user, reloadUser, toast, withLoading]);
 
   const handleRetakeRequest = useCallback(async () => {
       if (!user?.uid) return;
@@ -527,7 +540,7 @@ export default function ReadingLevelTestPage() {
                 </CardHeader>
                 <CardContent>
                     <p className="text-muted-foreground">The level test is not available at the moment. Please check back later.</p>
-                     {user.job === 'teacher' && !studentId && (
+                     {(user.job === 'teacher' || user.email === 'admin@gmail.com') && !studentId && (
                         <Button className="mt-4" onClick={() => router.push('/level-test/manage')}>
                             Manage Questions
                         </Button>

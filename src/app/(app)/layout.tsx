@@ -68,7 +68,6 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const visibleNavItems = isAdmin ? [...navItems, ...adminNavItems] : navItems;
 
-
   return (
     <SidebarProvider>
       <Sidebar className="print:hidden">

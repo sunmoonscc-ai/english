@@ -30,6 +30,7 @@ import { doc, setDoc, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useState } from "react";
+import { useLoading } from "@/contexts/loading-context";
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -54,6 +55,7 @@ export default function SignupPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { withLoading } = useLoading();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -66,42 +68,45 @@ export default function SignupPage() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    setIsSubmitting(true);
-    try {
-      const userCredential = await createUserWithEmailAndPassword(
-          auth,
-          values.email,
-          values.password
-      );
-      const user = userCredential.user;
+    await withLoading(async () => {
+      setIsSubmitting(true);
+      try {
+        const userCredential = await createUserWithEmailAndPassword(
+            auth,
+            values.email,
+            values.password
+        );
+        const user = userCredential.user;
 
-      await updateProfile(user, {
-          displayName: values.name,
-      });
-
-      await setDoc(doc(db, "users", user.uid), {
-          uid: user.uid,
-          displayName: values.name,
-          email: values.email,
-          job: values.job,
-          createdAt: Timestamp.now(),
-          retakeRequestStatus: 'none',
-      });
-      
-      toast({
-          title: "Signup Successful",
-          description: "Your account has been created.",
-      });
-      router.push("/dashboard");
-
-    } catch(error: any) {
-        toast({
-            variant: "destructive",
-            title: "Signup Failed",
-            description: error.message || "An unexpected error occurred.",
+        await updateProfile(user, {
+            displayName: values.name,
         });
+
+        await setDoc(doc(db, "users", user.uid), {
+            uid: user.uid,
+            displayName: values.name,
+            email: values.email,
+            job: values.job,
+            createdAt: Timestamp.now(),
+            retakeRequestStatus: 'none',
+        });
+        
+        toast({
+            title: "Signup Successful",
+            description: "Your account has been created.",
+        });
+        router.push("/dashboard");
+
+      } catch(error: any) {
+          toast({
+              variant: "destructive",
+              title: "Signup Failed",
+              description: error.message || "An unexpected error occurred.",
+          });
+      } finally {
         setIsSubmitting(false);
-    }
+      }
+    }, 'Creating your account...');
   }
 
   return (

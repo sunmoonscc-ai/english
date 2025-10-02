@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useAuth } from "@/hooks/use-auth";
@@ -13,6 +14,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Welcome to EduSim English!</CardTitle>
+
           </CardHeader>
           <CardContent>
             <div className="text-muted-foreground">
