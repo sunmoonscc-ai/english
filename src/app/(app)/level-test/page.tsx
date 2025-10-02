@@ -9,6 +9,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
 import { useLoading } from "@/contexts/loading-context";
+import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 interface TestCategory {
   id: string;
@@ -75,10 +77,29 @@ export default function LevelTestCategoryPage() {
   const router = useRouter();
   const { showLoading } = useLoading();
 
-  const handleCardClick = (href: string) => {
-    if (href === '#') return;
+  const handleCardClick = async (category: TestCategory) => {
+    if (category.disabled) return;
+    
     showLoading();
-    router.push(href);
+
+    if (category.id === 'writing' && user?.uid) {
+      const writingRetakeApproved = user?.retakeRequests?.writing?.status === 'approved';
+      if (!writingRetakeApproved) {
+        const submissionsQuery = query(
+          collection(db, `users/${user.uid}/writingTests`),
+          orderBy('date', 'desc'),
+          limit(1)
+        );
+        const submissionSnapshot = await getDocs(submissionsQuery);
+        if (!submissionSnapshot.empty) {
+          const latestSubmissionId = submissionSnapshot.docs[0].id;
+          router.push(`/level-test/writing/report/${latestSubmissionId}`);
+          return;
+        }
+      }
+    }
+    
+    router.push(category.href);
   };
 
   return (
@@ -103,7 +124,7 @@ export default function LevelTestCategoryPage() {
                   ? "bg-muted/50 cursor-not-allowed"
                   : "hover:shadow-xl cursor-pointer"
               )}
-              onClick={isClickable ? () => handleCardClick(category.href) : undefined}
+              onClick={isClickable ? () => handleCardClick(category) : undefined}
               aria-disabled={!isClickable}
             >
               <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
