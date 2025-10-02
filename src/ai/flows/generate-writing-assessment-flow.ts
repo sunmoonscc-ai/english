@@ -73,14 +73,12 @@ const generateWritingAssessmentFlow = ai.defineFlow(
       }))
     };
 
-    const { output } = await ai.generate({
-        model: 'gemini-pro',
-        prompt: {
-            ...assessmentPrompt,
-            input: promptInput,
-        },
-    });
+    const { output } = await assessmentPrompt(promptInput);
     
-    return output!;
+    if (!output) {
+        throw new Error("AI assessment returned null or undefined.");
+    }
+
+    return output;
   }
 );
