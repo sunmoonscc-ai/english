@@ -160,7 +160,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   };
 
   const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
-  const isBlinking = (timeLeft / totalTime) < 0.1;
+  const isBlinking = (timeLeft / totalTime) < 0.1 || timeLeft < 10;
 
   return (
     <Card>
