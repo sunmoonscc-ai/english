@@ -9,7 +9,7 @@ import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Timer, Mic, Send, User as UserIcon } from 'lucide-react';
+import { Loader2, Timer, Mic, Send, User as UserIcon, MessageSquare } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
@@ -42,20 +42,19 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
       mediaRecorderRef.current.stop();
     }
     setIsRecording(false);
-    
-    if (audioChunksRef.current.length > 0) {
-      const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-      audioChunksRef.current = [];
-      return audioBlob;
-    }
-    return null;
   }, []);
 
   const handleStopAndTranscribe = useCallback(async () => {
-    const audioBlob = stopRecording();
-    if (!audioBlob) return;
+    stopRecording();
+    
+    if (audioChunksRef.current.length === 0) {
+      return;
+    }
     
     setIsTranscribing(true);
+    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+    audioChunksRef.current = [];
+    
     try {
       const reader = new FileReader();
       reader.readAsDataURL(audioBlob);
@@ -77,23 +76,34 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   
   const handleToggleRecording = () => {
     if (isRecording) {
-      // This button now only starts, stop is via the send button.
+      // This button only starts, stop is via the send button.
       return;
     }
 
-    if (!stream) return;
-    setIsRecording(true);
-    
-    mediaRecorderRef.current = new MediaRecorder(stream);
-    audioChunksRef.current = [];
-    
-    mediaRecorderRef.current.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-            audioChunksRef.current.push(event.data);
-        }
+    if (!stream) {
+        toast({ variant: "destructive", title: "Microphone Error", description: "Microphone stream not available." });
+        return;
     };
     
-    mediaRecorderRef.current.start();
+    try {
+      setIsRecording(true);
+      
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      
+      mediaRecorderRef.current.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+              audioChunksRef.current.push(event.data);
+          }
+      };
+      
+      mediaRecorderRef.current.start();
+
+    } catch (error) {
+        console.error("Error starting recording:", error);
+        toast({ variant: "destructive", title: "Recording Error", description: "Could not start recording." });
+        setIsRecording(false);
+    }
   };
 
   const handleSubmit = useCallback(async () => {
@@ -249,21 +259,6 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
 const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
     const router = useRouter();
     const timeLimit = scenario.timeLimit || 60;
-    const { toast } = useToast();
-
-    const handleStart = async () => {
-        try {
-            await navigator.mediaDevices.getUserMedia({ audio: true });
-            onStartTest();
-        } catch (err) {
-            console.error("Microphone permission denied:", err);
-            toast({
-                variant: "destructive",
-                title: "Microphone Required",
-                description: "Please allow microphone access in your browser settings to start the test.",
-            });
-        }
-    };
     
     return (
         <Card className="text-center">
@@ -279,7 +274,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-                <Button onClick={handleStart} size="lg">
+                <Button onClick={onStartTest} size="lg">
                     Start Test
                 </Button>
                  <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests/role-play/speaking')}>Back to Scenarios</Button>
@@ -293,6 +288,7 @@ export default function RolePlaySpeakingTestPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { toast } = useToast();
   const [view, setView] = useState<'intro' | 'testing'>('intro');
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -325,7 +321,11 @@ export default function RolePlaySpeakingTestPage() {
         setView('testing');
     } catch (err) {
         console.error("Microphone permission denied:", err);
-        alert("Microphone permission is required to start the test. Please check your browser settings.");
+        toast({
+            variant: "destructive",
+            title: "Microphone Required",
+            description: "Please allow microphone access in your browser settings to start the test.",
+        });
     }
   };
 
