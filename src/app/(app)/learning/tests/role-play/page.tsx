@@ -67,6 +67,12 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     scrollToBottom();
   }, [conversation, isWaitingForAI]);
 
+   useEffect(() => {
+    if (!isWaitingForAI) {
+      textareaRef.current?.focus();
+    }
+  }, [isWaitingForAI]);
+
   const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
@@ -119,23 +125,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     }
   }, [user, router, toast, isSubmitting, scenario.title, scenario.description]);
 
-  const startTimer = useCallback(() => {
-    timerRef.current = setInterval(() => {
-        setTimeLeft(prevTime => {
-            const newTime = prevTime - 1;
-            if (newTime <= 0) {
-                if(timerRef.current) clearInterval(timerRef.current);
-                setConversation(currentConversation => {
-                    handleSubmit(currentConversation);
-                    return currentConversation;
-                });
-                return 0;
-            }
-            return newTime;
-        });
-    }, 1000);
-  }, [handleSubmit]);
-
   const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
       setIsWaitingForAI(true);
       try {
@@ -150,28 +139,48 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          setConversation(currentConversation => {
-              handleSubmit(currentConversation);
-              return currentConversation;
-          });
+          // Stop the test on AI error to prevent loops
+          if (timerRef.current) clearInterval(timerRef.current);
+          await handleSubmit(currentConversation);
       } finally {
           setIsWaitingForAI(false);
-          textareaRef.current?.focus();
       }
   }, [handleSubmit, toast, scenario.title, scenario.description, user]);
 
   useEffect(() => {
     if (!initialized.current) {
         initialized.current = true;
-        startTimer();
+        
+        // Start the first AI question
         getNextAIQuestion([]);
+
+        // Start the timer
+        timerRef.current = setInterval(() => {
+            setTimeLeft(prevTime => {
+                if (prevTime <= 1) {
+                    if (timerRef.current) clearInterval(timerRef.current);
+                    // This function now needs access to the latest conversation state.
+                    // We'll pass it via the setConversation callback to ensure it's up-to-date.
+                    setConversation(currentConversation => {
+                        handleSubmit(currentConversation);
+                        return currentConversation;
+                    });
+                    return 0;
+                }
+                return prevTime - 1;
+            });
+        }, 1000);
     }
+    
+    // Cleanup function
     return () => {
         if (timerRef.current) {
             clearInterval(timerRef.current);
         }
     }
-  }, [getNextAIQuestion, startTimer]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty dependency array ensures this runs only once.
+
 
   const handleSendAnswer = async () => {
     if (!currentAnswer.trim() || isSubmitting || isWaitingForAI) return;
@@ -179,7 +188,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text: currentAnswer }];
     setConversation(newConversation);
     setCurrentAnswer("");
-    textareaRef.current?.focus();
 
     await getNextAIQuestion(newConversation);
   };
@@ -228,7 +236,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                      )}
                 </div>
             ))}
-             {isWaitingForAI && (
+             {isWaitingForAI && conversation.length > 0 && (
                  <div className="flex gap-3">
                     <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                         <MessageSquare className="h-5 w-5"/>
@@ -308,3 +316,5 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
+
+    
