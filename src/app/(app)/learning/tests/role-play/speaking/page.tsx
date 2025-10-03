@@ -22,7 +22,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-    const [isProcessing, setIsProcessing] = useState(false);
+    const [isProcessing, setIsProcessing] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isRecording, setIsRecording] = useState(false);
     const [timeLeft, setTimeLeft] = useState(30);
@@ -100,6 +100,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
     const handleTranscription = useCallback(async (audioBlob: Blob) => {
         if (audioBlob.size === 0) {
+            toast({ variant: "destructive", title: "Empty Recording", description: "No audio was recorded." });
             setIsProcessing(false);
             return;
         }
@@ -128,6 +129,8 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
         }
+        setIsRecording(false);
+        setIsProcessing(true); // Start processing after stopping
     }, []);
 
     const handleStartRecording = useCallback(async () => {
@@ -149,12 +152,10 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
                 handleTranscription(audioBlob);
                 stream.getTracks().forEach(track => track.stop());
-                setIsRecording(false);
             };
             
             recorder.start();
             setIsRecording(true);
-            setIsProcessing(true); // Set processing to true during recording and transcription
         } catch (err) {
             console.error("Mic access denied:", err);
             toast({ variant: "destructive", title: "Microphone permission needed" });
@@ -230,7 +231,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                     <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Redirecting to report...</div>
                 ) : (
                      <Button onClick={isRecording ? handleStopRecording : handleStartRecording} disabled={isProcessing || timeLeft <= 0}>
-                        {isProcessing && !isRecording ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...</> : 
+                        {isProcessing ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...</> : 
                          isRecording ? <><StopCircle className="mr-2 h-5 w-5"/> Stop</> : 
                          <><Mic className="mr-2 h-5 w-5" /> Speak</>}
                     </Button>
