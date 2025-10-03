@@ -2,10 +2,12 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MessageCircle } from "lucide-react";
+import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck, MessageCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
+import { Badge } from "@/components/ui/badge";
 
 interface LearningCategory {
   id: string;
@@ -18,22 +20,81 @@ interface LearningCategory {
 
 const learningCategories: LearningCategory[] = [
   {
+    id: "reading",
+    title: "Reading",
+    description: "Assess your English reading skills with a comprehensive test.",
+    icon: BookOpen,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "writing",
+    title: "Writing",
+    description: "Evaluate your skills in writing clear, structured text.",
+    icon: PenSquare,
+    href: "/learning/tests/writing",
+    disabled: false,
+  },
+  {
+    id: "speaking",
+    title: "Speaking",
+    description: "Test your fluency, pronunciation, and spoken interaction.",
+    icon: Mic,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "listening",
+    title: "Listening",
+    description: "Check your comprehension of spoken English.",
+    icon: Headphones,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "vocabulary",
+    title: "Vocabulary",
+    description: "Measure the range and accuracy of your vocabulary.",
+    icon: SpellCheck,
+    href: "#",
+    disabled: true,
+  },
+  {
+    id: "grammar",
+    title: "Grammar",
+    description: "Evaluate your knowledge of English grammatical structures.",
+    icon: Brain,
+    href: "#",
+    disabled: true,
+  },
+    {
     id: "role-play",
     title: "Role-Play",
     description: "Practice real-world conversations with an AI partner.",
     icon: MessageCircle,
-    href: "/learning/tests",
+    href: "#", // To be implemented
     disabled: false,
   },
 ];
 
 export default function LearningCategoryPage() {
   const router = useRouter();
+  const { user } = useAuth();
 
-  const handleCardClick = (href: string) => {
-    if (href === "#") return;
-    router.push(href);
+  const handleCardClick = (category: LearningCategory) => {
+    if (category.disabled) return;
+    
+    if (category.id === 'writing' && user) {
+      const writingRetakeApproved = user.retakeRequests?.writing?.status === 'approved';
+      if (user.writingTest && !writingRetakeApproved) {
+          router.push(`/learning/tests/writing/report?from=learning`);
+          return;
+      }
+    }
+
+    router.push(category.href);
   };
+
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -56,7 +117,7 @@ export default function LearningCategoryPage() {
                   ? "bg-muted/50 cursor-not-allowed"
                   : "hover:shadow-xl cursor-pointer"
               )}
-              onClick={isClickable ? () => handleCardClick(category.href) : undefined}
+              onClick={isClickable ? () => handleCardClick(category) : undefined}
             >
               <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
                  <Icon className={cn("h-16 w-16", !isClickable ? "text-muted-foreground" : "text-primary")} />
@@ -68,6 +129,11 @@ export default function LearningCategoryPage() {
                 <CardDescription className="mt-2 text-muted-foreground">
                   {category.description}
                 </CardDescription>
+                 {category.id === 'writing' && user?.writingCefrLevel && (
+                    <Badge className="absolute top-4 right-4 text-lg font-bold p-2">
+                        {user.writingCefrLevel}
+                    </Badge>
+                 )}
               </CardContent>
             </Card>
           );
