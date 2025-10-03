@@ -9,9 +9,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { speechToText } from "@/ai/flows/speech-to-text-flow";
-import { Mic, Play, Loader2, Send } from "lucide-react";
+import { Mic, Play, Loader2, Send, Timer } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Progress } from "@/components/ui/progress";
 
-const RECORDING_DURATION = 5;
+const RECORDING_DURATION = 30;
 
 const TestView = () => {
     const { toast } = useToast();
@@ -19,19 +21,19 @@ const TestView = () => {
 
     const [isRecording, setIsRecording] = useState(false);
     const [isTranscribing, setIsTranscribing] = useState(false);
-    const [countdown, setCountdown] = useState(RECORDING_DURATION);
+    const [timeLeft, setTimeLeft] = useState(RECORDING_DURATION);
     const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
     const [transcribedText, setTranscribedText] = useState("");
 
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
-    const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+    const timerIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
     
     const cleanup = useCallback(() => {
-        if (countdownIntervalRef.current) {
-            clearInterval(countdownIntervalRef.current);
-            countdownIntervalRef.current = null;
+        if (timerIntervalRef.current) {
+            clearInterval(timerIntervalRef.current);
+            timerIntervalRef.current = null;
         }
         if (streamRef.current) {
             streamRef.current.getTracks().forEach(track => track.stop());
@@ -45,6 +47,29 @@ const TestView = () => {
     useEffect(() => {
         return () => cleanup();
     }, [cleanup]);
+
+    useEffect(() => {
+        if (!isRecording) return;
+        
+        if (timeLeft <= 0) {
+            if (mediaRecorderRef.current?.state === 'recording') {
+                mediaRecorderRef.current.stop();
+            }
+            if (timerIntervalRef.current) {
+                clearInterval(timerIntervalRef.current);
+            }
+            setIsRecording(false);
+            return;
+        }
+        
+        timerIntervalRef.current = setInterval(() => {
+            setTimeLeft(prev => prev - 1);
+        }, 1000);
+
+        return () => {
+            if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+        }
+    }, [isRecording, timeLeft]);
     
     const handleStartRecording = async () => {
         if (isRecording || isTranscribing) return;
@@ -56,6 +81,7 @@ const TestView = () => {
             setIsRecording(true);
             setRecordedBlob(null);
             setTranscribedText("");
+            setTimeLeft(RECORDING_DURATION);
             audioChunksRef.current = [];
 
             mediaRecorderRef.current = new MediaRecorder(stream);
@@ -68,27 +94,10 @@ const TestView = () => {
             mediaRecorderRef.current.onstop = () => {
                 const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
                 setRecordedBlob(blob);
-                cleanup();
                 setIsRecording(false);
-                setCountdown(RECORDING_DURATION);
             };
 
             mediaRecorderRef.current.start();
-            setCountdown(RECORDING_DURATION - 1);
-            
-            countdownIntervalRef.current = setInterval(() => {
-                setCountdown(prev => {
-                    if (prev <= 1) {
-                        if (mediaRecorderRef.current?.state === 'recording') {
-                            mediaRecorderRef.current.stop();
-                        }
-                        clearInterval(countdownIntervalRef.current!);
-                        return 0;
-                    }
-                    return prev - 1;
-                });
-            }, 1000);
-
         } catch (err) {
             console.error("Microphone permission denied:", err);
             toast({
@@ -129,13 +138,32 @@ const TestView = () => {
             setIsTranscribing(false);
         }
     };
+
+    const timeProgress = (timeLeft / RECORDING_DURATION) * 100;
+  
+    const getDynamicTimeClass = () => {
+        const percentageLeft = (timeLeft / RECORDING_DURATION);
+        if (percentageLeft < 0.34) return "text-red-500";
+        if (percentageLeft < 0.67) return "text-orange-500";
+        return "text-green-500";
+    };
+
+    const timeTextColor = getDynamicTimeClass();
+    const isBlinking = (timeLeft / RECORDING_DURATION) < 0.1 || timeLeft < 10;
     
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Speech-to-Text(STT) 테스트</CardTitle>
+                <div className="flex justify-between items-center">
+                    <CardTitle>Speech-to-Text(STT) 테스트</CardTitle>
+                     <div className={cn("flex items-center gap-2 font-bold text-lg", timeTextColor)}>
+                        <Timer className={cn("h-5 w-5", { "animate-ping": isBlinking })}/>
+                        <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
+                    </div>
+                </div>
+                 <Progress value={timeProgress} className="h-2" indicatorClassName={cn(timeLeft <= RECORDING_DURATION * 0.34 ? "bg-red-500" : timeLeft <= RECORDING_DURATION * 0.67 ? "bg-orange-500" : "bg-green-500")} />
                 <CardDescription>
-                    '녹음' 버튼을 눌러 5초간 말하고, '재생'으로 확인한 뒤, '텍스트로 변환'을 눌러 결과를 확인하세요.
+                    '녹음' 버튼을 눌러 {RECORDING_DURATION}초간 말하고, '재생'으로 확인한 뒤, '텍스트로 변환'을 눌러 결과를 확인하세요.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -150,9 +178,6 @@ const TestView = () => {
                             <Mic className="h-10 w-10" />
                             <span className="sr-only">녹음</span>
                         </Button>
-                        <div className="h-6 text-lg font-bold">
-                            {isRecording && <span>{countdown}</span>}
-                        </div>
                     </div>
 
                     {recordedBlob && (
