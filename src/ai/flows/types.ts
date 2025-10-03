@@ -66,3 +66,30 @@ export const WritingAssessmentOutputSchema = z.object({
   suggestions: z.string().describe("Specific, actionable suggestions for improvement."),
 });
 export type WritingAssessmentOutput = z.infer<typeof WritingAssessmentOutputSchema>;
+
+
+// For conversation-feedback-flow.ts
+const ConversationTurnSchema = z.object({
+  speaker: z.enum(['AI', 'User']),
+  text: z.string(),
+});
+export type ConversationTurn = z.infer<typeof ConversationTurnSchema>;
+
+export const ConversationFeedbackInputSchema = z.object({
+  conversation: z.array(ConversationTurnSchema),
+});
+export type ConversationFeedbackInput = z.infer<typeof ConversationFeedbackInputSchema>;
+
+const FeedbackItemSchema = z.object({
+    userResponse: z.string().describe("The original response from the user."),
+    assessment: z.string().describe("A brief, overall assessment of the response (e.g., 'Good', 'Could be improved')."),
+    strengths: z.string().describe("What was good about the response."),
+    weaknesses: z.string().describe("What could be improved in the response."),
+    suggestions: z.string().describe("A concrete example of an improved response."),
+});
+
+export const ConversationFeedbackOutputSchema = z.object({
+  conversation: z.array(ConversationTurnSchema).describe("The original conversation history."),
+  feedback: z.array(FeedbackItemSchema).describe("An array of feedback objects for each user response."),
+});
+export type ConversationFeedbackOutput = z.infer<typeof ConversationFeedbackOutputSchema>;

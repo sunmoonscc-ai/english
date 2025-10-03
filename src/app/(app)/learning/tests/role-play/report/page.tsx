@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, DocumentData, setDoc, Timestamp, getDoc } from 'firebase/firestore';
+import { doc, DocumentData, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -12,53 +12,28 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, MessageSquareWarning, Download, BrainCircuit, Send, FileText, Star, Wand, AlertTriangle, ListChecks } from 'lucide-react';
+import { ArrowLeft, MessageSquareWarning, Download, BrainCircuit, MessageSquare, User as UserIcon, Check, Wand2, AlertTriangle, Sparkles } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
-import type { WritingAssessmentOutput } from '@/ai/flows/types';
-import { Progress } from '@/components/ui/progress';
-import { useToast } from '@/hooks/use-toast';
+import type { ConversationFeedbackOutput } from '@/ai/flows/types';
 import { User } from '@/components/auth-provider';
-import { cn } from '@/lib/utils';
 
-const ScoreBar = ({ score, label }: { score: number, label: string }) => (
-    <div className="w-full">
-        <div className="flex justify-between items-center mb-1">
-            <span className="text-sm font-medium text-muted-foreground">{label}</span>
-            <span className="text-sm font-bold">{score} / 100</span>
+const FeedbackItem = ({ title, content, icon, className }: { title: string, content: string, icon: React.ElementType, className?: string }) => {
+    const Icon = icon;
+    return (
+        <div>
+            <div className="flex items-center gap-2">
+                <Icon className={cn("h-4 w-4", className)} />
+                <h4 className="font-semibold">{title}</h4>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1 ml-6">{content}</p>
         </div>
-        <Progress value={score} className="h-2" />
-    </div>
-);
-
-const FeedbackCard = ({ title, content, icon }: { title: string; content: string[] | string; icon: React.ElementType }) => {
-  const Icon = icon;
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center gap-2">
-          <Icon className="h-5 w-5 text-primary" />
-          <CardTitle className="text-lg">{title}</CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {Array.isArray(content) ? (
-          <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
-            {content.map((item, i) => <li key={i}>{item}</li>)}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">{content}</p>
-        )}
-      </CardContent>
-    </Card>
-  );
+    );
 };
-
 
 export default function RolePlayLearningReportPage() {
   const router = useRouter();
@@ -67,7 +42,6 @@ export default function RolePlayLearningReportPage() {
   const [submission, setSubmission] = useState<DocumentData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
-  const { toast } = useToast();
 
   const historyId = searchParams.get('historyId'); 
   const studentId = searchParams.get('studentId'); 
@@ -140,7 +114,7 @@ export default function RolePlayLearningReportPage() {
 
   const handleBack = () => {
     const from = searchParams.get('from');
-    router.push(from === 'history' ? '/learning-history' : '/learning/tests');
+    router.push(from === 'history' ? '/learning-history' : '/learning');
   }
 
   if (error) {
@@ -160,11 +134,11 @@ export default function RolePlayLearningReportPage() {
     return null; 
   }
   
-  const assessment: WritingAssessmentOutput | null = submission.assessment;
+  const assessment: ConversationFeedbackOutput | null = submission.assessment;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
-      <div className="flex items-center justify-between print:hidden mb-6">
+        <div className="flex items-center justify-between print:hidden mb-6">
             <h1 className="text-3xl font-bold tracking-tight">Role-Play Activity Report</h1>
             <div className="flex gap-2">
                 <Button variant="outline" onClick={handleBack}>
@@ -177,129 +151,57 @@ export default function RolePlayLearningReportPage() {
                 </Button>
             </div>
         </div>
-      <div className="space-y-6" ref={reportRef}>
-        <Card className="print:shadow-none print:border-none">
-          <CardHeader className="text-center">
-            {assessment ? <BrainCircuit className="mx-auto h-16 w-16 text-primary" /> : <FileText className="mx-auto h-16 w-16 text-muted-foreground" />}
-            <CardTitle className="text-3xl">{assessment ? 'Assessment Complete' : 'Test Submitted'}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-center space-y-2">
-             <p className="text-muted-foreground">Estimated CEFR Level</p>
-             {assessment ? (
-                <>
-                    <p className="text-6xl font-bold text-primary">{assessment.cefrLevel}</p>
-                    <p className="text-sm text-muted-foreground pt-2 max-w-xl mx-auto">{assessment.cefrLevelDescription}</p>
-                </>
-             ) : (
-                <p className="text-5xl font-bold text-primary">(Processing...)</p>
-             )}
-             
-             {!assessment && (
-                 <p className="text-xs text-muted-foreground pt-2">AI assessment is being generated. Please check back shortly.</p>
-             )}
-          </CardContent>
-        </Card>
 
-        {assessment ? (
-          <div className='space-y-6'>
-            <Card>
+        <div className="space-y-6" ref={reportRef}>
+            <Card className="print:shadow-none print:border-none">
               <CardHeader>
-                <CardTitle>Detailed Scores</CardTitle>
-                <CardDescription>Here is a breakdown of your score across different categories.</CardDescription>
+                <CardTitle>Conversation Feedback</CardTitle>
+                <CardDescription>
+                  Review your conversation and the AI's feedback on your responses.
+                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-                      <ScoreBar score={assessment.relevanceToTopic.score} label="Relevance to Topic" />
-                      <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.relevanceToTopic.comment}</p>
-                      
-                      <ScoreBar score={assessment.grammarAndVocabulary.score} label="Grammar & Vocabulary" />
-                      <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.grammarAndVocabulary.comment}</p>
+              <CardContent className="space-y-6">
+                {assessment ? (
+                    assessment.feedback.map((fb, index) => (
+                        <div key={index}>
+                             <div className="flex gap-3">
+                                <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                                    <MessageSquare className="h-5 w-5"/>
+                                </div>
+                                <div className="bg-muted p-3 rounded-lg rounded-tl-none w-full">
+                                    <p className="font-semibold text-primary">Barista</p>
+                                    <p className="text-muted-foreground">{assessment.conversation[index * 2].text}</p>
+                                </div>
+                            </div>
+                            <div className="flex gap-3 mt-4">
+                                <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                                    <UserIcon className="h-5 w-5"/>
+                                </div>
+                                <div className="border p-3 rounded-lg rounded-tl-none w-full">
+                                    <p className="font-semibold">You</p>
+                                    <p className="text-muted-foreground">{fb.userResponse}</p>
+                                </div>
+                            </div>
 
-                      <ScoreBar score={assessment.organizationAndStructure.score} label="Organization & Structure" />
-                      <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.organizationAndStructure.comment}</p>
-
-                      <ScoreBar score={assessment.contentQuality.score} label="Content Quality" />
-                       <p className="md:col-span-2 text-sm text-muted-foreground -mt-2">{assessment.contentQuality.comment}</p>
-                  </div>
+                            <div className="mt-4 ml-11 p-4 border border-blue-200 bg-blue-50 rounded-lg space-y-3">
+                                <h3 className="font-bold text-blue-800">AI Feedback</h3>
+                                <FeedbackItem title="Assessment" content={fb.assessment} icon={Sparkles} className="text-blue-600" />
+                                <FeedbackItem title="Strengths" content={fb.strengths} icon={Check} className="text-green-600" />
+                                <FeedbackItem title="Weaknesses" content={fb.weaknesses} icon={AlertTriangle} className="text-orange-600" />
+                                <FeedbackItem title="Suggestion" content={fb.suggestions} icon={Wand2} className="text-purple-600" />
+                            </div>
+                            {index < assessment.feedback.length - 1 && <Separator className="my-8" />}
+                        </div>
+                    ))
+                ) : (
+                    <div className="text-center p-8">
+                        <BrainCircuit className="mx-auto h-12 w-12 text-muted-foreground" />
+                        <p className="mt-4 text-muted-foreground">AI assessment is being generated. Please check back shortly.</p>
+                    </div>
+                )}
               </CardContent>
             </Card>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <FeedbackCard title="Strengths" content={assessment.strengths} icon={Star} />
-                <FeedbackCard title="Areas for Improvement" content={assessment.areasForImprovement} icon={Wand} />
-            </div>
-
-            {assessment.grammarAndVocabulary.errors.length > 0 &&
-                <FeedbackCard title="Major Errors" content={assessment.grammarAndVocabulary.errors} icon={AlertTriangle} />
-            }
-            
-            <FeedbackCard title="Suggestions" content={assessment.suggestions} icon={ListChecks} />
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Your Submission</CardTitle>
-                    <CardDescription>Here is the submission that was evaluated.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    {submission.questions.map((question: any, index: number) => {
-                        const userAnswer = submission.answers[question.id] || "";
-                        const selectedPromptType = submission.selectedEssayPrompts?.[question.id];
-                        const selectedPrompt = question.essayPrompts?.find((p: any) => p.type === selectedPromptType);
-                        return (
-                            <div key={index}>
-                                <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
-                                {question.type === 'essay' && selectedPrompt && (
-                                    <div className="mb-4 p-3 border rounded-md bg-blue-50 border-blue-200">
-                                        <p className="text-sm font-semibold text-blue-800">Topic: {selectedPrompt.type}</p>
-                                        <p className="text-sm text-blue-700">{selectedPrompt.prompt}</p>
-                                    </div>
-                                )}
-                                <div className="space-y-2 mb-4">
-                                    <div className="p-4 border rounded-md bg-muted/50 min-h-[100px] whitespace-pre-wrap">
-                                        {userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
-                                    </div>
-                                </div>
-                                {index < submission.questions.length - 1 && <Separator className="my-6"/>}
-                            </div>
-                        );
-                    })}
-                </CardContent>
-            </Card>
-          </div>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Your Submission</CardTitle>
-              <CardDescription>Your answers have been submitted. AI assessment is pending.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-8">
-              {submission.questions.map((question: any, index: number) => {
-                  const userAnswer = submission.answers[question.id] || "";
-                  const selectedPromptType = submission.selectedEssayPrompts?.[question.id];
-                  const selectedPrompt = question.essayPrompts?.find((p: any) => p.type === selectedPromptType);
-                  return (
-                      <div key={index}>
-                          <h3 className="font-bold text-lg mb-2">{question.order}. {question.text}</h3>
-                           {question.type === 'essay' && selectedPrompt && (
-                              <div className="mb-4 p-3 border rounded-md bg-blue-50 border-blue-200">
-                                  <p className="text-sm font-semibold text-blue-800">Topic: {selectedPrompt.type}</p>
-                                  <p className="text-sm text-blue-700">{selectedPrompt.prompt}</p>
-                              </div>
-                          )}
-                          <div className="space-y-2 mb-4">
-                              <h4 className="font-semibold text-muted-foreground">Your Answer</h4>
-                              <div className="p-4 border rounded-md bg-muted/50 min-h-[100px] whitespace-pre-wrap">
-                                  {userAnswer || <span className="text-muted-foreground italic">Not answered</span>}
-                              </div>
-                          </div>
-                          {index < submission.questions.length - 1 && <Separator className="my-8"/>}
-                      </div>
-                  );
-              })}
-            </CardContent>
-          </Card>
-        )}
-      </div>
+        </div>
     </div>
   );
 }

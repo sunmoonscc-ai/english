@@ -15,6 +15,7 @@ import '@/ai/flows/level-test-flow.ts';
 import '@/ai/flows/generate-explanation-flow.ts';
 import '@/ai/flows/user-management-flow.ts';
 import '@/ai/flows/generate-writing-assessment-flow.ts';
+import '@/ai/flows/conversation-feedback-flow.ts';
 
 
 export default genkit({
