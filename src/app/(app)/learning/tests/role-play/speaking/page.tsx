@@ -3,23 +3,31 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { speechToText } from "@/ai/flows/speech-to-text-flow";
-import { Mic, Play, Loader2, MessageSquare, Timer } from "lucide-react";
+import { continueConversation } from "@/ai/flows/continue-conversation-flow";
+import type { ConversationTurn } from "@/ai/flows/types";
+import { Mic, Play, Loader2, MessageSquare, Timer, User as UserIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+
 
 const RECORDING_DURATION = 10;
 
 const TestView = () => {
     const { toast } = useToast();
     const router = useRouter();
+    const { user } = useAuth();
 
-    const [testState, setTestState] = useState<'idle' | 'recording' | 'recorded' | 'transcribing'>('idle');
+    const [testState, setTestState] = useState<'idle' | 'recording' | 'recorded' | 'transcribing' | 'responded'>('idle');
     const [countdown, setCountdown] = useState(RECORDING_DURATION);
     const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
     const [transcribedText, setTranscribedText] = useState("");
+    const [conversation, setConversation] = useState<ConversationTurn[]>([]);
+    const [isWaitingForAI, setIsWaitingForAI] = useState(false);
 
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
@@ -41,11 +49,12 @@ const TestView = () => {
     }, []);
 
     useEffect(() => {
+        setConversation([{ speaker: 'AI', text: "Welcome to our cafe! What can I get for you today?" }]);
         return () => cleanup();
     }, [cleanup]);
     
     const handleStartRecording = async () => {
-        if (testState !== 'idle') return;
+        if (testState !== 'idle' && testState !== 'responded') return;
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -95,6 +104,7 @@ const TestView = () => {
                 description: "녹음을 시작하려면 브라우저 설정에서 마이크 접근을 허용해주세요.",
             });
             cleanup();
+            setTestState('idle');
         }
     };
     
@@ -119,12 +129,28 @@ const TestView = () => {
                 const base64Audio = reader.result as string;
                 const { text } = await speechToText({ audioDataUri: base64Audio });
                 setTranscribedText(text);
-                setTestState('recorded');
+
+                const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
+                setConversation(newConversation);
+                setTestState('recorded'); 
+                
+                // Get AI response
+                setIsWaitingForAI(true);
+                const userLevel = user?.level || 'B1';
+                const aiResponse = await continueConversation({
+                    title: "At the Cafe",
+                    conversation: newConversation,
+                    userLevel,
+                });
+                setConversation(prev => [...prev, { speaker: 'AI', text: aiResponse.nextQuestion }]);
+                setIsWaitingForAI(false);
+                setTestState('responded');
             };
         } catch (error) {
-            console.error("Transcription failed:", error);
-            toast({ variant: "destructive", title: "변환 오류", description: "오디오를 처리할 수 없습니다." });
+            console.error("Transcription or AI response failed:", error);
+            toast({ variant: "destructive", title: "변환 또는 응답 오류", description: "오디오를 처리하거나 AI 응답을 가져올 수 없습니다." });
             setTestState('recorded');
+            setIsWaitingForAI(false);
         }
     };
     
@@ -137,14 +163,38 @@ const TestView = () => {
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
-                <div className="flex gap-3 items-start">
-                    <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                        <MessageSquare className="h-5 w-5"/>
-                    </div>
-                    <div className="bg-muted p-3 rounded-lg rounded-tl-none max-w-[80%]">
-                        <p className="font-semibold text-primary">Barista</p>
-                        <p className="text-muted-foreground whitespace-pre-wrap">Welcome to our cafe! What can I get for you today?</p>
-                    </div>
+                <div className="space-y-4 min-h-[150px] max-h-[300px] overflow-y-auto pr-4 bg-muted/30 p-4 rounded-lg">
+                    {conversation.map((turn, index) => (
+                         <div key={index} className={cn("flex gap-3", turn.speaker === 'User' ? 'justify-end' : '')}>
+                             {turn.speaker === 'AI' && (
+                                <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                                    <MessageSquare className="h-5 w-5"/>
+                                </div>
+                             )}
+                            <div className={cn(
+                                "p-3 rounded-lg max-w-[80%]",
+                                turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
+                            )}>
+                                <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : user?.displayName || 'You'}</p>
+                                <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
+                            </div>
+                             {turn.speaker === 'User' && (
+                                <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                                    <UserIcon className="h-5 w-5"/>
+                                </div>
+                             )}
+                        </div>
+                    ))}
+                    {isWaitingForAI && (
+                         <div className="flex gap-3">
+                            <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                                <MessageSquare className="h-5 w-5"/>
+                            </div>
+                            <div className="bg-muted p-3 rounded-lg rounded-tl-none">
+                               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                            </div>
+                        </div>
+                    )}
                 </div>
                 
                 <div className="space-y-4 text-center">
@@ -152,7 +202,7 @@ const TestView = () => {
                         <div className="flex flex-col items-center gap-2">
                              <Button 
                                 onClick={handleStartRecording} 
-                                disabled={testState !== 'idle'} 
+                                disabled={testState === 'recording' || testState === 'transcribing'}
                                 size="lg"
                                 className="relative w-24 h-24 rounded-full"
                             >
@@ -194,7 +244,6 @@ const TestView = () => {
                         />
                     </div>
                 </div>
-
             </CardContent>
             <CardFooter>
                 <Button variant="ghost" onClick={() => router.push('/learning')}>학습 메뉴로 돌아가기</Button>
