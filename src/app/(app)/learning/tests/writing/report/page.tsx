@@ -63,43 +63,60 @@ const FeedbackCard = ({ title, content, icon }: { title: string; content: string
 export default function WritingLearningReportPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, loading, reloadUser } = useAuth();
+  const { user, loading } = useAuth();
   const [submission, setSubmission] = useState<DocumentData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
+  const historyId = searchParams.get('historyId'); 
   const studentId = searchParams.get('studentId'); 
   const [targetUser, setTargetUser] = useState<User | null>(null);
 
   useEffect(() => {
-    if (loading || !user) return;
+    if (loading) return;
+    if (!user) {
+        router.replace('/login');
+        return;
+    }
+    
+    const getTargetUser = async () => {
+        if (studentId && user?.uid !== studentId) {
+            const studentDoc = await getDoc(doc(db, 'users', studentId));
+            return studentDoc.exists() ? { uid: studentDoc.id, ...studentDoc.data() } as User : null;
+        }
+        return user;
+    }
 
-    const initializeUser = async () => {
-      if (studentId && user?.uid !== studentId) {
-          const studentDocRef = doc(db, 'users', studentId);
-          const studentDoc = await getDoc(studentDocRef);
-          if (studentDoc.exists()) {
-              setTargetUser({ uid: studentDoc.id, ...studentDoc.data() } as User);
-          } else {
-              setError('Student not found.');
-          }
-      } else {
-          setTargetUser(user);
-      }
-    };
-    initializeUser();
-  }, [user, loading, studentId]);
+    const fetchHistory = async (target: User) => {
+        const id = historyId || searchParams.get('historyId');
+        if (!id) {
+            setError('No history ID provided.');
+            return;
+        }
 
-  useEffect(() => {
-    if (targetUser) {
-        if (targetUser.writingTest) {
-            setSubmission(targetUser.writingTest);
+        const historyDocRef = doc(db, 'users', target.uid, 'learningHistory', id);
+        const historyDoc = await getDoc(historyDocRef);
+
+        if (historyDoc.exists()) {
+            setSubmission(historyDoc.data());
         } else {
-            setError('Writing test submission not found.');
+            setError('Writing activity record not found.');
         }
     }
-  }, [targetUser]);
+
+    const initialize = async () => {
+        const tUser = await getTargetUser();
+        if (tUser) {
+            setTargetUser(tUser);
+            await fetchHistory(tUser);
+        } else {
+            setError('User not found.');
+        }
+    }
+
+    initialize();
+  }, [user, loading, studentId, historyId, router, searchParams]);
   
   const handleDownload = async () => {
     if (!reportRef.current || !targetUser) return;
@@ -121,67 +138,10 @@ export default function WritingLearningReportPage() {
     }
   };
 
-  const handleRetakeRequest = async () => {
-      if (!user?.uid) return;
-      try {
-          const userDocRef = doc(db, "users", user.uid);
-          await setDoc(userDocRef, {
-            retakeRequests: {
-              ...user.retakeRequests,
-              writing: {
-                status: 'pending',
-                date: Timestamp.now()
-              }
-            }
-          }, { merge: true });
-          await reloadUser();
-          toast({
-            title: "Request Sent",
-            description: "Your request to retake the test has been sent to the administrator."
-          });
-      } catch (error) {
-          console.error("Error requesting retake:", error);
-           toast({
-            variant: "destructive",
-            title: "Error",
-            description: "Failed to send your request. Please try again."
-          });
-      }
-  };
-
   const handleBack = () => {
     const from = searchParams.get('from');
     router.push(from === 'history' ? '/learning-history' : '/learning/tests');
   }
-  
-  const renderRetakeFooter = () => {
-    if (studentId || !user) return null; 
-
-    const writingRetakeStatus = user.retakeRequests?.writing?.status;
-
-    switch(writingRetakeStatus) {
-        case 'pending':
-          return <p className="text-sm text-muted-foreground">Your request to retake the test is pending approval.</p>;
-        case 'declined':
-          return (
-            <div className='flex flex-col items-center gap-2'>
-              <p className="text-sm text-destructive">Your retake request was declined.</p>
-              <Button onClick={handleRetakeRequest}>
-                <Send className='mr-2 h-4 w-4' />
-                Request Again
-              </Button>
-            </div>
-          );
-        default: // 'none', 'approved', or undefined
-          return (
-            <Button onClick={handleRetakeRequest}>
-              <Send className='mr-2 h-4 w-4' />
-              Request Retake
-            </Button>
-          );
-      }
-  }
-
 
   if (error) {
     return (
@@ -205,7 +165,7 @@ export default function WritingLearningReportPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="flex items-center justify-between print:hidden mb-6">
-            <h1 className="text-3xl font-bold tracking-tight">Writing Test Report</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Writing Activity Report</h1>
             <div className="flex gap-2">
                 <Button variant="outline" onClick={handleBack}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
@@ -238,9 +198,6 @@ export default function WritingLearningReportPage() {
                  <p className="text-xs text-muted-foreground pt-2">AI assessment is being generated. Please check back shortly.</p>
              )}
           </CardContent>
-          <CardFooter className="flex-col gap-4">
-            {renderRetakeFooter()}
-          </CardFooter>
         </Card>
 
         {assessment ? (

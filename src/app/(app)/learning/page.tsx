@@ -7,7 +7,6 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
-import { Badge } from "@/components/ui/badge";
 
 interface LearningCategory {
   id: string;
@@ -19,62 +18,62 @@ interface LearningCategory {
 }
 
 const learningCategories: LearningCategory[] = [
-  {
-    id: "reading",
-    title: "Reading",
-    description: "Assess your English reading skills with a comprehensive test.",
-    icon: BookOpen,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "writing",
-    title: "Writing",
-    description: "Evaluate your skills in writing clear, structured text.",
-    icon: PenSquare,
-    href: "/learning/tests/writing",
-    disabled: false,
-  },
-  {
-    id: "speaking",
-    title: "Speaking",
-    description: "Test your fluency, pronunciation, and spoken interaction.",
-    icon: Mic,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "listening",
-    title: "Listening",
-    description: "Check your comprehension of spoken English.",
-    icon: Headphones,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "vocabulary",
-    title: "Vocabulary",
-    description: "Measure the range and accuracy of your vocabulary.",
-    icon: SpellCheck,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "grammar",
-    title: "Grammar",
-    description: "Evaluate your knowledge of English grammatical structures.",
-    icon: Brain,
-    href: "#",
-    disabled: true,
-  },
     {
-    id: "role-play",
-    title: "Role-Play",
-    description: "Practice real-world conversations with an AI partner.",
-    icon: MessageCircle,
-    href: "#",
-    disabled: false,
-  },
+        id: "reading",
+        title: "Reading",
+        description: "Assess your English reading skills with a comprehensive test.",
+        icon: BookOpen,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "writing",
+        title: "Writing",
+        description: "Evaluate your skills in writing clear, structured text.",
+        icon: PenSquare,
+        href: "/learning/tests/writing",
+        disabled: false,
+    },
+    {
+        id: "speaking",
+        title: "Speaking",
+        description: "Test your fluency, pronunciation, and spoken interaction.",
+        icon: Mic,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "listening",
+        title: "Listening",
+        description: "Check your comprehension of spoken English.",
+        icon: Headphones,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "vocabulary",
+        title: "Vocabulary",
+        description: "Measure the range and accuracy of your vocabulary.",
+        icon: SpellCheck,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "grammar",
+        title: "Grammar",
+        description: "Evaluate your knowledge of English grammatical structures.",
+        icon: Brain,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "role-play",
+        title: "Role-Play",
+        description: "Practice real-world conversations with an AI partner.",
+        icon: MessageCircle,
+        href: "#",
+        disabled: false,
+    },
 ];
 
 export default function LearningCategoryPage() {

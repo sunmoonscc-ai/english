@@ -57,16 +57,25 @@ const TeacherView = () => {
                 
                 let fullHistory: any[] = [];
                 
+                // Add level tests
                 if (studentData.levelTest) {
-                    fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', order: 1, ...studentData.levelTest });
+                    fullHistory.push({ id: 'levelTest', type: 'levelTest', title: 'Level Test - Reading', order: 1, ...studentData.levelTest });
                 }
                 if (studentData.writingTest) {
-                    fullHistory.push({ type: 'writingTest', title: 'Level Test - Writing', order: 2, ...studentData.writingTest });
+                    fullHistory.push({ id: 'writingLevelTest', type: 'writingTest', title: 'Level Test - Writing', order: 2, ...studentData.writingTest });
                 }
 
+                // Add learning history
+                const historyQuery = query(collection(db, `users/${studentData.id}/learningHistory`));
+                const historySnapshot = await getDocs(historyQuery);
+                historySnapshot.forEach(historyDoc => {
+                    fullHistory.push({ id: historyDoc.id, ...historyDoc.data() });
+                });
+
                 fullHistory.sort((a, b) => {
-                    if (a.order && b.order) return a.order - b.order;
-                    return 0;
+                    const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                    const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                    return dateB - dateA;
                 });
                 
                 setStudentHistories(prev => ({...prev, [studentData.id]: fullHistory}));
@@ -77,7 +86,7 @@ const TeacherView = () => {
             const studentList = await Promise.all(studentListPromises);
             setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
 
-        } catch (error) {
+        } catch (error) => {
             console.error("Error fetching students and histories:", error);
         }
     }, []);
@@ -125,10 +134,10 @@ const TeacherView = () => {
                                 {studentHistories[student.id] ? (
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
-                                        {studentHistories[student.id].map((item, index) => {
+                                        {studentHistories[student.id].map((item) => {
                                             if (item.type === 'levelTest') {
                                                 return (
-                                                    <li key={`level-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
+                                                    <li key={`level-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
                                                         <div className="flex justify-between items-center">
                                                             <div>
                                                                 <p className="font-semibold">{item.title}</p>
@@ -144,7 +153,7 @@ const TeacherView = () => {
                                             }
                                             if (item.type === 'writingTest') {
                                                 return (
-                                                    <li key={`writing-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
+                                                    <li key={`writing-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
                                                         <div className="flex justify-between items-center">
                                                             <div>
                                                                 <p className="font-semibold">{item.title}</p>
@@ -153,6 +162,22 @@ const TeacherView = () => {
                                                             </div>
                                                             <Button asChild variant="outline" size="sm">
                                                               <Link href={`/level-test/writing/report?studentId=${student.id}&from=history`}>View Report</Link>
+                                                            </Button>
+                                                        </div>
+                                                    </li>
+                                                )
+                                            }
+                                            if (item.type === 'writing') { // Learning History item
+                                                return (
+                                                    <li key={`writing-learning-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
+                                                        <div className="flex justify-between items-center">
+                                                            <div>
+                                                                <p className="font-semibold">{item.title}</p>
+                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
+                                                            </div>
+                                                            <Button asChild variant="outline" size="sm">
+                                                              <Link href={`/learning/tests/writing/report?studentId=${student.id}&historyId=${item.id}&from=history`}>View Report</Link>
                                                             </Button>
                                                         </div>
                                                     </li>
@@ -189,12 +214,25 @@ const StudentView = () => {
         
         try {
             let fullHistory: any[] = [];
+            // Add level tests
             if (user.levelTest) {
-                fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', ...user.levelTest });
+                fullHistory.push({ id: 'levelTest', type: 'levelTest', title: 'Level Test - Reading', ...user.levelTest });
             }
             if (user.writingTest) {
-                fullHistory.push({ type: 'writingTest', title: 'Level Test - Writing', ...user.writingTest });
+                fullHistory.push({ id: 'writingLevelTest', type: 'writingTest', title: 'Level Test - Writing', ...user.writingTest });
             }
+            // Add learning history
+            const historyQuery = query(collection(db, `users/${user.uid}/learningHistory`));
+            const historySnapshot = await getDocs(historyQuery);
+            historySnapshot.forEach(historyDoc => {
+                fullHistory.push({ id: historyDoc.id, ...historyDoc.data() });
+            });
+
+            fullHistory.sort((a, b) => {
+                const dateA = a.date instanceof Timestamp ? a.date.toMillis() : new Date(a.date).getTime();
+                const dateB = b.date instanceof Timestamp ? b.date.toMillis() : new Date(b.date).getTime();
+                return dateB - dateA;
+            });
             
             setHistory(fullHistory);
         } catch (error) {
@@ -221,10 +259,10 @@ const StudentView = () => {
             <CardContent>
                 {history.length > 0 ? (
                     <ul className="space-y-4">
-                        {history.map((item, index) => {
+                        {history.map((item) => {
                            if (item.type === 'levelTest') {
                                 return (
-                                    <li key={`level-${index}`} className="p-4 rounded-lg border">
+                                    <li key={`level-${item.id}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
                                                 <p className="font-semibold">{item.title}</p>
@@ -240,7 +278,7 @@ const StudentView = () => {
                             }
                              if (item.type === 'writingTest') {
                                 return (
-                                    <li key={`writing-${index}`} className="p-4 rounded-lg border">
+                                    <li key={`writing-level-${item.id}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
                                                 <p className="font-semibold">{item.title}</p>
@@ -248,6 +286,22 @@ const StudentView = () => {
                                                 <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
                                             </div>
                                             <Button onClick={() => handleViewReport('/level-test/writing/report')} variant="outline" size="sm">
+                                                View Report
+                                            </Button>
+                                        </div>
+                                    </li>
+                                );
+                            }
+                             if (item.type === 'writing') { // Learning History item
+                                return (
+                                    <li key={`writing-learning-${item.id}`} className="p-4 rounded-lg border">
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <p className="font-semibold">{item.title}</p>
+                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
+                                            </div>
+                                            <Button onClick={() => handleViewReport(`/learning/tests/writing/report?historyId=${item.id}`)} variant="outline" size="sm">
                                                 View Report
                                             </Button>
                                         </div>

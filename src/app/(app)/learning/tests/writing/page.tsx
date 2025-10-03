@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy, setDoc, doc, Timestamp } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, addDoc, doc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -248,13 +248,6 @@ export default function WritingLearningTestPage() {
   
   useEffect(() => {
     if (loading || !user) return;
-    
-    // If user has taken the test and retake is not approved, redirect to report
-    const writingRetakeApproved = user.retakeRequests?.writing?.status === 'approved';
-    if (user.writingTest && !writingRetakeApproved) {
-      router.replace('/learning/tests/writing/report');
-      return;
-    }
 
     const fetchQuestions = async () => {
         const q = query(collection(db, questionsCollection), orderBy("order"));
@@ -283,24 +276,15 @@ export default function WritingLearningTestPage() {
         
         const finalResult = {
             ...testResultData,
+            type: 'writing',
+            title: 'Writing Activity',
             assessment: assessmentResult
         };
 
-        const userDocRef = doc(db, "users", user.uid);
-        await setDoc(userDocRef, {
-            writingTest: finalResult,
-            writingCefrLevel: assessmentResult.cefrLevel,
-            retakeRequests: {
-                ...(user.retakeRequests || {}),
-                writing: {
-                    status: 'none',
-                    date: Timestamp.now()
-                }
-            },
-        }, { merge: true });
+        const historyCollectionRef = collection(db, "users", user.uid, "learningHistory");
+        const newHistoryDocRef = await addDoc(historyCollectionRef, finalResult);
         
-        await reloadUser();
-        router.push(`/learning/tests/writing/report`);
+        router.push(`/learning/tests/writing/report?historyId=${newHistoryDocRef.id}`);
 
     } catch (error) {
        console.error("Writing test submission failed:", error);
