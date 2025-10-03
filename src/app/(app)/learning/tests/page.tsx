@@ -3,7 +3,20 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Coffee, Loader2 } from "lucide-react";
+import { 
+    Coffee, 
+    Loader2, 
+    Plane, 
+    Hospital, 
+    Hotel,
+    ShoppingCart,
+    Utensils,
+    Library,
+    Briefcase,
+    Trees,
+    Banknote,
+    MessageCircle
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,9 +27,16 @@ import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
 
 const ICONS: Record<string, LucideIcon> = {
     'Cafe': Coffee,
-    'Airport': Coffee, // Replace with appropriate icon
-    'Hospital': Coffee, // Replace with appropriate icon
-    'Default': Coffee,
+    'Airport': Plane,
+    'Hospital': Hospital,
+    'Hotel': Hotel,
+    'Restaurant': Utensils,
+    'Shopping': ShoppingCart,
+    'Library': Library,
+    'Office': Briefcase,
+    'Park': Trees,
+    'Bank': Banknote,
+    'Default': MessageCircle,
 }
 
 export default function LearningTestsCategoryPage() {
@@ -116,3 +136,4 @@ export default function LearningTestsCategoryPage() {
     </div>
   );
 }
+
