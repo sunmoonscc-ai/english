@@ -13,26 +13,17 @@ import type { ConversationTurn } from "@/ai/flows/types";
 import { Mic, StopCircle, Loader2, MessageSquare, Timer, User as UserIcon, Waves } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const SILENCE_TIMEOUT = 2000; // 2 seconds
-
 const TestView = () => {
     const { toast } = useToast();
     const router = useRouter();
     const { user } = useAuth();
 
-    const [testState, setTestState] = useState<'idle' | 'recording' | 'transcribing' | 'ai_responding'>('idle');
+    const [testState, setTestState] = useState<'idle' | 'recording' | 'processing'>('idle');
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
     
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
     const streamRef = useRef<MediaStream | null>(null);
-
-    // For silence detection
-    const audioContextRef = useRef<AudioContext | null>(null);
-    const analyserRef = useRef<AnalyserNode | null>(null);
-    const sourceNodeRef = useRef<MediaStreamAudioSourceNode | null>(null);
-    const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
-    const animationFrameRef = useRef<number | null>(null);
     const conversationEndRef = useRef<HTMLDivElement>(null);
 
 
@@ -45,22 +36,13 @@ const TestView = () => {
     }, [conversation, testState]);
 
     const cleanup = useCallback(() => {
-        if (animationFrameRef.current) {
-            cancelAnimationFrame(animationFrameRef.current);
-        }
-        if (silenceTimerRef.current) {
-            clearTimeout(silenceTimerRef.current);
-        }
         if (streamRef.current) {
             streamRef.current.getTracks().forEach(track => track.stop());
             streamRef.current = null;
         }
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
-        }
-        if (sourceNodeRef.current) {
-            sourceNodeRef.current.disconnect();
-            sourceNodeRef.current = null;
+            mediaRecorderRef.current = null;
         }
     }, []);
 
@@ -69,21 +51,13 @@ const TestView = () => {
         return () => cleanup();
     }, [cleanup]);
     
-    const handleStopAndTranscribe = useCallback(async () => {
+    const handleStopRecording = useCallback(async () => {
         if (mediaRecorderRef.current?.state !== 'recording') return;
-
-        if (animationFrameRef.current) {
-            cancelAnimationFrame(animationFrameRef.current);
-            animationFrameRef.current = null;
-        }
-        if (silenceTimerRef.current) {
-            clearTimeout(silenceTimerRef.current);
-            silenceTimerRef.current = null;
-        }
         
         mediaRecorderRef.current.stop();
         
         mediaRecorderRef.current.onstop = async () => {
+            setTestState('processing');
             const recordedBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
             audioChunksRef.current = [];
 
@@ -93,7 +67,6 @@ const TestView = () => {
                 return;
             }
 
-            setTestState('transcribing');
             try {
                 const reader = new FileReader();
                 reader.readAsDataURL(recordedBlob);
@@ -101,10 +74,14 @@ const TestView = () => {
                     const base64Audio = reader.result as string;
                     const { text } = await speechToText({ audioDataUri: base64Audio });
                     
+                    if (!text || text.trim().length === 0) {
+                        toast({ variant: "destructive", title: "Could not understand", description: "No speech was detected in the audio. Please try again." });
+                        setTestState('idle');
+                        return;
+                    }
+
                     const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
                     setConversation(newConversation);
-                    
-                    setTestState('ai_responding');
                     
                     const userLevel = user?.level || 'B1';
                     const aiResponse = await continueConversation({
@@ -134,21 +111,6 @@ const TestView = () => {
             setTestState('recording');
             audioChunksRef.current = [];
 
-            // --- Silence Detection Setup ---
-            if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
-              audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-            }
-            if (audioContextRef.current.state === 'suspended') {
-              await audioContextRef.current.resume();
-            }
-            
-            sourceNodeRef.current = audioContextRef.current.createMediaStreamSource(stream);
-            analyserRef.current = audioContextRef.current.createAnalyser();
-            analyserRef.current.fftSize = 2048;
-            sourceNodeRef.current.connect(analyserRef.current);
-            // --- End of Setup ---
-
-
             mediaRecorderRef.current = new MediaRecorder(stream);
             mediaRecorderRef.current.ondataavailable = (event) => {
                 if (event.data.size > 0) {
@@ -157,33 +119,6 @@ const TestView = () => {
             };
             
             mediaRecorderRef.current.start();
-
-            // --- Silence Detection Loop ---
-            const processAudio = () => {
-                if (!analyserRef.current || mediaRecorderRef.current?.state !== 'recording') return;
-
-                const bufferLength = analyserRef.current.frequencyBinCount;
-                const dataArray = new Uint8Array(bufferLength);
-                analyserRef.current.getByteTimeDomainData(dataArray);
-                
-                const isSilent = dataArray.every(v => v === 128);
-
-                if (isSilent) {
-                    if (!silenceTimerRef.current) {
-                        silenceTimerRef.current = setTimeout(() => {
-                           handleStopAndTranscribe();
-                        }, SILENCE_TIMEOUT);
-                    }
-                } else {
-                    if (silenceTimerRef.current) {
-                        clearTimeout(silenceTimerRef.current);
-                        silenceTimerRef.current = null;
-                    }
-                }
-                animationFrameRef.current = requestAnimationFrame(processAudio);
-            };
-            animationFrameRef.current = requestAnimationFrame(processAudio);
-            // --- End of Loop ---
 
         } catch (err) {
             console.error("Microphone permission denied:", err);
@@ -195,14 +130,14 @@ const TestView = () => {
             cleanup();
             setTestState('idle');
         }
-    }, [testState, cleanup, toast, handleStopAndTranscribe]);
+    }, [testState, cleanup, toast]);
 
     return (
         <Card>
             <CardHeader>
                 <CardTitle>Role-Play: At the Cafe</CardTitle>
                 <CardDescription>
-                    Respond to the AI barista. The recording will stop automatically after 2 seconds of silence.
+                    Press the microphone to start speaking. Press the stop button to finish.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -228,7 +163,7 @@ const TestView = () => {
                              )}
                         </div>
                     ))}
-                    {(testState === 'transcribing' || testState === 'ai_responding') && (
+                    {testState === 'processing' && (
                          <div className="flex gap-3">
                             <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                                 <MessageSquare className="h-5 w-5"/>
@@ -244,8 +179,8 @@ const TestView = () => {
                 <div className="space-y-4 text-center">
                     <div className="flex items-center justify-center gap-4">
                        <Button 
-                            onClick={testState === 'recording' ? handleStopAndTranscribe : startRecording} 
-                            disabled={testState === 'transcribing' || testState === 'ai_responding'}
+                            onClick={testState === 'recording' ? handleStopRecording : startRecording} 
+                            disabled={testState === 'processing'}
                             size="lg"
                             className="relative w-24 h-24 rounded-full"
                         >
@@ -263,7 +198,7 @@ const TestView = () => {
                                 <span>Recording...</span>
                              </div>
                         }
-                        {(testState === 'transcribing' || testState === 'ai_responding') && 
+                        {testState === 'processing' && 
                             <div className="flex items-center justify-center gap-2">
                                 <Loader2 className="h-4 w-4 animate-spin" />
                                 <span>Processing...</span>
@@ -289,7 +224,7 @@ const IntroView = ({ onStartTest }: { onStartTest: () => void }) => {
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    An AI barista will greet you. Press the microphone button to record your response. The recording will stop automatically after 2 seconds of silence.
+                    An AI barista will greet you. Press the microphone button to record your response.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
