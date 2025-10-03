@@ -47,12 +47,14 @@ export interface Scenario {
   title: string;
   description?: string;
   icon?: string;
+  timeLimit?: number;
 }
 
 const scenarioFormSchema = z.object({
   title: z.string().min(1, '장소(Title) is required.'),
   description: z.string().optional(),
   icon: z.string().optional(),
+  timeLimit: z.coerce.number().int().positive().optional(),
 });
 
 type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
@@ -68,7 +70,7 @@ const ScenarioForm = ({
 }) => {
   const form = useForm<ScenarioFormValues>({
     resolver: zodResolver(scenarioFormSchema),
-    defaultValues: scenario || { title: '', description: '', icon: '' },
+    defaultValues: scenario || { title: '', description: '', icon: '', timeLimit: 60 },
   });
 
   const onSubmit = async (data: ScenarioFormValues) => {
@@ -128,6 +130,22 @@ const ScenarioForm = ({
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="timeLimit"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Time Limit (seconds) (Optional)</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="60" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}/>
+                  </FormControl>
+                  <FormDescriptionComponent>
+                    The duration of the test in seconds. Defaults to 60 if not set.
+                  </FormDescriptionComponent>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <div className="flex gap-2">
               <Button type="submit">Save Scenario</Button>
               <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
@@ -149,6 +167,7 @@ const ScenarioList = ({ scenarios, setEditingScenario, handleDeleteScenario }: {
               <p className="font-semibold">{s.title}</p>
               <p className="text-sm text-muted-foreground mt-1">{s.description || 'No description'}</p>
               {s.icon && <p className="text-xs text-muted-foreground mt-1 font-mono">Icon: {s.icon}</p>}
+              {s.timeLimit && <p className="text-xs text-muted-foreground mt-1 font-mono">Time Limit: {s.timeLimit}s</p>}
             </div>
             <div className="flex gap-2 ml-4">
               <Button variant="outline" size="icon" onClick={() => setEditingScenario(s)}>
@@ -205,7 +224,8 @@ export default function ManageRolePlayScenariosPage() {
         await addDoc(collection(db, scenariosCollection), {
           title: 'Cafe',
           description: 'Practice ordering a coffee and making small talk.',
-          icon: 'Coffee'
+          icon: 'Coffee',
+          timeLimit: 60,
         });
         const newSnapshot = await getDocs(q);
         setScenarios(newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario)));
@@ -232,12 +252,17 @@ export default function ManageRolePlayScenariosPage() {
   }, [user, loading, isAdmin, router, fetchScenarios]);
 
   const handleSaveScenario = async (data: ScenarioFormValues, scenarioId?: string) => {
+    const saveData = { ...data };
+    if (!saveData.timeLimit) {
+      saveData.timeLimit = 60;
+    }
+
     try {
       if (scenarioId) {
-        await setDoc(doc(db, scenariosCollection, scenarioId), data, { merge: true });
+        await setDoc(doc(db, scenariosCollection, scenarioId), saveData, { merge: true });
         toast({ title: "Success", description: "Scenario updated successfully." });
       } else {
-        await addDoc(collection(db, scenariosCollection), data);
+        await addDoc(collection(db, scenariosCollection), saveData);
         toast({ title: "Success", description: "Scenario added successfully." });
       }
       setEditingScenario(undefined);
@@ -309,5 +334,3 @@ export default function ManageRolePlayScenariosPage() {
     </div>
   );
 }
-
-    

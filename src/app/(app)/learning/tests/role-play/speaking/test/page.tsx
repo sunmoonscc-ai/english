@@ -18,33 +18,6 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
 import type { Scenario } from '@/app/(app)/learning/manage/role-play-speaking/page';
 
-const TIME_LIMIT_SECONDS = 60;
-
-const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
-    const router = useRouter();
-    return (
-        <Card className="text-center">
-            <CardHeader>
-                <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl">{scenario.title} Role-Play (Speaking)</CardTitle>
-                <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                <p className="text-lg">
-                    You will have a short conversation with an AI. You will have <span className="font-bold">{TIME_LIMIT_SECONDS}</span> seconds for the entire interaction.
-                </p>
-                <p className="text-muted-foreground">Please press the button below when you are ready.</p>
-            </CardContent>
-            <CardFooter className="flex-col gap-4">
-                <Button onClick={onStartTest} size="lg">
-                    Start Test
-                </Button>
-                 <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests/role-play/speaking')}>Back to Scenarios</Button>
-            </CardFooter>
-        </Card>
-    );
-};
-
 const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const { user } = useAuth();
   const router = useRouter();
@@ -53,11 +26,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingForAI, setIsWaitingForAI] = useState(true);
-  const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
+  const [timeLeft, setTimeLeft] = useState(scenario.timeLimit || 60);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
   const initialized = useRef(false);
+  const totalTime = scenario.timeLimit || 60;
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -66,7 +39,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    if (timerRef.current) clearInterval(timerRef.current);
     
     const conversationToSubmit = finalConversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
     const userHasResponded = conversationToSubmit.some(turn => turn.speaker === 'User');
@@ -129,13 +101,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          // Stop the test on AI error to prevent loops
           await handleSubmit(currentConversation);
       } finally {
           setIsWaitingForAI(false);
       }
   }, [handleSubmit, toast, scenario.title, scenario.description, user]);
-
   
   useEffect(() => {
     if (initialized.current) return;
@@ -179,24 +149,29 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     await getNextAIQuestion(newConversation);
   };
   
-  const timeProgress = (timeLeft / TIME_LIMIT_SECONDS) * 100;
-  const getTimeTextColor = () => {
-    if (timeLeft <= TIME_LIMIT_SECONDS * 0.1) return "text-red-500";
-    if (timeLeft <= TIME_LIMIT_SECONDS * 0.3) return "text-orange-500";
-    return "text-green-500";
+  const timeProgress = (timeLeft / totalTime) * 100;
+  
+  const getDynamicTimeClass = () => {
+    const percentageLeft = (timeLeft / totalTime);
+    if (percentageLeft < 0.34) return { text: "text-red-500", bg: "bg-red-500" };
+    if (percentageLeft < 0.67) return { text: "text-orange-500", bg: "bg-orange-500" };
+    return { text: "text-green-500", bg: "bg-green-500" };
   };
+
+  const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
+  const isBlinking = (timeLeft / totalTime) < 0.1;
 
   return (
     <Card>
         <CardHeader>
             <div className="flex justify-between items-center mb-2">
                 <CardTitle className="text-2xl">{scenario.title} Role-Play (Speaking)</CardTitle>
-                <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeTextColor())}>
-                    <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
+                <div className={cn("flex items-center gap-2 font-bold text-lg", timeTextColor)}>
+                    <Timer className={cn("h-5 w-5", { "animate-ping": isBlinking })}/>
                     <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
                 </div>
             </div>
-            <Progress value={timeProgress} className="h-2" indicatorClassName={cn(timeLeft <= TIME_LIMIT_SECONDS * 0.1 ? "bg-red-500" : timeLeft <= TIME_LIMIT_SECONDS * 0.3 ? "bg-orange-500" : "bg-green-500")} />
+            <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
              <CardDescription className="mt-2">
                 Answer the AI's questions. Press "End Test" when you are finished.
             </CardDescription>
@@ -263,6 +238,32 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     </Card>
   );
 }
+
+const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
+    const router = useRouter();
+    const timeLimit = scenario.timeLimit || 60;
+    return (
+        <Card className="text-center">
+            <CardHeader>
+                <Timer className="mx-auto h-16 w-16 text-primary" />
+                <CardTitle className="text-3xl">{scenario.title} Role-Play (Speaking)</CardTitle>
+                <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <p className="text-lg">
+                    You will have a short conversation with an AI. You will have <span className="font-bold">{timeLimit}</span> seconds for the entire interaction.
+                </p>
+                <p className="text-muted-foreground">Please press the button below when you are ready.</p>
+            </CardContent>
+            <CardFooter className="flex-col gap-4">
+                <Button onClick={onStartTest} size="lg">
+                    Start Test
+                </Button>
+                 <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests/role-play/speaking')}>Back to Scenarios</Button>
+            </CardFooter>
+        </Card>
+    );
+};
 
 
 export default function RolePlaySpeakingTestPage() {
