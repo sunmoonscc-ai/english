@@ -77,6 +77,8 @@ export type ConversationTurn = z.infer<typeof ConversationTurnSchema>;
 
 // For conversation-feedback-flow.ts
 export const ConversationFeedbackInputSchema = z.object({
+  title: z.string().describe("The title of the role-play scenario."),
+  description: z.string().optional().describe("The description of the role-play scenario."),
   conversation: z.array(ConversationTurnSchema),
 });
 export type ConversationFeedbackInput = z.infer<typeof ConversationFeedbackInputSchema>;
@@ -108,3 +110,5 @@ export const ContinueConversationOutputSchema = z.object({
   nextQuestion: z.string().describe("The next question for the AI to ask the user, based on the conversation context."),
 });
 export type ContinueConversationOutput = z.infer<typeof ContinueConversationOutputSchema>;
+
+    

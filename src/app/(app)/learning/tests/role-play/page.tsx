@@ -86,7 +86,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     }
 
     try {
-        const assessmentResult = await generateConversationFeedback({ conversation: conversationToSubmit });
+        const assessmentResult = await generateConversationFeedback({ 
+          title: scenario.title,
+          description: scenario.description,
+          conversation: conversationToSubmit 
+        });
         
         const finalResult = {
             type: 'role-play',
@@ -113,7 +117,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false); // Allow retry
     }
-  }, [user, router, toast, isSubmitting, scenario.title]);
+  }, [user, router, toast, isSubmitting, scenario.title, scenario.description]);
 
   const startTimer = useCallback(() => {
     timerRef.current = setInterval(() => {
@@ -302,3 +306,5 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
+
+    

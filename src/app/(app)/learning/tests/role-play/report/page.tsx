@@ -148,6 +148,7 @@ export default function RolePlayLearningReportPage() {
   
   const assessmentData: ConversationFeedbackOutput | null = submission.assessment;
   const conversation: ConversationTurn[] | null = submission.conversation;
+  const scenarioTitle: string = submission.title?.replace(' Role-Play Activity', '') || 'Scenario';
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -168,7 +169,7 @@ export default function RolePlayLearningReportPage() {
         <div className="space-y-6" ref={reportRef}>
             <Card className="print:shadow-none print:border-none">
               <CardHeader>
-                <CardTitle>Conversation Review</CardTitle>
+                <CardTitle>Conversation Review: {submission.title}</CardTitle>
                 <CardDescription>
                   Review your conversation and the AI's feedback on your responses.
                 </CardDescription>
@@ -208,7 +209,7 @@ export default function RolePlayLearningReportPage() {
                                     <MessageSquare className="h-5 w-5"/>
                                 </div>
                                 <div className="bg-muted p-3 rounded-lg rounded-tl-none w-full max-w-[80%]">
-                                    <p className="font-semibold text-primary">Barista</p>
+                                    <p className="font-semibold text-primary">{scenarioTitle}</p>
                                     <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
                                 </div>
                             </div>
@@ -227,3 +228,5 @@ export default function RolePlayLearningReportPage() {
     </div>
   );
 }
+
+    
