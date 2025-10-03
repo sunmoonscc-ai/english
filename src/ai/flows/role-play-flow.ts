@@ -67,13 +67,17 @@ const rolePlayFlow = ai.defineFlow(
       return { response: "I'm sorry, there's a problem with the conversation history." };
     }
 
+    // Convert history to the format expected by the model (Message[] from genkit/experimental/ai)
+    // The content must be in the format: [{ text: "..." }]
     const messages: Message[] = history.map(h => ({
       role: h.role,
       content: [{ text: h.content }],
     }));
 
     try {
-      const result = await rolePlayPrompt({ scenarioPrompt, history });
+      // The `definePrompt` helper automatically combines the system prompt, input, and history.
+      // We just need to call it with the prompt's specific input and the history.
+      const result = await rolePlayPrompt({ scenarioPrompt, history: messages });
       const response = result.trim();
 
       if (!response || response.length === 0) {
@@ -83,7 +87,7 @@ const rolePlayFlow = ai.defineFlow(
       return { response };
     } catch (error) {
       console.error('Error in rolePlayFlow:', error);
-      console.error('Sent to model:', JSON.stringify({ scenarioPrompt, history }, null, 2));
+      console.error('Sent to model:', JSON.stringify({ scenarioPrompt, history: messages }, null, 2));
       return { response: "An error occurred while generating a response. Please try again." };
     }
   }
