@@ -37,7 +37,7 @@ const speechToTextFlow = ai.defineFlow(
     outputSchema: SpeechToTextOutputSchema,
   },
   async ({ audioDataUri }) => {
-    const model = googleAI.model('gemini-1.5-flash');
+    const model = googleAI.model('gemini-2.5-flash');
     
     const result = await ai.generate({
       model,
