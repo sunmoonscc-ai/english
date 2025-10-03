@@ -13,7 +13,7 @@ import { speechToText } from "@/ai/flows/speech-to-text-flow";
 import { continueConversation } from "@/ai/flows/continue-conversation-flow";
 import { generateConversationFeedback } from "@/ai/flows/conversation-feedback-flow";
 import type { ConversationTurn } from "@/ai/flows/types";
-import { Mic, StopCircle, Loader2, Timer, User as UserIcon, Waves, Bot } from "lucide-react";
+import { Mic, StopCircle, Loader2, Timer, User as UserIcon, Bot } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
@@ -26,19 +26,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isWaitingForAI, setIsWaitingForAI] = useState(true);
     const [timeLeft, setTimeLeft] = useState(30);
-
     const [isRecording, setIsRecording] = useState(false);
-    const [isSpeaking, setIsSpeaking] = useState(false);
-    
+
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
-    const audioContextRef = useRef<AudioContext | null>(null);
-    const analyserRef = useRef<AnalyserNode | null>(null);
-    const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
-    const animationFrameRef = useRef<number | null>(null);
-    const streamRef = useRef<MediaStream | null>(null);
-    const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
-
+    
     const conversationEndRef = useRef<HTMLDivElement>(null);
     const initialized = useRef(false);
     const totalTime = 30;
@@ -47,20 +39,16 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
     };
 
-    const cleanupAudio = useCallback(() => {
-        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-        if (streamRef.current) streamRef.current.getTracks().forEach(track => track.stop());
-        if (streamSourceRef.current) streamSourceRef.current.disconnect();
-        if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
-        
-        setIsRecording(false);
-        setIsSpeaking(false);
+    const cleanupMedia = useCallback(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+            mediaRecorderRef.current.stop();
+        }
+        mediaRecorderRef.current = null;
     }, []);
 
     const handleSubmit = useCallback(async () => {
         if (isSubmitting) return;
-        cleanupAudio();
+        cleanupMedia();
         setIsSubmitting(true);
         
         const conversationToSubmit = conversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
@@ -68,7 +56,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
         if (!userHasResponded) {
             toast({ variant: "destructive", title: "Time's Up!", description: "No responses recorded. Returning to scenarios." });
-            router.push('/learning/tests/role-play/speaking');
+            router.push('/learning/tests/role-play');
             return;
         }
 
@@ -88,7 +76,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
            toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
            setIsSubmitting(false); // Allow retry
         }
-    }, [isSubmitting, cleanupAudio, conversation, user, router, toast, scenario.title, scenario.description]);
+    }, [isSubmitting, cleanupMedia, conversation, user, router, toast, scenario.title, scenario.description]);
 
     const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
       setIsWaitingForAI(true);
@@ -99,18 +87,13 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          if (timeLeft <= 0) await handleSubmit();
       } finally {
           setIsWaitingForAI(false);
       }
-    }, [handleSubmit, toast, scenario.title, scenario.description, user, timeLeft]);
+    }, [toast, scenario.title, scenario.description, user]);
 
-    const handleStopAndTranscribe = useCallback(async () => {
-        cleanupAudio();
-        const recordedBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        audioChunksRef.current = [];
-
-        if (recordedBlob.size === 0) {
+    const handleTranscription = useCallback(async (audioBlob: Blob) => {
+        if (audioBlob.size === 0) {
             if (timeLeft > 0) getNextAIQuestion(conversation);
             return;
         }
@@ -118,7 +101,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         setIsWaitingForAI(true);
         try {
             const reader = new FileReader();
-            reader.readAsDataURL(recordedBlob);
+            reader.readAsDataURL(audioBlob);
             reader.onloadend = async () => {
                 const base64Audio = reader.result as string;
                 const { text } = await speechToText({ audioDataUri: base64Audio });
@@ -142,58 +125,51 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 setIsWaitingForAI(false);
             }
         }
-    }, [cleanupAudio, conversation, getNextAIQuestion, timeLeft, toast]);
+    }, [conversation, getNextAIQuestion, timeLeft, toast]);
 
-    const processAudio = useCallback(() => {
-        if (!analyserRef.current) return;
-        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-        analyserRef.current.getByteTimeDomainData(dataArray);
-        let sum = 0;
-        for (const value of dataArray) { sum += Math.pow(value / 128.0 - 1, 2); }
-        const rms = Math.sqrt(sum / dataArray.length);
-
-        if (rms > 0.01) { // Speaking
-            if (!isSpeaking) setIsSpeaking(true);
-            if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-            silenceTimerRef.current = null;
-        } else { // Silence
-            if (isSpeaking && !silenceTimerRef.current) {
-                silenceTimerRef.current = setTimeout(() => {
-                    handleStopAndTranscribe();
-                }, 2000);
-            }
+    const stopRecording = useCallback(() => {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+            mediaRecorderRef.current.stop();
         }
-        if (isRecording) animationFrameRef.current = requestAnimationFrame(processAudio);
-    }, [isRecording, isSpeaking, handleStopAndTranscribe]);
+    }, []);
 
     const startRecording = useCallback(async () => {
-        if (isRecording || isWaitingForAI || isSubmitting) return;
+        if (isRecording) return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            streamRef.current = stream;
             
-            if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
-                audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-            }
-            if(audioContextRef.current.state === 'suspended') await audioContextRef.current.resume();
-
-            streamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
-            analyserRef.current = audioContextRef.current.createAnalyser();
-            streamSourceRef.current.connect(analyserRef.current);
-
-            mediaRecorderRef.current = new MediaRecorder(stream);
             audioChunksRef.current = [];
-            mediaRecorderRef.current.ondataavailable = (event) => { if (event.data.size > 0) audioChunksRef.current.push(event.data); };
-            mediaRecorderRef.current.start();
+            const recorder = new MediaRecorder(stream);
+            mediaRecorderRef.current = recorder;
 
+            recorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    audioChunksRef.current.push(event.data);
+                }
+            };
+
+            recorder.onstop = () => {
+                const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                handleTranscription(audioBlob);
+                stream.getTracks().forEach(track => track.stop());
+            };
+
+            recorder.start();
             setIsRecording(true);
-            if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-            animationFrameRef.current = requestAnimationFrame(processAudio);
         } catch (err) {
             console.error("Mic access denied:", err);
             toast({ variant: "destructive", title: "Microphone permission needed" });
         }
-    }, [isRecording, isWaitingForAI, isSubmitting, processAudio, toast]);
+    }, [isRecording, toast, handleTranscription]);
+    
+    const handleToggleRecording = () => {
+        if (isRecording) {
+            stopRecording();
+            setIsRecording(false);
+        } else {
+            startRecording();
+        }
+    };
     
     useEffect(() => {
         if (!initialized.current) {
@@ -203,23 +179,20 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     }, [getNextAIQuestion]);
   
     useEffect(() => {
-        if (timeLeft <= 0 && !isSubmitting) {
-            handleSubmit();
+        if (timeLeft <= 0) {
+            if (!isSubmitting) handleSubmit();
             return;
         }
+
         const timer = setTimeout(() => {
-            setTimeLeft(prev => {
-                if (prev <= 1) {
-                    return 0;
-                }
-                return prev - 1;
-            });
+            setTimeLeft(prev => (prev > 0 ? prev - 1 : 0));
         }, 1000);
+
         return () => clearTimeout(timer);
     }, [timeLeft, isSubmitting, handleSubmit]);
 
     useEffect(scrollToBottom, [conversation, isWaitingForAI]);
-    useEffect(() => cleanupAudio, [cleanupAudio]);
+    useEffect(() => cleanupMedia, [cleanupMedia]);
 
     const timeProgress = (timeLeft / totalTime) * 100;
     const getDynamicTimeClass = () => {
@@ -241,7 +214,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                     </div>
                 </div>
                 <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
-                <CardDescription className="mt-2">Answer the AI's questions. Silence for 2 seconds will end your turn.</CardDescription>
+                <CardDescription className="mt-2">Press the button to speak. Press again to stop.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
                 {conversation.map((turn, index) => (
@@ -266,15 +239,10 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 {isSubmitting ? (
                     <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Generating Report...</div>
                 ) : (
-                    <>
-                        <Button onClick={isRecording ? handleStopAndTranscribe : startRecording} disabled={isWaitingForAI || timeLeft <= 0}>
-                            {isRecording ? <StopCircle className="mr-2 h-5 w-5"/> : <Mic className="mr-2 h-5 w-5" />}
-                            {isRecording ? 'Stop' : 'Speak'}
-                        </Button>
-                        <div className="h-6 text-sm text-muted-foreground">
-                            {isRecording && <div className="flex items-center justify-center gap-2"><Waves className="h-4 w-4 text-red-500 animate-pulse" /><span>Recording...</span></div>}
-                        </div>
-                    </>
+                     <Button onClick={handleToggleRecording} disabled={isWaitingForAI || timeLeft <= 0}>
+                        {isRecording ? <StopCircle className="mr-2 h-5 w-5"/> : <Mic className="mr-2 h-5 w-5" />}
+                        {isRecording ? 'Stop' : 'Speak'}
+                    </Button>
                 )}
             </CardFooter>
         </Card>
