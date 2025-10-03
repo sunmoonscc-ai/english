@@ -31,8 +31,8 @@ const learningCategories: LearningCategory[] = [
         title: "Writing",
         description: "Evaluate your skills in writing clear, structured text.",
         icon: PenSquare,
-        href: "/learning/tests/writing",
-        disabled: false,
+        href: "#",
+        disabled: true,
     },
     {
         id: "speaking",
@@ -110,7 +110,7 @@ export default function LearningCategoryPage() {
               onClick={isClickable ? () => handleCardClick(category) : undefined}
             >
               <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
-                 <Icon className={cn("h-16 w-16", !isClickable ? "text-muted-foreground" : "text-primary")} />
+                 <Icon className={cn("h-10 w-10", !isClickable ? "text-muted-foreground" : "text-primary")} />
               </CardHeader>
               <CardContent className="pt-6 flex-grow">
                 <CardTitle className="text-xl">

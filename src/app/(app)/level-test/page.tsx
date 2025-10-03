@@ -113,7 +113,7 @@ export default function LevelTestCategoryPage() {
               aria-disabled={!isClickable}
             >
               <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
-                <Icon className={cn("h-16 w-16", !isClickable ? "text-muted-foreground" : "text-primary")} />
+                <Icon className={cn("h-10 w-10", !isClickable ? "text-muted-foreground" : "text-primary")} />
               </CardHeader>
               <CardContent className="pt-6 flex-grow">
                 <CardTitle className="text-xl">
