@@ -70,6 +70,7 @@ export default function RolePlaySpeakingScenariosPage() {
             title: data.title,
             description: data.description || `Practice a conversation in a ${data.title} setting.`,
             icon: data.icon,
+            timeLimit: data.timeLimit,
           } as Scenario;
         });
         setScenarios(fetchedScenarios);

@@ -151,7 +151,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   };
   
   const timeProgress = (timeLeft / totalTime) * 100;
-
+  
   const getDynamicTimeClass = () => {
     const percentageLeft = (timeLeft / totalTime);
     if (percentageLeft < 0.34) return { text: "text-red-500", bg: "bg-red-500" };
