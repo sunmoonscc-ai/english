@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { MessageCircle } from "lucide-react";
+import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck, MessageCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -17,14 +17,62 @@ interface LearningCategory {
 }
 
 const learningCategories: LearningCategory[] = [
-  {
-    id: "role-play",
-    title: "Role-Play Scenarios",
-    description: "Manage scenarios for conversational role-playing activities.",
-    icon: MessageCircle,
-    href: "/learning/manage/role-play",
-    disabled: false,
-  },
+    {
+        id: "reading",
+        title: "Reading",
+        description: "Manage reading comprehension test content.",
+        icon: BookOpen,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "writing",
+        title: "Writing",
+        description: "Manage writing skills test content.",
+        icon: PenSquare,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "speaking",
+        title: "Speaking",
+        description: "Manage speaking test content.",
+        icon: Mic,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "listening",
+        title: "Listening",
+        description: "Manage listening comprehension content.",
+        icon: Headphones,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "vocabulary",
+        title: "Vocabulary",
+        description: "Manage vocabulary test content.",
+        icon: SpellCheck,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "grammar",
+        title: "Grammar",
+        description: "Manage grammar knowledge test content.",
+        icon: Brain,
+        href: "#",
+        disabled: true,
+    },
+    {
+        id: "role-play",
+        title: "Role-Play Scenarios",
+        description: "Manage scenarios for conversational role-playing activities.",
+        icon: MessageCircle,
+        href: "/learning/manage/role-play",
+        disabled: false,
+    },
 ];
 
 export default function ManageLearningPage() {
