@@ -129,11 +129,6 @@ export default function LearningCategoryPage() {
                 <CardDescription className="mt-2 text-muted-foreground">
                   {category.description}
                 </CardDescription>
-                 {category.id === 'writing' && user?.writingCefrLevel && (
-                    <Badge className="absolute top-4 right-4 text-lg font-bold p-2">
-                        {user.writingCefrLevel}
-                    </Badge>
-                 )}
               </CardContent>
             </Card>
           );
