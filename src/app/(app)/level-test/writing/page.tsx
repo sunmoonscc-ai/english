@@ -57,9 +57,20 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
   const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const router = useRouter();
 
   const handleSubmit = useCallback(async (isAutoSubmit = false) => {
     if (timerRef.current) clearInterval(timerRef.current);
+
+    if (Object.keys(answers).length === 0) {
+      toast({
+        variant: "destructive",
+        title: isAutoSubmit ? "Time's Up!" : "Test Not Submitted",
+        description: "No answers were provided. Returning to the test list.",
+      });
+      router.push('/level-test');
+      return;
+    }
 
     if (isAutoSubmit) {
        toast({
@@ -76,7 +87,7 @@ const TestTaker = ({ questions, onTestComplete, timeLimit }: {
     };
     await onTestComplete(testResultData);
 
-  }, [answers, onTestComplete, toast, questions, selectedEssayPrompts]);
+  }, [answers, onTestComplete, toast, questions, selectedEssayPrompts, router]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -354,3 +365,5 @@ export default function WritingLevelTestPage() {
     </div>
   );
 }
+
+    

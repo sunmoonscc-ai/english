@@ -73,6 +73,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
   const [timeLeft, setTimeLeft] = useState(timeLimit);
   const { toast } = useToast();
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const router = useRouter();
 
   const getLevelFromScore = (score: number, total: number): string => {
     const multipleChoiceQuestions = questions.filter(q => q.type === 'multiple-choice');
@@ -95,8 +96,25 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
     return 'B2';
   };
   
-  const handleSubmit = useCallback(async () => {
+  const handleSubmit = useCallback(async (isAutoSubmit = false) => {
     if (timerRef.current) clearInterval(timerRef.current);
+    
+    if (Object.keys(answers).length === 0) {
+      toast({
+        variant: "destructive",
+        title: isAutoSubmit ? "Time's Up!" : "Test Not Submitted",
+        description: "No answers were provided. Returning to the test list.",
+      });
+      router.push('/level-test');
+      return;
+    }
+
+    if (isAutoSubmit) {
+       toast({
+        title: "Time's Up!",
+        description: "Submitting your test automatically."
+      });
+    }
 
     const level = getLevelFromScore(0, questions.length); // Score is calculated within getLevelFromScore
     const testResultData = {
@@ -108,18 +126,14 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
     
     await onTestComplete(testResultData);
 
-  }, [questions, answers, onTestComplete]);
+  }, [questions, answers, onTestComplete, toast, router]);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
       setTimeLeft(prevTime => {
         if (prevTime <= 1) {
           if(timerRef.current) clearInterval(timerRef.current);
-          toast({
-            title: "Time's Up!",
-            description: "Submitting your test automatically."
-          });
-          handleSubmit();
+          handleSubmit(true);
           return 0;
         }
         return prevTime - 1;
@@ -129,7 +143,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [handleSubmit, toast]);
+  }, [handleSubmit]);
 
   const handleAnswerChange = (questionId: string, answer: string) => {
     setAnswers(prev => ({ ...prev, [questionId]: answer }));
@@ -253,7 +267,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
         {currentQuestionIndex < questions.length - 1 ? (
           <Button onClick={handleNext}>Next</Button>
         ) : (
-          <Button onClick={handleSubmit}>
+          <Button onClick={() => handleSubmit(false)}>
             Submit
           </Button>
         )}
@@ -686,3 +700,5 @@ export default function ReadingLevelTestPage() {
     </div>
   );
 }
+
+    

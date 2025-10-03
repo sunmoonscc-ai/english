@@ -71,8 +71,18 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
     
-    // Filter out any empty user messages that might have been added
     const conversationToSubmit = finalConversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
+    const userHasResponded = conversationToSubmit.some(turn => turn.speaker === 'User');
+
+    if (!userHasResponded) {
+        toast({
+            variant: "destructive",
+            title: "Time's Up!",
+            description: "No responses were recorded. Returning to scenarios.",
+        });
+        router.push('/learning/tests');
+        return;
+    }
 
     try {
         const assessmentResult = await generateConversationFeedback({ conversation: conversationToSubmit });
@@ -109,7 +119,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
-                // Use a callback with setConversation to ensure we have the latest state for submission
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
                     return currentConversation;
@@ -133,7 +142,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          // If AI fails, end the test with the current conversation.
           setConversation(currentConversation => {
               handleSubmit(currentConversation);
               return currentConversation;
@@ -146,11 +154,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
   useEffect(() => {
     startTimer();
-    // Only fetch the first question if the conversation is empty
     if (conversation.length === 0) {
         getNextAIQuestion([]);
     }
-    // The empty dependency array is correct here. We only want this effect to run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -289,3 +295,5 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
+
+    
