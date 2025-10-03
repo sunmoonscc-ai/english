@@ -17,6 +17,7 @@ import '@/ai/flows/user-management-flow.ts';
 import '@/ai/flows/generate-writing-assessment-flow.ts';
 import '@/ai/flows/conversation-feedback-flow.ts';
 import '@/ai/flows/continue-conversation-flow.ts';
+import '@/ai/flows/speech-to-text-flow.ts';
 
 
 export default genkit({

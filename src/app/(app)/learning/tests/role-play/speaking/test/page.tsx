@@ -9,28 +9,37 @@ import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Timer, MessageSquare, Send, User as UserIcon } from 'lucide-react';
+import { Loader2, Timer, MessageSquare, User as UserIcon, Mic, Square } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import { continueConversation } from '@/ai/flows/continue-conversation-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
 import type { Scenario } from '@/app/(app)/learning/manage/role-play-speaking/page';
+import { useAudioRecorder } from '@/hooks/use-audio-recorder';
+import { speechToText } from '@/ai/flows/speech-to-text-flow';
 
 const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-  const [currentAnswer, setCurrentAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingForAI, setIsWaitingForAI] = useState(true);
+  const [isTranscribing, setIsTranscribing] = useState(false);
   const [timeLeft, setTimeLeft] = useState(scenario.timeLimit || 60);
   const conversationEndRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const initialized = useRef(false);
   const totalTime = scenario.timeLimit || 60;
+  
+  const {
+    isRecording,
+    startRecording,
+    stopRecording,
+    audioBlob,
+    resetAudio,
+  } = useAudioRecorder();
+
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -132,23 +141,48 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     scrollToBottom();
   }, [conversation, isWaitingForAI]);
 
-   useEffect(() => {
-    if (!isWaitingForAI) {
-      textareaRef.current?.focus();
+  const handleAudioTranscription = useCallback(async (blob: Blob) => {
+    setIsTranscribing(true);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(blob);
+      reader.onloadend = async () => {
+        const base64Audio = reader.result as string;
+        const { text } = await speechToText({ audioDataUri: base64Audio });
+        
+        if (text && text.trim()) {
+           const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
+           setConversation(newConversation);
+           await getNextAIQuestion(newConversation);
+        } else {
+           toast({ variant: "destructive", title: "Transcription Failed", description: "Could not understand audio. Please try again." });
+        }
+        resetAudio();
+        setIsTranscribing(false);
+      };
+    } catch (error) {
+      console.error("Transcription failed:", error);
+      toast({ variant: "destructive", title: "Transcription Error", description: "An error occurred during transcription." });
+      setIsTranscribing(false);
+      resetAudio();
     }
-  }, [isWaitingForAI]);
-
-
-  const handleSendAnswer = async () => {
-    if (!currentAnswer.trim() || isSubmitting || isWaitingForAI) return;
-
-    const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text: currentAnswer }];
-    setConversation(newConversation);
-    setCurrentAnswer("");
-
-    await getNextAIQuestion(newConversation);
-  };
+  }, [conversation, getNextAIQuestion, resetAudio, toast]);
   
+   useEffect(() => {
+    if (audioBlob) {
+      handleAudioTranscription(audioBlob);
+    }
+  }, [audioBlob, handleAudioTranscription]);
+
+
+  const handleMicClick = () => {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  };
+
   const timeProgress = (timeLeft / totalTime) * 100;
   
   const getDynamicTimeClass = () => {
@@ -198,7 +232,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                      )}
                 </div>
             ))}
-             {isWaitingForAI && (
+             {isWaitingForAI && !initialized.current && (
                  <div className="flex gap-3">
                     <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                         <MessageSquare className="h-5 w-5"/>
@@ -211,24 +245,33 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             <div ref={conversationEndRef} />
         </CardContent>
         <CardFooter className="flex-col items-stretch gap-2 pt-4">
-            <div className="flex w-full items-center space-x-2">
-                <Textarea
-                    ref={textareaRef} 
-                    value={currentAnswer}
-                    onChange={(e) => setCurrentAnswer(e.target.value)}
-                    placeholder="Type your response here..."
-                    className="flex-1"
-                    disabled={isSubmitting || isWaitingForAI}
-                    onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            handleSendAnswer();
-                        }
-                    }}
-                />
-                 <Button type="button" size="icon" onClick={handleSendAnswer} disabled={!currentAnswer.trim() || isSubmitting || isWaitingForAI}>
-                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    <span className="sr-only">Send</span>
+             <div className="flex w-full items-center justify-center space-x-2">
+                <Button
+                    type="button"
+                    size="lg"
+                    onClick={handleMicClick}
+                    disabled={isSubmitting || isWaitingForAI || isTranscribing}
+                    className={cn(
+                      "w-24 h-16 rounded-full flex flex-col items-center justify-center gap-1 transition-all duration-300",
+                      isRecording ? "bg-red-500 hover:bg-red-600" : "bg-primary hover:bg-primary/90"
+                    )}
+                >
+                    {isRecording ? (
+                        <>
+                            <Square className="h-6 w-6" />
+                            <span className="text-xs">Stop</span>
+                        </>
+                    ) : isTranscribing ? (
+                         <>
+                            <Loader2 className="h-6 w-6 animate-spin" />
+                            <span className="text-xs">Processing</span>
+                        </>
+                    ) : (
+                        <>
+                            <Mic className="h-6 w-6" />
+                            <span className="text-xs">Speak</span>
+                        </>
+                    )}
                 </Button>
             </div>
              <Button variant="destructive" size="sm" onClick={() => handleSubmit(conversation)} disabled={isSubmitting}>
