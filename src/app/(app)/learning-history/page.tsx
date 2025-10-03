@@ -86,7 +86,7 @@ const TeacherView = () => {
             const studentList = await Promise.all(studentListPromises);
             setStudents(studentList.sort((a,b) => (a.displayName || "").localeCompare(b.displayName || "")));
 
-        } catch (error) => {
+        } catch (error) {
             console.error("Error fetching students and histories:", error);
         }
     }, []);
