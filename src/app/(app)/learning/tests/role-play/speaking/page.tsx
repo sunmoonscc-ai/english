@@ -8,92 +8,84 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { speechToText } from "@/ai/flows/speech-to-text-flow";
-import { Mic, Play, Loader2, Send, MessageSquare, Timer, User as UserIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Progress } from "@/components/ui/progress";
-import { Timestamp, collection, addDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/hooks/use-auth";
-import type { ConversationTurn } from '@/ai/flows/types';
+import { Mic, Play, Loader2, MessageSquare, Timer } from "lucide-react";
 
-const TIME_LIMIT_SECONDS = 30;
+const RECORDING_DURATION = 10;
 
 const TestView = () => {
     const { toast } = useToast();
     const router = useRouter();
-    const { user } = useAuth();
-    
-    const [isRecording, setIsRecording] = useState(false);
-    const [isTranscribing, setIsTranscribing] = useState(false);
-    const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-    const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
+
+    const [testState, setTestState] = useState<'idle' | 'recording' | 'recorded' | 'transcribing'>('idle');
+    const [countdown, setCountdown] = useState(RECORDING_DURATION);
+    const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+    const [transcribedText, setTranscribedText] = useState("");
 
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
+    const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
-    const timerRef = useRef<NodeJS.Timeout | null>(null);
-    const conversationEndRef = useRef<HTMLDivElement>(null);
-
-
-    const handleStopAndTranscribe = async () => {
-        if (!isRecording) return;
-        
-        setIsRecording(false);
-        setIsTranscribing(true);
-
-        mediaRecorderRef.current?.stop();
-        // onstop will handle the rest
-
-        mediaRecorderRef.current!.onstop = async () => {
-            const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-            if (audioBlob.size === 0) {
-                toast({ variant: "destructive", title: "녹음 오류", description: "녹음된 내용이 없습니다." });
-                setIsTranscribing(false);
-                return;
-            }
-
-            try {
-                const reader = new FileReader();
-                reader.readAsDataURL(audioBlob);
-                reader.onloadend = async () => {
-                    const base64Audio = reader.result as string;
-                    const { text } = await speechToText({ audioDataUri: base64Audio });
-                    setConversation(prev => [...prev, { speaker: 'User', text: text }]);
-                    audioChunksRef.current = [];
-                };
-            } catch (error) {
-                console.error("Transcription failed:", error);
-                toast({ variant: "destructive", title: "변환 오류", description: "오디오를 텍스트로 변환하는 데 실패했습니다." });
-            } finally {
-                setIsTranscribing(false);
-            }
-        };
-    };
-
-    const handleToggleRecording = async () => {
-        if (isRecording) {
-            handleStopAndTranscribe();
-            return;
+    
+    const cleanup = useCallback(() => {
+        if (countdownIntervalRef.current) {
+            clearInterval(countdownIntervalRef.current);
+            countdownIntervalRef.current = null;
         }
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach(track => track.stop());
+            streamRef.current = null;
+        }
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+            mediaRecorderRef.current.stop();
+        }
+    }, []);
+
+    useEffect(() => {
+        return () => cleanup();
+    }, [cleanup]);
+    
+    const handleStartRecording = async () => {
+        if (testState !== 'idle') return;
 
         try {
-            if (!streamRef.current) {
-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                streamRef.current = stream;
-            }
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            streamRef.current = stream;
 
-            setIsRecording(true);
+            setTestState('recording');
+            setRecordedBlob(null);
+            setTranscribedText("");
             audioChunksRef.current = [];
-            
-            mediaRecorderRef.current = new MediaRecorder(streamRef.current);
-            
+
+            mediaRecorderRef.current = new MediaRecorder(stream);
             mediaRecorderRef.current.ondataavailable = (event) => {
                 if (event.data.size > 0) {
                     audioChunksRef.current.push(event.data);
                 }
             };
             
+            mediaRecorderRef.current.onstop = () => {
+                const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                setRecordedBlob(blob);
+                cleanup();
+                setTestState('recorded');
+                setCountdown(RECORDING_DURATION);
+            };
+
             mediaRecorderRef.current.start();
+            setCountdown(RECORDING_DURATION - 1);
+            
+            countdownIntervalRef.current = setInterval(() => {
+                setCountdown(prev => {
+                    if (prev <= 1) {
+                        if (mediaRecorderRef.current?.state === 'recording') {
+                            mediaRecorderRef.current.stop();
+                        }
+                        clearInterval(countdownIntervalRef.current!);
+                        return 0;
+                    }
+                    return prev - 1;
+                });
+            }, 1000);
 
         } catch (err) {
             console.error("Microphone permission denied:", err);
@@ -102,122 +94,110 @@ const TestView = () => {
                 title: "마이크 권한 필요",
                 description: "녹음을 시작하려면 브라우저 설정에서 마이크 접근을 허용해주세요.",
             });
+            cleanup();
         }
     };
     
-    const handleSubmitTest = useCallback(async () => {
-        if (timerRef.current) clearInterval(timerRef.current);
-
-        if (!user || conversation.length === 0) {
-            router.push('/learning');
+    const handlePlayRecording = () => {
+        if (recordedBlob) {
+            const audioUrl = URL.createObjectURL(recordedBlob);
+            const audio = new Audio(audioUrl);
+            audio.play();
+        }
+    };
+    
+    const handleConvertToText = async () => {
+        if (!recordedBlob) {
+            toast({ variant: "destructive", title: "녹음 파일 없음", description: "먼저 목소리를 녹음해주세요." });
             return;
         }
-
+        setTestState('transcribing');
         try {
-            const historyCollectionRef = collection(db, "users", user.uid, "learningHistory");
-            await addDoc(historyCollectionRef, {
-                type: 'role-play-speaking',
-                title: `STT Test`,
-                date: Timestamp.now(),
-                conversation: conversation,
-                assessment: null, // No AI feedback for this simplified test
-            });
-            toast({ title: "Success!", description: "Your test has been submitted." });
+            const reader = new FileReader();
+            reader.readAsDataURL(recordedBlob);
+            reader.onloadend = async () => {
+                const base64Audio = reader.result as string;
+                const { text } = await speechToText({ audioDataUri: base64Audio });
+                setTranscribedText(text);
+                setTestState('recorded');
+            };
         } catch (error) {
-            console.error("Submission failed:", error);
-            toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred." });
-        } finally {
-            router.push('/learning');
+            console.error("Transcription failed:", error);
+            toast({ variant: "destructive", title: "변환 오류", description: "오디오를 처리할 수 없습니다." });
+            setTestState('recorded');
         }
-
-    }, [user, conversation, router, toast]);
-
-    useEffect(() => {
-        timerRef.current = setInterval(() => {
-            setTimeLeft(prev => {
-                if (prev <= 1) {
-                    if(timerRef.current) clearInterval(timerRef.current);
-                    handleSubmitTest();
-                    return 0;
-                }
-                return prev - 1;
-            });
-        }, 1000);
-
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-            if (streamRef.current) {
-                streamRef.current.getTracks().forEach(track => track.stop());
-                streamRef.current = null;
-            }
-        };
-    }, [handleSubmitTest]);
-    
-    useEffect(() => {
-        conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, [conversation]);
-
-    const timeProgress = (timeLeft / TIME_LIMIT_SECONDS) * 100;
-    const getDynamicTimeClass = () => {
-        const percentageLeft = (timeLeft / TIME_LIMIT_SECONDS);
-        if (percentageLeft < 0.34) return { text: "text-red-500", bg: "bg-red-500" };
-        if (percentageLeft < 0.67) return { text: "text-orange-500", bg: "bg-orange-500" };
-        return { text: "text-green-500", bg: "bg-green-500" };
     };
-    const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
-    const isBlinking = (timeLeft / TIME_LIMIT_SECONDS) < 0.1 || timeLeft < 10;
-
+    
     return (
         <Card>
             <CardHeader>
-                <div className="flex justify-between items-center mb-2">
-                    <CardTitle>STT Test</CardTitle>
-                    <div className={cn("flex items-center gap-2 font-bold text-lg", timeTextColor)}>
-                        <Timer className={cn("h-5 w-5", { "animate-ping": isBlinking })}/>
-                        <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
-                    </div>
-                </div>
-                 <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
+                <CardTitle>Role-Play: At the Cafe</CardTitle>
                 <CardDescription>
-                    '마이크' 버튼을 눌러 녹음을 시작하고, '화살표' 버튼을 눌러 녹음을 마치고 텍스트로 변환하세요.
+                    AI 바리스타의 질문에 답하세요. '녹음' 버튼을 눌러 10초간 말하고, 결과를 확인하세요.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
-                {conversation.map((turn, index) => (
-                    <div key={index} className="flex justify-end gap-3">
-                        <div className="bg-background border p-3 rounded-lg rounded-br-none max-w-[80%]">
-                            <p className="font-semibold text-primary">{user?.displayName || 'You'}</p>
-                            <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
-                        </div>
-                        <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                            <UserIcon className="h-5 w-5"/>
-                        </div>
+            <CardContent className="space-y-6">
+                <div className="flex gap-3 items-start">
+                    <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                        <MessageSquare className="h-5 w-5"/>
                     </div>
-                ))}
-                <div ref={conversationEndRef} />
-            </CardContent>
-            <CardFooter className="flex-col items-stretch gap-4 pt-4">
-                 <div className="flex w-full items-center justify-center space-x-4">
-                    <Button 
-                        size="icon" 
-                        className={cn("w-16 h-16 rounded-full", isRecording && "bg-red-500 hover:bg-red-600")}
-                        onClick={handleToggleRecording}
-                        disabled={isTranscribing}
-                    >
-                        <Mic className="h-8 w-8" />
-                    </Button>
-                     <Button 
-                        size="icon" 
-                        className="w-16 h-16 rounded-full"
-                        onClick={handleStopAndTranscribe}
-                        disabled={!isRecording || isTranscribing}
-                    >
-                        {isTranscribing ? <Loader2 className="h-8 w-8 animate-spin" /> : <Send className="h-8 w-8" />}
-                    </Button>
+                    <div className="bg-muted p-3 rounded-lg rounded-tl-none max-w-[80%]">
+                        <p className="font-semibold text-primary">Barista</p>
+                        <p className="text-muted-foreground whitespace-pre-wrap">Welcome to our cafe! What can I get for you today?</p>
+                    </div>
                 </div>
-                <Button variant="destructive" size="sm" onClick={handleSubmitTest} disabled={isTranscribing || isRecording}>
-                    End Test
-                </Button>
+                
+                <div className="space-y-4 text-center">
+                    <div className="flex items-center justify-center gap-4">
+                        <div className="flex flex-col items-center gap-2">
+                             <Button 
+                                onClick={handleStartRecording} 
+                                disabled={testState !== 'idle'} 
+                                size="lg"
+                                className="relative w-24 h-24 rounded-full"
+                            >
+                                <Mic className="h-10 w-10" />
+                                <span className="sr-only">녹음</span>
+                            </Button>
+                            <div className="h-6 text-lg font-bold">
+                                {testState === 'recording' && <span>{countdown}</span>}
+                            </div>
+                        </div>
+
+                        {recordedBlob && (
+                            <Button onClick={handlePlayRecording} disabled={testState === 'recording' || testState === 'transcribing'} variant="outline" size="icon" className="w-16 h-16 rounded-full">
+                                <Play className="h-8 w-8" />
+                                <span className="sr-only">재생</span>
+                            </Button>
+                        )}
+                    </div>
+                     <div className="space-y-2">
+                        <Button 
+                            onClick={handleConvertToText} 
+                            disabled={!recordedBlob || testState === 'transcribing' || testState === 'recording'} 
+                            className="w-full"
+                        >
+                            {testState === 'transcribing' ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    변환 중...
+                                </>
+                            ) : (
+                                "텍스트로 변환"
+                            )}
+                        </Button>
+                        <Textarea 
+                            value={transcribedText}
+                            readOnly
+                            placeholder="변환된 텍스트가 여기에 표시됩니다..."
+                            className="min-h-[100px] bg-muted/50"
+                        />
+                    </div>
+                </div>
+
+            </CardContent>
+            <CardFooter>
+                <Button variant="ghost" onClick={() => router.push('/learning')}>학습 메뉴로 돌아가기</Button>
             </CardFooter>
         </Card>
     );
@@ -227,25 +207,30 @@ const IntroView = ({ onStartTest }: { onStartTest: () => void }) => {
     return (
         <Card className="text-center">
             <CardHeader>
-                <Mic className="mx-auto h-12 w-12 text-primary" />
-                <CardTitle>Role-Play (Speaking)</CardTitle>
-                <CardDescription>
-                    마이크 버튼을 사용하여 음성-텍스트 변환 기능을 테스트합니다.
-                </CardDescription>
+                <Timer className="mx-auto h-16 w-16 text-primary" />
+                <CardTitle>Role-Play (Speaking): At the Cafe</CardTitle>
+                <CardDescription>You are about to start a conversation role-play at a cafe.</CardDescription>
             </CardHeader>
-            <CardContent>
-                <p>버튼을 눌러 마이크 테스트를 시작하세요.</p>
+            <CardContent className="space-y-4">
+                <p className="text-lg">
+                    An AI barista will greet you. You will have <span className="font-bold">{RECORDING_DURATION}</span> seconds to record your response.
+                </p>
+                <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
-            <CardFooter className="justify-center">
-                <Button onClick={onStartTest}>마이크 테스트 시작</Button>
+            <CardFooter className="flex-col gap-4">
+                <Button onClick={onStartTest} size="lg">
+                    Start
+                </Button>
+                 <Button variant="ghost" size="sm" onClick={() => window.history.back()}>Back</Button>
             </CardFooter>
         </Card>
     );
 };
 
+
 export default function RolePlaySpeakingPage() {
-    const { toast } = useToast();
     const [view, setView] = useState<'intro' | 'test'>('intro');
+    const { toast } = useToast();
 
     const handleStartTest = async () => {
          try {
@@ -270,3 +255,5 @@ export default function RolePlaySpeakingPage() {
         </div>
     );
 }
+
+    
