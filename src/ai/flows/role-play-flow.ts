@@ -1,47 +1,61 @@
 
 'use server';
 /**
- * @fileOverview RolePlay conversation Genkit flow (fixed)
+ * @fileOverview RolePlay conversation Genkit flow, redesigned to use definePrompt for stability.
  */
 import { ai } from '@/ai/genkit';
-import { Message } from 'genkit';
+import { googleAI } from '@genkit-ai/google-genai';
+import { Message } from 'genkit/experimental/ai';
 import { RolePlayInput, RolePlayInputSchema, RolePlayOutput, RolePlayOutputSchema } from '@/ai/flows/types';
 
+export async function continueConversation(input: RolePlayInput): Promise<RolePlayOutput> {
+  return rolePlayFlow(input);
+}
 
-function toChatHistory(
-  scenarioPrompt: string,
-  history: { role: 'user' | 'model'; content: string }[]
-): Message[] {
-  // system prompt goes first
-  const result: Message[] = [
-    {
-      role: 'system',
-      content: [{ text: scenarioPrompt +
-`\n
+const rolePlayPrompt = ai.definePrompt(
+  {
+    name: 'rolePlayPrompt',
+    system: `You are a character in a role-playing scenario.
+Your defined role and situation are as follows:
+{{{scenarioPrompt}}}
+
 CRITICAL INSTRUCTIONS:
 - You MUST stay in character as defined in the prompt above.
 - You MUST respond in ENGLISH ONLY.
 - Your responses should be concise and natural, typically 1-3 sentences.
 - Your goal is to continue the conversation based on the user's last message.
-- Do NOT break character or add any commentary outside of the role-play.` }],
+- Do NOT break character or add any commentary outside of the role-play.`,
+    model: googleAI.model('gemini-1.5-flash-latest'),
+    config: {
+      temperature: 0.8,
+      maxOutputTokens: 150,
+      topP: 0.9,
+      topK: 40,
     },
-  ];
-
-  for (const h of history) {
-    // Map our 'model' role to genkit's 'assistant' role
-    const modelRole: 'user' | 'assistant' = h.role === 'user' ? 'user' : 'assistant';
-    result.push({
-      role: modelRole,
-      content: [{ text: h.content }],
-    });
+    input: {
+      schema: z.object({
+        scenarioPrompt: z.string(),
+        history: z.array(z.object({
+          role: z.enum(['user', 'model']),
+          content: z.string(),
+        })),
+      }),
+    },
+    output: {
+      format: 'text',
+    },
+  },
+  async (input) => {
+    const messages: Message[] = [];
+    for (const h of input.history) {
+      messages.push({
+        role: h.role,
+        content: [{ text: h.content }],
+      });
+    }
+    return { messages };
   }
-
-  return result;
-}
-
-export async function continueConversation(input: RolePlayInput): Promise<RolePlayOutput> {
-  return rolePlayFlow(input);
-}
+);
 
 const rolePlayFlow = ai.defineFlow(
   {
@@ -61,20 +75,9 @@ const rolePlayFlow = ai.defineFlow(
       return { response: "I'm sorry, there's a problem with the conversation history." };
     }
 
-    const messages = toChatHistory(scenarioPrompt, history);
-
     try {
-      const result = await ai.generate({
-        messages,
-        config: {
-          temperature: 0.7,
-          maxOutputTokens: 150,
-          topP: 0.9,
-          topK: 40,
-        },
-      });
-
-      const response = result.text?.trim();
+      const result = await rolePlayPrompt({ scenarioPrompt, history });
+      const response = result.trim();
 
       if (!response || response.length === 0) {
         console.error('Empty response from model.');
@@ -83,7 +86,7 @@ const rolePlayFlow = ai.defineFlow(
       return { response };
     } catch (error) {
       console.error('Error in rolePlayFlow:', error);
-      console.error('Sent to model:', JSON.stringify(messages, null, 2));
+      console.error('Sent to model:', JSON.stringify({ scenarioPrompt, history }, null, 2));
       return { response: "An error occurred while generating a response. Please try again." };
     }
   }
