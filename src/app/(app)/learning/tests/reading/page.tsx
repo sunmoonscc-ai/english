@@ -38,7 +38,7 @@ export interface Question {
 
 const TIME_LIMIT_SECONDS = 60 * 1; // 1 minute
 
-const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
+const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit, router }: { onStartTest: () => void, totalQuestions: number, timeLimit: number, router: any }) => {
     return (
         <Card className="text-center">
             <CardHeader>
@@ -661,6 +661,7 @@ export default function ReadingLearningTestPage() {
                 onStartTest={() => setView('testing')}
                 totalQuestions={questions.length}
                 timeLimit={TIME_LIMIT_SECONDS}
+                router={router}
             />
         )}
 
