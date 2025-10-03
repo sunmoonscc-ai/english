@@ -158,7 +158,7 @@ const TestView = () => {
                      <div className="flex flex-col items-center gap-2">
                         <div className={cn(
                             "flex items-center justify-center w-24 h-24 rounded-full",
-                            isRecording ? "bg-red-500 text-white" : "bg-muted"
+                            isRecording ? "bg-red-500/20 text-red-500" : "bg-muted"
                         )}>
                             <Mic className="h-10 w-10" />
                         </div>
@@ -166,7 +166,7 @@ const TestView = () => {
                             {isRecording ? (
                                 <span className="text-red-500 animate-pulse">{countdown}</span>
                             ) : (
-                                <span>Press Start to Test</span>
+                                <span>{recordedBlob ? "Recording finished" : " "}</span>
                             )}
                         </div>
                     </div>
