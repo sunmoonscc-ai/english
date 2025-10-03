@@ -10,32 +10,19 @@ import { useAuth } from "@/hooks/use-auth";
 import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
 
-interface TestCategory {
-  id: string;
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  href: string;
-  disabled: boolean;
+const ICONS: Record<string, LucideIcon> = {
+    'Cafe': Coffee,
+    'Airport': Coffee, // Replace with appropriate icon
+    'Hospital': Coffee, // Replace with appropriate icon
+    'Default': Coffee,
 }
-
-// This will now be dynamically populated
-// const testCategories: TestCategory[] = [
-//   {
-//     id: "cafe",
-//     title: "Cafe",
-//     description: "Practice ordering and making small talk in a cafe setting.",
-//     icon: Coffee,
-//     href: "/learning/tests/role-play",
-//     disabled: false,
-//   },
-// ];
 
 export default function LearningTestsCategoryPage() {
   const { user } = useAuth();
   const router = useRouter();
-  const [testCategories, setTestCategories] = useState<TestCategory[]>([]);
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -43,18 +30,15 @@ export default function LearningTestsCategoryPage() {
       try {
         const q = query(collection(db, "rolePlayScenarios"), orderBy("title"));
         const querySnapshot = await getDocs(q);
-        const scenarios = querySnapshot.docs.map(doc => {
+        const fetchedScenarios = querySnapshot.docs.map(doc => {
           const data = doc.data();
           return {
             id: doc.id,
             title: data.title,
             description: data.description || `Practice a conversation in a ${data.title} setting.`,
-            icon: Coffee, // You can make this dynamic later if you store icon names in Firestore
-            href: "/learning/tests/role-play", // We can add ?scenarioId=${doc.id} later
-            disabled: false,
-          };
+          } as Scenario;
         });
-        setTestCategories(scenarios);
+        setScenarios(fetchedScenarios);
       } catch (error) {
         console.error("Error fetching role-play scenarios:", error);
       } finally {
@@ -64,10 +48,9 @@ export default function LearningTestsCategoryPage() {
     fetchScenarios();
   }, []);
 
-  const handleCardClick = async (category: TestCategory) => {
-    if (category.disabled || !user) return;
-    
-    router.push(`${category.href}?from=learning-tests`);
+  const handleCardClick = (scenario: Scenario) => {
+    if (!user) return;
+    router.push(`/learning/tests/role-play?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
   };
 
   if (isLoading) {
@@ -86,33 +69,29 @@ export default function LearningTestsCategoryPage() {
           Choose a scenario to practice your English conversation skills.
         </p>
       </div>
-       {testCategories.length > 0 ? (
+       {scenarios.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-            {testCategories.map((category) => {
-              const Icon = category.icon;
-              const isClickable = !category.disabled;
+            {scenarios.map((scenario) => {
+              const Icon = ICONS[scenario.title] || ICONS.Default;
 
               return (
                 <Card
-                  key={category.id}
+                  key={scenario.id}
                   className={cn(
                     "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
-                    !isClickable
-                      ? "bg-muted/50 cursor-not-allowed"
-                      : "hover:shadow-xl cursor-pointer"
+                    "hover:shadow-xl cursor-pointer"
                   )}
-                  onClick={isClickable ? () => handleCardClick(category) : undefined}
-                  aria-disabled={!isClickable}
+                  onClick={() => handleCardClick(scenario)}
                 >
                   <CardHeader className="relative h-28 w-full p-0 bg-secondary flex items-center justify-center">
-                    <Icon className={cn("h-8 w-8", !isClickable ? "text-muted-foreground" : "text-primary")} />
+                    <Icon className={"h-8 w-8 text-primary"} />
                   </CardHeader>
                   <CardContent className="pt-4 flex-grow">
                     <CardTitle className="text-lg">
-                      {category.title}
+                      {scenario.title}
                     </CardTitle>
                     <CardDescription className="mt-1 text-xs text-muted-foreground">
-                      {category.description}
+                      {scenario.description}
                     </CardDescription>
                   </CardContent>
                 </Card>
@@ -123,7 +102,7 @@ export default function LearningTestsCategoryPage() {
              <div className="mt-6">
                 <Card>
                     <CardContent className="pt-6 text-center">
-                        <p className="text-muted-foreground">No role-play scenarios found. Please check back later.</p>
+                        <p className="text-muted-foreground">No role-play scenarios found. An administrator can add some in the 'Manage Learning' section.</p>
                     </CardContent>
                 </Card>
             </div>

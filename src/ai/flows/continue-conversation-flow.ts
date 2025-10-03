@@ -22,8 +22,11 @@ export async function continueConversation(
   return continueConversationFlow(input);
 }
 
-const continueConversationPromptText = `You are a barista in a cafe role-play scenario.
-Your task is to engage the user in a natural conversation.
+const continueConversationPromptText = `You are role-playing a character in a specific scenario.
+Your task is to engage the user in a natural conversation based on the provided context.
+
+**Scenario Title:** {{title}}
+**Scenario Description:** {{description}}
 
 {{#if conversation.length}}
 **Conversation History:**
@@ -31,13 +34,11 @@ Your task is to engage the user in a natural conversation.
 - **{{this.speaker}}**: {{this.text}}
 {{/each}}
 
-Based on the user's last response, ask a natural, relevant follow-up question.
-Keep the question short and appropriate for a cafe interaction.
-For example, if the user says "No, thanks", a good follow-up would be "Alright, your total is $5. Will that be cash or card?".
-If the user asks for something else, you could ask about size or other options.
+Based on the user's last response, ask a natural, relevant follow-up question that fits the scenario.
+Keep the question short and appropriate for the interaction.
 {{else}}
-You are starting the conversation. Greet the user and ask for their order.
-For example: "Welcome to our cafe! What can I get for you today?"
+You are starting the conversation. Greet the user and ask your first question based on the scenario title and description.
+For example, if the scenario is a cafe, you could say: "Welcome to our cafe! What can I get for you today?"
 {{/if}}
 
 Generate only the question text in the JSON format defined by the output schema.

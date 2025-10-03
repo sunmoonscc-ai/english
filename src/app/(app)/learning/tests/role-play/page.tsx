@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from "@/hooks/use-auth";
 import { db } from "@/lib/firebase";
 import { collection, addDoc, Timestamp } from "firebase/firestore";
@@ -16,21 +16,22 @@ import { continueConversation } from '@/ai/flows/continue-conversation-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
+import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
 
 const TIME_LIMIT_SECONDS = 60;
 
-const TestIntroduction = ({ onStartTest }: { onStartTest: () => void }) => {
+const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
     const router = useRouter();
     return (
         <Card className="text-center">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl">Cafe Role-Play</CardTitle>
-                <CardDescription>You are about to start a conversation role-play.</CardDescription>
+                <CardTitle className="text-3xl">{scenario.title} Role-Play</CardTitle>
+                <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    You will have a short conversation with a barista. You will have <span className="font-bold">{TIME_LIMIT_SECONDS}</span> seconds for the entire interaction.
+                    You will have a short conversation with an AI. You will have <span className="font-bold">{TIME_LIMIT_SECONDS}</span> seconds for the entire interaction.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
@@ -38,13 +39,13 @@ const TestIntroduction = ({ onStartTest }: { onStartTest: () => void }) => {
                 <Button onClick={onStartTest} size="lg">
                     Start Test
                 </Button>
-                 <Button variant="ghost" size="sm" onClick={() => router.push('/learning')}>Back to Learning</Button>
+                 <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests')}>Back to Scenarios</Button>
             </CardFooter>
         </Card>
     );
 };
 
-const ConversationPlayer = () => {
+const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -78,7 +79,7 @@ const ConversationPlayer = () => {
         
         const finalResult = {
             type: 'role-play',
-            title: 'Cafe Role-Play Activity',
+            title: `${scenario.title} Role-Play Activity`,
             date: Timestamp.now(),
             conversation: conversationToSubmit,
             assessment: assessmentResult,
@@ -101,13 +102,14 @@ const ConversationPlayer = () => {
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false); // Allow retry
     }
-  }, [user, router, toast, isSubmitting]);
+  }, [user, router, toast, isSubmitting, scenario.title]);
 
   const startTimer = useCallback(() => {
     timerRef.current = setInterval(() => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
+                // Use a callback with setConversation to ensure we have the latest state
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
                     return currentConversation;
@@ -122,7 +124,11 @@ const ConversationPlayer = () => {
   const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
       setIsWaitingForAI(true);
       try {
-          const result = await continueConversation({ conversation: currentConversation });
+          const result = await continueConversation({ 
+            title: scenario.title,
+            description: scenario.description,
+            conversation: currentConversation 
+          });
           setConversation(prev => [...prev, { speaker: 'AI', text: result.nextQuestion }]);
       } catch (error) {
           console.error("AI question generation failed:", error);
@@ -136,12 +142,13 @@ const ConversationPlayer = () => {
           setIsWaitingForAI(false);
           textareaRef.current?.focus();
       }
-  }, [handleSubmit, toast]);
+  }, [handleSubmit, toast, scenario.title, scenario.description]);
 
   useEffect(() => {
     startTimer();
+    // Only fetch the first question if the conversation is empty
     if (conversation.length === 0) {
-      getNextAIQuestion([]);
+        getNextAIQuestion([]);
     }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
@@ -173,7 +180,7 @@ const ConversationPlayer = () => {
     <Card>
         <CardHeader>
             <div className="flex justify-between items-center mb-2">
-                <CardTitle className="text-2xl">Cafe Role-Play</CardTitle>
+                <CardTitle className="text-2xl">{scenario.title} Role-Play</CardTitle>
                 <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeTextColor())}>
                     <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                     <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
@@ -181,7 +188,7 @@ const ConversationPlayer = () => {
             </div>
             <Progress value={timeProgress} className="h-2" indicatorClassName={cn(timeLeft <= TIME_LIMIT_SECONDS * 0.1 ? "bg-red-500" : timeLeft <= TIME_LIMIT_SECONDS * 0.3 ? "bg-orange-500" : "bg-green-500")} />
              <CardDescription className="mt-2">
-                Answer the barista's questions. Press "End Test" when you are finished.
+                Answer the AI's questions. Press "End Test" when you are finished.
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
@@ -196,7 +203,7 @@ const ConversationPlayer = () => {
                         "p-3 rounded-lg max-w-[80%]",
                         turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
                     )}>
-                        <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : user?.displayName || 'You'}</p>
+                        <p className="font-semibold text-primary">{turn.speaker === 'AI' ? scenario.title : user?.displayName || 'You'}</p>
                         <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
                     </div>
                      {turn.speaker === 'User' && (
@@ -250,9 +257,27 @@ const ConversationPlayer = () => {
 
 export default function RolePlayLearningPage() {
   const { user, loading } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [view, setView] = useState<'intro' | 'testing'>('intro');
+  const [scenario, setScenario] = useState<Scenario | null>(null);
 
-  if (loading || !user) {
+  useEffect(() => {
+    const scenarioData = searchParams.get('scenario');
+    if (scenarioData) {
+        try {
+            const parsedScenario = JSON.parse(scenarioData);
+            setScenario(parsedScenario);
+        } catch(e) {
+            console.error("Failed to parse scenario data", e);
+            router.push('/learning/tests');
+        }
+    } else {
+        router.push('/learning/tests');
+    }
+  }, [searchParams, router]);
+
+  if (loading || !user || !scenario) {
     return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
   }
   
@@ -260,9 +285,9 @@ export default function RolePlayLearningPage() {
     <div className="container mx-auto p-4 md:p-8">
       <div className="w-full max-w-2xl mx-auto space-y-6">
         {view === 'intro' ? (
-          <TestIntroduction onStartTest={() => setView('testing')} />
+          <TestIntroduction onStartTest={() => setView('testing')} scenario={scenario} />
         ) : (
-          <ConversationPlayer />
+          <ConversationPlayer scenario={scenario} />
         )}
       </div>
     </div>

@@ -41,7 +41,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
-interface Scenario {
+export interface Scenario {
   id: string;
   title: string;
   description?: string;
@@ -180,14 +180,15 @@ export default function ManageRolePlayScenariosPage() {
       
       if (fetchedScenarios.length === 0) {
         // If no scenarios exist, add the default 'Cafe' one.
-        await addDoc(collection(db, scenariosCollection), {
+        const newScenarioRef = await addDoc(collection(db, scenariosCollection), {
           title: 'Cafe',
           description: 'Practice ordering a coffee and making small talk.'
         });
-        // Re-fetch after adding the default
-        const newSnapshot = await getDocs(q);
-        const newScenarios = newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
-        setScenarios(newScenarios);
+        setScenarios([{ 
+          id: newScenarioRef.id, 
+          title: 'Cafe',
+          description: 'Practice ordering a coffee and making small talk.'
+        }]);
       } else {
         setScenarios(fetchedScenarios);
       }
@@ -196,7 +197,8 @@ export default function ManageRolePlayScenariosPage() {
       console.error("Error fetching scenarios:", error);
       toast({ variant: "destructive", title: "Error", description: "Could not load scenarios." });
     }
-  }, [toast]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!loading && !isAdmin) {

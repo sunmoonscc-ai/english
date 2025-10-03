@@ -98,6 +98,8 @@ export type ConversationFeedbackOutput = z.infer<typeof ConversationFeedbackOutp
 
 // For continue-conversation-flow.ts
 export const ContinueConversationInputSchema = z.object({
+  title: z.string().describe("The title of the role-play scenario."),
+  description: z.string().optional().describe("The description of the role-play scenario."),
   conversation: z.array(ConversationTurnSchema),
 });
 export type ContinueConversationInput = z.infer<typeof ContinueConversationInputSchema>;
