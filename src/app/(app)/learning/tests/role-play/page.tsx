@@ -54,7 +54,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingForAI, setIsWaitingForAI] = useState(true);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const initialized = useRef(false);
@@ -76,7 +75,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
-    if (timerRef.current) clearInterval(timerRef.current);
     
     const conversationToSubmit = finalConversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
     const userHasResponded = conversationToSubmit.some(turn => turn.speaker === 'User');
@@ -140,7 +138,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
           // Stop the test on AI error to prevent loops
-          if (timerRef.current) clearInterval(timerRef.current);
           await handleSubmit(currentConversation);
       } finally {
           setIsWaitingForAI(false);
@@ -150,36 +147,23 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   useEffect(() => {
     if (!initialized.current) {
         initialized.current = true;
-        
-        // Start the first AI question
         getNextAIQuestion([]);
+    }
+  }, [getNextAIQuestion]);
+  
+  useEffect(() => {
+      if (timeLeft === 0) {
+          handleSubmit(conversation);
+          return;
+      }
+      
+      const timer = setTimeout(() => {
+          setTimeLeft(timeLeft - 1);
+      }, 1000);
+      
+      return () => clearTimeout(timer);
 
-        // Start the timer
-        timerRef.current = setInterval(() => {
-            setTimeLeft(prevTime => {
-                if (prevTime <= 1) {
-                    if (timerRef.current) clearInterval(timerRef.current);
-                    // This function now needs access to the latest conversation state.
-                    // We'll pass it via the setConversation callback to ensure it's up-to-date.
-                    setConversation(currentConversation => {
-                        handleSubmit(currentConversation);
-                        return currentConversation;
-                    });
-                    return 0;
-                }
-                return prevTime - 1;
-            });
-        }, 1000);
-    }
-    
-    // Cleanup function
-    return () => {
-        if (timerRef.current) {
-            clearInterval(timerRef.current);
-        }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty dependency array ensures this runs only once.
+  }, [timeLeft, conversation, handleSubmit]);
 
 
   const handleSendAnswer = async () => {
