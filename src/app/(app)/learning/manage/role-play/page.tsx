@@ -167,12 +167,14 @@ export default function ManageRolePlayScenariosPage() {
   const router = useRouter();
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [editingScenario, setEditingScenario] = useState<Scenario | null | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
 
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
   const scenariosCollection = "rolePlayScenarios";
 
   const fetchScenarios = useCallback(async () => {
+    setIsLoading(true);
     try {
       const q = query(collection(db, scenariosCollection), orderBy("title"));
       const querySnapshot = await getDocs(q);
@@ -183,8 +185,8 @@ export default function ManageRolePlayScenariosPage() {
           title: 'Cafe',
           description: 'Practice ordering a coffee and making small talk.'
         });
-        // After adding the default, refetch to ensure a clean state
-        await fetchScenarios();
+        const newSnapshot = await getDocs(q);
+        setScenarios(newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario)));
       } else {
         setScenarios(fetchedScenarios);
       }
@@ -192,6 +194,8 @@ export default function ManageRolePlayScenariosPage() {
     } catch (error) {
       console.error("Error fetching scenarios:", error);
       toast({ variant: "destructive", title: "Error", description: "Could not load scenarios." });
+    } finally {
+        setIsLoading(false);
     }
   }, [toast]);
 
@@ -269,11 +273,15 @@ export default function ManageRolePlayScenariosPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <ScenarioList
-            scenarios={scenarios}
-            setEditingScenario={setEditingScenario}
-            handleDeleteScenario={handleDeleteScenario}
-          />
+          {isLoading ? (
+            <p className="text-center text-muted-foreground">Loading scenarios...</p>
+          ) : (
+            <ScenarioList
+              scenarios={scenarios}
+              setEditingScenario={setEditingScenario}
+              handleDeleteScenario={handleDeleteScenario}
+            />
+          )}
         </CardContent>
       </Card>
     </div>

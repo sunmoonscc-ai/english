@@ -146,15 +146,20 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
   useEffect(() => {
     startTimer();
-    // Only fetch the first question if the conversation is empty
-    if (conversation.length === 0) {
+    // Only fetch the first question if the conversation is empty and we are not already waiting
+    if (conversation.length === 0 && !isWaitingForAI) {
         getNextAIQuestion([]);
     }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); 
+    // The empty dependency array is correct here. We only want this effect to run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (conversation.length === 0) {
+      getNextAIQuestion([]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
 
   const handleSendAnswer = async () => {
@@ -213,7 +218,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                      )}
                 </div>
             ))}
-             {isWaitingForAI && (
+             {isWaitingForAI && conversation.length > 0 && (
                  <div className="flex gap-3">
                     <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                         <MessageSquare className="h-5 w-5"/>
