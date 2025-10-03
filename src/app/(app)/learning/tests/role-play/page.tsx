@@ -25,7 +25,6 @@ import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
-import { Button } from "@/components/ui/button";
 
 const ICONS: Record<string, LucideIcon> = {
     'Cafe': Coffee,
@@ -85,10 +84,9 @@ export default function RolePlayScenariosPage() {
     fetchScenarios();
   }, []);
 
-  const handleCardClick = (scenario: Scenario, type: 'writing' | 'speaking') => {
+  const handleCardClick = (scenario: Scenario) => {
     if (!user) return;
-    const path = type === 'writing' ? '/learning/tests/role-play/writing' : '/learning/tests/role-play/speaking';
-    router.push(`${path}?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
+    router.push(`/learning/tests/role-play/writing?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
   };
 
   if (isLoading) {
@@ -117,23 +115,20 @@ export default function RolePlayScenariosPage() {
                   key={scenario.id}
                   className={cn(
                     "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
-                    "hover:shadow-xl"
+                    "hover:shadow-xl cursor-pointer"
                   )}
+                  onClick={() => handleCardClick(scenario)}
                 >
                   <CardHeader className="relative h-28 w-full p-0 bg-secondary flex items-center justify-center">
                     <Icon className={"h-8 w-8 text-primary"} />
                   </CardHeader>
-                  <CardContent className="pt-4 flex-grow flex flex-col">
+                  <CardContent className="pt-4 flex-grow">
                     <CardTitle className="text-lg">
                       {scenario.title}
                     </CardTitle>
-                    <CardDescription className="mt-1 text-xs text-muted-foreground flex-grow">
+                    <CardDescription className="mt-1 text-xs text-muted-foreground">
                       {scenario.description}
                     </CardDescription>
-                    <div className="flex gap-2 mt-4">
-                         <Button className="w-full" onClick={() => handleCardClick(scenario, 'writing')}>Writing</Button>
-                         <Button className="w-full" onClick={() => handleCardClick(scenario, 'speaking')}>Speaking</Button>
-                    </div>
                   </CardContent>
                 </Card>
               );
