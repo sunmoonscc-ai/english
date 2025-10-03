@@ -60,7 +60,7 @@ const ConversationPlayer = () => {
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
     
-    // If the last turn was the user typing, add it to the conversation before submitting
+    // If the user was typing something when the timer ran out, add it.
     const conversationToSubmit = currentAnswer.trim()
         ? [...finalConversation, { speaker: 'User' as const, text: currentAnswer.trim() }]
         : finalConversation;
@@ -76,7 +76,13 @@ const ConversationPlayer = () => {
             assessment: assessmentResult,
         };
 
-        const historyCollectionRef = collection(db, "users", user!.uid, "learningHistory");
+        if (!user) {
+            toast({ variant: "destructive", title: "Authentication Error", description: "You must be logged in to submit." });
+            setIsSubmitting(false);
+            return;
+        }
+
+        const historyCollectionRef = collection(db, "users", user.uid, "learningHistory");
         const newHistoryDocRef = await addDoc(historyCollectionRef, finalResult);
         
         toast({ title: "Success!", description: "Your conversation has been submitted and assessed." });
@@ -94,13 +100,17 @@ const ConversationPlayer = () => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
-                handleSubmit(conversation);
+                // Use a functional update for `setConversation` to ensure we have the latest state
+                setConversation(currentConversation => {
+                    handleSubmit(currentConversation);
+                    return currentConversation; // Return the state unchanged as we are navigating away
+                });
                 return 0;
             }
             return prevTime - 1;
         });
     }, 1000);
-  }, [conversation, handleSubmit]);
+  }, [handleSubmit]);
 
   const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
       setIsWaitingForAI(true);
@@ -110,8 +120,11 @@ const ConversationPlayer = () => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          // End test if AI fails
-          handleSubmit(currentConversation);
+          // End test if AI fails to prevent getting stuck
+          setConversation(currentConversation => {
+              handleSubmit(currentConversation);
+              return currentConversation;
+          });
       } finally {
           setIsWaitingForAI(false);
       }
@@ -240,3 +253,5 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
+
+    
