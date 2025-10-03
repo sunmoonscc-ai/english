@@ -68,13 +68,14 @@ export const WritingAssessmentOutputSchema = z.object({
 export type WritingAssessmentOutput = z.infer<typeof WritingAssessmentOutputSchema>;
 
 
-// For conversation-feedback-flow.ts
+// For conversation flows
 const ConversationTurnSchema = z.object({
   speaker: z.enum(['AI', 'User']),
   text: z.string(),
 });
 export type ConversationTurn = z.infer<typeof ConversationTurnSchema>;
 
+// For conversation-feedback-flow.ts
 export const ConversationFeedbackInputSchema = z.object({
   conversation: z.array(ConversationTurnSchema),
 });
@@ -93,3 +94,15 @@ export const ConversationFeedbackOutputSchema = z.object({
   feedback: z.array(FeedbackItemSchema).describe("An array of feedback objects for each user response."),
 });
 export type ConversationFeedbackOutput = z.infer<typeof ConversationFeedbackOutputSchema>;
+
+
+// For continue-conversation-flow.ts
+export const ContinueConversationInputSchema = z.object({
+  conversation: z.array(ConversationTurnSchema),
+});
+export type ContinueConversationInput = z.infer<typeof ContinueConversationInputSchema>;
+
+export const ContinueConversationOutputSchema = z.object({
+  nextQuestion: z.string().describe("The next question for the AI to ask the user, based on the conversation context."),
+});
+export type ContinueConversationOutput = z.infer<typeof ContinueConversationOutputSchema>;

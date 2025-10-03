@@ -12,12 +12,13 @@ import { useToast } from "@/hooks/use-toast";
 import { Textarea } from '@/components/ui/textarea';
 import { Loader2, Timer, MessageSquare, Send } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
+import { continueConversation } from '@/ai/flows/continue-conversation-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
 
 const TIME_LIMIT_SECONDS = 60;
-const AI_QUESTIONS = [
+const INITIAL_AI_QUESTIONS = [
     "어서오세요, 어떤 음료를 드릴까요? (Welcome, what can I get for you?)",
     "1달러입니다. 그 외에 다른 것은 필요 없으신가요? ($1. Anything else?)"
 ];
@@ -33,7 +34,7 @@ const TestIntroduction = ({ onStartTest }: { onStartTest: () => void }) => {
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    You will have <span className="font-bold">{TIME_LIMIT_SECONDS}</span> seconds to respond to the barista's questions.
+                    You will have a short conversation with a barista. You will have <span className="font-bold">{TIME_LIMIT_SECONDS}</span> seconds for the entire interaction.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
@@ -51,35 +52,28 @@ const ConversationPlayer = () => {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [answers, setAnswers] = useState<string[]>([]);
+  const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState("");
-  const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaitingForAI, setIsWaitingForAI] = useState(false);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const userTurnCount = conversation.filter(turn => turn.speaker === 'User').length;
 
-  const handleSubmit = useCallback(async (finalAnswers: string[]) => {
+  const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
-
-    if (finalAnswers.length < AI_QUESTIONS.length) {
-       toast({ title: "Time's Up!", description: "Submitting your conversation automatically." });
-    }
     
     try {
-        const conversation: ConversationTurn[] = AI_QUESTIONS.flatMap((q, i) => [
-            { speaker: 'AI', text: q },
-            { speaker: 'User', text: finalAnswers[i] || "" },
-        ]);
-
-        const assessmentResult = await generateConversationFeedback({ conversation });
+        const assessmentResult = await generateConversationFeedback({ conversation: finalConversation });
         
         const finalResult = {
             type: 'role-play',
             title: 'Cafe Role-Play Activity',
             date: Timestamp.now(),
-            conversation,
+            conversation: finalConversation,
             assessment: assessmentResult,
         };
 
@@ -92,17 +86,20 @@ const ConversationPlayer = () => {
     } catch (error) {
        console.error("Role-Play submission failed:", error);
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
-       setIsSubmitting(false); // Allow retry if submission fails
+       setIsSubmitting(false); // Allow retry
     }
   }, [user, router, toast, isSubmitting]);
 
   useEffect(() => {
+    // Start with the first AI question.
+    setConversation([{ speaker: 'AI', text: INITIAL_AI_QUESTIONS[0] }]);
+
     timerRef.current = setInterval(() => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
-                const finalAnswers = [...answers, currentAnswer];
-                handleSubmit(finalAnswers);
+                const finalConversation = [...conversation, { speaker: 'User', text: currentAnswer }];
+                handleSubmit(finalConversation);
                 return 0;
             }
             return prevTime - 1;
@@ -112,19 +109,35 @@ const ConversationPlayer = () => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [answers, currentAnswer, handleSubmit]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run only once on mount
 
-  const handleSendAnswer = () => {
-    if (!currentAnswer.trim() || isSubmitting) return;
+  const handleSendAnswer = async () => {
+    if (!currentAnswer.trim() || isSubmitting || isWaitingForAI) return;
 
-    const newAnswers = [...answers, currentAnswer];
-    setAnswers(newAnswers);
+    const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text: currentAnswer }];
+    setConversation(newConversation);
     setCurrentAnswer("");
 
-    if (currentStep < AI_QUESTIONS.length) {
-        setCurrentStep(currentStep + 1);
-    } else {
-        handleSubmit(newAnswers);
+    const nextUserTurn = userTurnCount + 1;
+
+    if (nextUserTurn === 1) { // After 1st user answer
+        setConversation([...newConversation, { speaker: 'AI', text: INITIAL_AI_QUESTIONS[1] }]);
+    } else if (nextUserTurn === 2) { // After 2nd user answer, generate 3rd AI question
+        setIsWaitingForAI(true);
+        try {
+            const result = await continueConversation({ conversation: newConversation });
+            setConversation([...newConversation, { speaker: 'AI', text: result.nextQuestion }]);
+        } catch (error) {
+            console.error("AI question generation failed:", error);
+            toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
+            // End test if AI fails
+            handleSubmit(newConversation);
+        } finally {
+            setIsWaitingForAI(false);
+        }
+    } else if (nextUserTurn >= 3) { // After 3rd user answer, submit
+        handleSubmit(newConversation);
     }
   };
   
@@ -151,48 +164,43 @@ const ConversationPlayer = () => {
                 Answer the barista's questions.
             </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-6">
-            {answers.map((ans, index) => (
-                <div key={index} className="space-y-4">
-                    <div className="flex gap-3">
+        <CardContent className="space-y-4">
+            {conversation.map((turn, index) => (
+                 <div key={index} className={cn("flex gap-3", turn.speaker === 'User' ? 'justify-end' : '')}>
+                     {turn.speaker === 'AI' && (
                         <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                             <MessageSquare className="h-5 w-5"/>
                         </div>
-                        <div className="bg-muted p-3 rounded-lg rounded-tl-none">
-                            <p className="font-semibold text-primary">Barista</p>
-                            <p className="text-muted-foreground">{AI_QUESTIONS[index]}</p>
-                        </div>
+                     )}
+                    <div className={cn(
+                        "p-3 rounded-lg max-w-[80%]",
+                        turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
+                    )}>
+                        <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : 'You'}</p>
+                        <p className="text-muted-foreground">{turn.text}</p>
                     </div>
-                     <div className="flex justify-end">
-                        <div className="bg-background border p-3 rounded-lg rounded-br-none max-w-[80%]">
-                             <p className="font-semibold">You</p>
-                            <p className="text-muted-foreground">{ans}</p>
-                        </div>
-                     </div>
                 </div>
             ))}
-
-            {currentStep <= AI_QUESTIONS.length && (
+             {isWaitingForAI && (
                  <div className="flex gap-3">
                     <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                         <MessageSquare className="h-5 w-5"/>
                     </div>
                     <div className="bg-muted p-3 rounded-lg rounded-tl-none">
-                        <p className="font-semibold text-primary">Barista</p>
-                        <p className="text-muted-foreground">{AI_QUESTIONS[currentStep - 1]}</p>
+                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
                     </div>
                 </div>
             )}
         </CardContent>
         <CardFooter className="flex-col items-stretch gap-2">
-             {currentStep <= AI_QUESTIONS.length && (
+             {userTurnCount < 3 && (
                 <div className="flex w-full items-center space-x-2">
                     <Textarea 
                         value={currentAnswer}
                         onChange={(e) => setCurrentAnswer(e.target.value)}
                         placeholder="Type your response here..."
                         className="flex-1"
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isWaitingForAI}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault();
@@ -200,7 +208,7 @@ const ConversationPlayer = () => {
                             }
                         }}
                     />
-                     <Button type="button" size="icon" onClick={handleSendAnswer} disabled={!currentAnswer.trim() || isSubmitting}>
+                     <Button type="button" size="icon" onClick={handleSendAnswer} disabled={!currentAnswer.trim() || isSubmitting || isWaitingForAI}>
                         {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                         <span className="sr-only">Send</span>
                     </Button>
