@@ -134,9 +134,9 @@ const TeacherView = () => {
                  reportLink = `/learning/tests/role-play/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
                  break;
             case 'role-play-speaking':
-                 title = item.title || 'Role-Play (Speaking)';
-                 reportLink = `/learning/tests/role-play/speaking/report?studentId=${studentId}&historyId=${item.id}&from=history`;
-                 break;
+                 // This type is now just for STT test and doesn't have a specific report.
+                 // So we can either hide it, or make it un-clickable. Let's hide it for now.
+                 return null;
             default:
                  // Keep original title for older 'role-play' types or unforeseen types
                  break;
@@ -181,7 +181,7 @@ const TeacherView = () => {
                                 {studentHistories[student.id] ? (
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
-                                        {studentHistories[student.id].map((item) => renderHistoryItem(student.id, item))}
+                                        {studentHistories[student.id].map((item) => renderHistoryItem(student.id, item)).filter(Boolean)}
                                     </ul>
                                     ) : (
                                         <div className="p-4 rounded-lg border bg-background">
@@ -268,9 +268,8 @@ const StudentView = () => {
                  reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
                  break;
             case 'role-play-speaking':
-                 title = item.title || 'Role-Play (Speaking)';
-                 reportPath = `/learning/tests/role-play/speaking/report?historyId=${item.id}`;
-                 break;
+                 // This type is now just for STT test and doesn't have a specific report.
+                 return null;
             case 'role-play': // For older data
                  title = item.title || 'Role-Play Activity';
                  reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
@@ -306,7 +305,7 @@ const StudentView = () => {
             <CardContent>
                 {history.length > 0 ? (
                     <ul className="space-y-4">
-                        {history.map(renderHistoryItem)}
+                        {history.map(renderHistoryItem).filter(Boolean)}
                     </ul>
                 ) : (
                     <div className="p-4 rounded-lg border text-center">
