@@ -9,9 +9,8 @@ import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Timer, MessageSquare, User as UserIcon, Send } from 'lucide-react';
+import { Loader2, Timer, MessageSquare, User as UserIcon, Send, Mic } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
-import { continueConversation } from '@/ai/flows/continue-conversation-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
@@ -26,14 +25,12 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isWaitingForAI, setIsWaitingForAI] = useState(true);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
   const conversationEndRef = useRef<HTMLDivElement>(null);
-  const initialized = useRef(false);
   const totalTime = scenario.timeLimit || 60;
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -70,7 +67,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
     return null;
   }, []);
 
-  const handleTranscriptionAndContinue = useCallback(async () => {
+  const handleTranscription = useCallback(async () => {
     const audioBlob = stopRecording();
     if (!audioBlob) return;
     
@@ -82,36 +79,31 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         const base64Audio = reader.result as string;
         const { text } = await speechToText({ audioDataUri: base64Audio });
         
-        setCurrentAnswer(text);
+        setCurrentAnswer(prev => prev ? `${prev} ${text}` : text);
         setIsTranscribing(false);
-
-        if (text && text.trim()) {
-           // Automatically send the transcribed text
-           const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
-           setConversation(newConversation);
-           setCurrentAnswer("");
-           await getNextAIQuestion(newConversation);
-        }
+        // After transcription, restart recording
+        startRecording(stream);
       };
     } catch (error) {
       console.error("Transcription failed:", error);
       toast({ variant: "destructive", title: "Transcription Error", description: "Could not process audio." });
       setIsTranscribing(false);
+      startRecording(stream); // Also restart on error
     }
-  }, [conversation, stopRecording]);
+  }, [stopRecording, stream, toast]);
 
   const startRecording = useCallback((stream: MediaStream) => {
-    if (isRecording || isSubmitting || isWaitingForAI) return;
+    if (isRecording || isSubmitting) return;
 
     try {
-      if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+      if (!audioContextRef.current) {
         audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
       }
       if (audioContextRef.current.state === 'suspended') {
         audioContextRef.current.resume();
       }
-
-      if (!streamSourceRef.current) {
+      
+      if (!streamSourceRef.current || !analyserRef.current) {
         streamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
         analyserRef.current = audioContextRef.current.createAnalyser();
         streamSourceRef.current.connect(analyserRef.current);
@@ -126,10 +118,6 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         if (event.data.size > 0) audioChunksRef.current.push(event.data);
       };
       
-      mediaRecorderRef.current.onstop = () => {
-        // This is handled by handleTranscriptionAndContinue
-      };
-
       const processAudio = () => {
         if (!analyserRef.current) return;
         const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
@@ -146,53 +134,49 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
           }
         } else { // Silence
           setIsSpeaking(false);
-          if (!silenceTimerRef.current) {
+          if (isRecording && !silenceTimerRef.current) {
             silenceTimerRef.current = setTimeout(() => {
-              handleTranscriptionAndContinue();
-            }, 2000);
+              if (audioChunksRef.current.length > 0) {
+                 handleTranscription();
+              }
+            }, 2000); // 2 seconds of silence
           }
         }
-        animationFrameRef.current = requestAnimationFrame(processAudio);
+        if (isRecording) {
+            animationFrameRef.current = requestAnimationFrame(processAudio);
+        }
       };
       animationFrameRef.current = requestAnimationFrame(processAudio);
 
     } catch (e) {
       console.error("Failed to start recording", e);
     }
-  }, [isRecording, isSubmitting, isWaitingForAI, handleTranscriptionAndContinue]);
+  }, [isRecording, isSubmitting, handleTranscription]);
 
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
-      setIsWaitingForAI(true);
-      try {
-          const userLevel = user?.level || 'A1';
-          const result = await continueConversation({ 
-            title: scenario.title,
-            description: scenario.description,
-            conversation: currentConversation,
-            userLevel,
-          });
-          setConversation(prev => [...prev, { speaker: 'AI', text: result.nextQuestion }]);
-      } catch (error) {
-          console.error("AI question generation failed:", error);
-          toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          await handleSubmit(currentConversation);
-      } finally {
-          setIsWaitingForAI(false);
-      }
-  }, [user, scenario.title, scenario.description]);
+  const handleSendAnswer = () => {
+    if (!currentAnswer.trim() || isSubmitting) return;
 
-  const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
+    const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text: currentAnswer }];
+    setConversation(newConversation);
+    setCurrentAnswer("");
+  };
+
+  const handleSubmit = useCallback(async () => {
     if (isSubmitting) return;
-    if (isRecording) stopRecording();
+    stopRecording();
     setIsSubmitting(true);
     
-    const conversationToSubmit = finalConversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
-    const userHasResponded = conversationToSubmit.some(turn => turn.speaker === 'User');
+    let finalConversation = [...conversation];
+    if (currentAnswer.trim()) {
+        finalConversation.push({ speaker: 'User', text: currentAnswer.trim() });
+    }
+
+    const userHasResponded = finalConversation.some(turn => turn.speaker === 'User');
 
     if (!userHasResponded) {
         toast({
@@ -208,14 +192,14 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         const assessmentResult = await generateConversationFeedback({ 
           title: scenario.title,
           description: scenario.description,
-          conversation: conversationToSubmit 
+          conversation: finalConversation 
         });
         
         const finalResult = {
             type: 'role-play-speaking',
             title: `${scenario.title} Role-Play (Speaking)`,
             date: Timestamp.now(),
-            conversation: conversationToSubmit,
+            conversation: finalConversation,
             assessment: assessmentResult,
         };
 
@@ -236,19 +220,18 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false);
     }
-  }, [user, router, toast, isSubmitting, scenario.title, scenario.description, isRecording, stopRecording]);
+  }, [user, router, toast, isSubmitting, scenario, conversation, currentAnswer, stopRecording]);
   
   useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-    getNextAIQuestion([]);
-  }, [getNextAIQuestion]);
+    setTimeLeft(totalTime);
+    startRecording(stream);
+  }, [stream, totalTime, startRecording]);
   
   useEffect(() => {
     if (timeLeft === null) return;
     if (timeLeft <= 0) {
       if (!isSubmitting) {
-        handleSubmit(conversation);
+        handleSubmit();
       }
       return;
     }
@@ -258,20 +241,11 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
     }, 1000);
 
     return () => clearTimeout(timer);
-  }, [timeLeft, conversation, handleSubmit, isSubmitting]);
+  }, [timeLeft, handleSubmit, isSubmitting]);
 
    useEffect(() => {
     scrollToBottom();
-  }, [conversation, isWaitingForAI]);
-
-  useEffect(() => {
-    if (!isWaitingForAI && conversation.length > 0 && timeLeft === null) {
-      setTimeLeft(totalTime);
-    }
-    if (!isWaitingForAI && !isSubmitting && !isRecording) {
-      startRecording(stream);
-    }
-  }, [isWaitingForAI, conversation, timeLeft, totalTime, isSubmitting, isRecording, startRecording, stream]);
+  }, [conversation]);
   
   useEffect(() => {
     return () => {
@@ -297,15 +271,9 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const isBlinking = timeLeft !== null && ((timeLeft / totalTime) < 0.1 || timeLeft < 10);
   
   const getMicStatus = () => {
-    if (isTranscribing || isWaitingForAI || isSubmitting) {
-      return { text: "Processing...", color: "bg-gray-400" };
-    }
-    if (isRecording && isSpeaking) {
-      return { text: "Speaking...", color: "bg-green-500" };
-    }
-    if (isRecording && !isSpeaking) {
-      return { text: "Listening...", color: "bg-blue-500" };
-    }
+    if (isTranscribing) return { text: "Processing...", color: "bg-yellow-500" };
+    if (isRecording && isSpeaking) return { text: "Speaking...", color: "bg-green-500" };
+    if (isRecording && !isSpeaking) return { text: "Listening...", color: "bg-blue-500" };
     return { text: "Connecting...", color: "bg-gray-400" };
   };
 
@@ -324,41 +292,21 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
             </div>
             <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
              <CardDescription className="mt-2">
-                The microphone is on. Start speaking to the AI. Your speech will appear below.
+                Speak into your microphone. Your speech will be transcribed below.
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
             {conversation.map((turn, index) => (
-                 <div key={index} className={cn("flex gap-3", turn.speaker === 'User' ? 'justify-end' : '')}>
-                     {turn.speaker === 'AI' && (
-                        <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                            <MessageSquare className="h-5 w-5"/>
-                        </div>
-                     )}
-                    <div className={cn(
-                        "p-3 rounded-lg max-w-[80%]",
-                        turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
-                    )}>
-                        <p className="font-semibold text-primary">{turn.speaker === 'AI' ? scenario.title : user?.displayName || 'You'}</p>
+                 <div key={index} className="flex justify-end gap-3">
+                    <div className="bg-background border p-3 rounded-lg rounded-br-none max-w-[80%]">
+                        <p className="font-semibold text-primary">{user?.displayName || 'You'}</p>
                         <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
                     </div>
-                     {turn.speaker === 'User' && (
-                        <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                            <UserIcon className="h-5 w-5"/>
-                        </div>
-                     )}
+                    <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                        <UserIcon className="h-5 w-5"/>
+                    </div>
                 </div>
             ))}
-             {isWaitingForAI && conversation.length === 0 && (
-                 <div className="flex gap-3">
-                    <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                        <MessageSquare className="h-5 w-5"/>
-                    </div>
-                    <div className="bg-muted p-3 rounded-lg rounded-tl-none">
-                       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                    </div>
-                </div>
-            )}
             <div ref={conversationEndRef} />
         </CardContent>
         <CardFooter className="flex-col items-stretch gap-2 pt-4">
@@ -377,12 +325,12 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
                     className="flex-1"
                     disabled
                 />
-                 <Button type="button" size="icon" onClick={() => handleSubmit(conversation)} disabled={isSubmitting}>
-                    <Send className="h-4 w-4" />
-                    <span className="sr-only">Submit</span>
+                 <Button type="button" size="icon" onClick={handleSendAnswer} disabled={!currentAnswer.trim() || isSubmitting}>
+                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    <span className="sr-only">Send</span>
                 </Button>
             </div>
-             <Button variant="destructive" size="sm" onClick={() => handleSubmit(conversation)} disabled={isSubmitting}>
+             <Button variant="destructive" size="sm" onClick={handleSubmit} disabled={isSubmitting}>
                 End Test
             </Button>
         </CardFooter>
@@ -412,13 +360,13 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
     return (
         <Card className="text-center">
             <CardHeader>
-                <Timer className="mx-auto h-16 w-16 text-primary" />
+                <Mic className="mx-auto h-16 w-16 text-primary" />
                 <CardTitle className="text-3xl">{scenario.title} Role-Play (Speaking)</CardTitle>
-                <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
+                <CardDescription>{scenario.description || 'You are about to start a speech-to-text test.'}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    You will have a short conversation with an AI. You will have <span className="font-bold">{timeLimit}</span> seconds for the entire interaction.
+                    You will have <span className="font-bold">{timeLimit}</span> seconds to speak. Your words will be transcribed in the text box.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
