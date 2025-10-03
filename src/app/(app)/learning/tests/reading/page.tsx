@@ -12,7 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer, PlusCircle, MinusCircle } from "lucide-react";
+import { Loader2, CheckCircle, XCircle, Download, BrainCircuit, AlertTriangle, ArrowLeft, Send, Timer, PlusCircle, MinusCircle, Coffee } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Separator } from '@/components/ui/separator';
@@ -36,27 +36,27 @@ export interface Question {
   order: number;
 }
 
-const TIME_LIMIT_SECONDS = 60 * 20; // 20 minutes
+const TIME_LIMIT_SECONDS = 60 * 1; // 1 minute
 
 const TestIntroduction = ({ onStartTest, totalQuestions, timeLimit }: { onStartTest: () => void, totalQuestions: number, timeLimit: number }) => {
     return (
         <Card className="text-center">
             <CardHeader>
-                <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl">Reading Test</CardTitle>
-                <CardDescription>You are about to start the English Reading test.</CardDescription>
+                <Coffee className="mx-auto h-16 w-16 text-primary" />
+                <CardTitle className="text-3xl">Cafe Role-Play</CardTitle>
+                <CardDescription>You are about to start the Cafe role-play scenario.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    The test consists of <span className="font-bold">{totalQuestions}</span> questions and you will have <span className="font-bold">{Math.floor(timeLimit / 60)}</span> minutes to complete it.
+                    You will have <span className="font-bold">{Math.floor(timeLimit / 60)}</span> minute(s) to complete the conversation.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
             <CardFooter className="flex-col gap-4">
                 <Button onClick={onStartTest} size="lg">
-                    Start Test
+                    Start
                 </Button>
-                 <Button variant="ghost" size="sm" onClick={() => window.history.back()}>Back to Tests</Button>
+                 <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests')}>Back to Role-Play</Button>
             </CardFooter>
         </Card>
     );
@@ -143,7 +143,7 @@ const TestTaker = ({ questions, onTestComplete, user, timeLimit }: {
 
   const handlePrev = () => {
     if (currentQuestionIndex > 0) {
-      setCurrentQuestionIndex(prev => prev - 1);
+      setCurrentQuestionIndex(prev => prev + 1);
     }
   };
 
@@ -686,3 +686,6 @@ export default function ReadingLearningTestPage() {
     </div>
   );
 }
+
+
+    
