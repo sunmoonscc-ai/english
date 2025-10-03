@@ -103,6 +103,7 @@ export const ContinueConversationInputSchema = z.object({
   title: z.string().describe("The title of the role-play scenario."),
   description: z.string().optional().describe("The description of the role-play scenario."),
   conversation: z.array(ConversationTurnSchema),
+  userLevel: z.enum(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).describe("The user's CEFR English level."),
 });
 export type ContinueConversationInput = z.infer<typeof ContinueConversationInputSchema>;
 
@@ -110,5 +111,3 @@ export const ContinueConversationOutputSchema = z.object({
   nextQuestion: z.string().describe("The next question for the AI to ask the user, based on the conversation context."),
 });
 export type ContinueConversationOutput = z.infer<typeof ContinueConversationOutputSchema>;
-
-    

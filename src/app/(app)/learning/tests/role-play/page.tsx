@@ -122,7 +122,8 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const startTimer = useCallback(() => {
     timerRef.current = setInterval(() => {
         setTimeLeft(prevTime => {
-            if (prevTime <= 1) {
+            const newTime = prevTime - 1;
+            if (newTime <= 0) {
                 if(timerRef.current) clearInterval(timerRef.current);
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
@@ -130,7 +131,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 });
                 return 0;
             }
-            return prevTime - 1;
+            return newTime;
         });
     }, 1000);
   }, [handleSubmit]);
@@ -138,10 +139,12 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
       setIsWaitingForAI(true);
       try {
+          const userLevel = user?.level || 'A1';
           const result = await continueConversation({ 
             title: scenario.title,
             description: scenario.description,
-            conversation: currentConversation 
+            conversation: currentConversation,
+            userLevel,
           });
           setConversation(prev => [...prev, { speaker: 'AI', text: result.nextQuestion }]);
       } catch (error) {
@@ -155,7 +158,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
           setIsWaitingForAI(false);
           textareaRef.current?.focus();
       }
-  }, [handleSubmit, toast, scenario.title, scenario.description]);
+  }, [handleSubmit, toast, scenario.title, scenario.description, user]);
 
   useEffect(() => {
     if (!initialized.current) {
@@ -305,5 +308,3 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
-
-    
