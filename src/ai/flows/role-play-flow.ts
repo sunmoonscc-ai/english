@@ -7,7 +7,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { RolePlayInput, RolePlayInputSchema, RolePlayOutput, RolePlayOutputSchema, MessageSchema, conversationHistorySchema } from './types';
 import { googleAI } from '@genkit-ai/google-genai';
 
@@ -31,8 +31,9 @@ export async function continueConversation(
 const rolePlayPrompt = ai.definePrompt({
     name: 'rolePlayPrompt',
     input: { schema: RolePlayInputSchema },
-    output: { format: 'text' },
+    output: { schema: RolePlayOutputSchema },
     system: systemPrompt,
+    prompt: `Let's start. Here is the scenario: {{scenarioPrompt}}`,
     model: googleAI.model('gemini-1.5-flash-latest'),
     config: {
         temperature: 0.8,
@@ -49,26 +50,17 @@ const rolePlayFlow = ai.defineFlow(
     outputSchema: RolePlayOutputSchema,
   },
   async ({ scenarioPrompt, history }) => {
-    if (!scenarioPrompt || !history) {
-        throw new Error("Invalid input: scenarioPrompt and history are required.");
+    if (!scenarioPrompt) {
+        throw new Error("Invalid input: scenarioPrompt is required.");
     }
-
-    const messages = [
-        { role: 'user' as const, content: [{ text: `Let's start. Here is the scenario: ${scenarioPrompt}` }] },
-        { role: 'model' as const, content: [{ text: "Okay, I'm ready. I will act as the character described." }] },
-        ...history.map(h => ({
-            role: h.role,
-            content: [{ text: h.content }],
-        })),
-    ];
     
     try {
-        const { text } = await rolePlayPrompt({ scenarioPrompt, history });
-        const responseText = text.trim();
-        if (!responseText) {
+        const { output } = await rolePlayPrompt({ scenarioPrompt, history });
+        
+        if (!output?.response) {
              return { response: "I'm sorry, I'm not sure how to respond to that. Could you say something else?" };
         }
-        return { response: responseText };
+        return { response: output.response.trim() };
 
     } catch (error) {
       console.error("Error in rolePlayFlow:", error);
@@ -77,3 +69,4 @@ const rolePlayFlow = ai.defineFlow(
     }
   }
 );
+
