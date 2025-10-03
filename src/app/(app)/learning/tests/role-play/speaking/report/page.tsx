@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, DocumentData, getDoc, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, DocumentData, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -95,7 +95,6 @@ export default function RolePlaySpeakingReportPage() {
                 const data = historyDoc.data();
                 setSubmission(data);
                 if (!data.assessment) {
-                    // Generate assessment if it doesn't exist
                     generateFeedback(data, target.uid, hId);
                 }
             } else {

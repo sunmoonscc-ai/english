@@ -37,7 +37,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const scrollToBottom = () => {
         conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
     };
-
+    
     const cleanupMedia = useCallback(() => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
@@ -115,20 +115,16 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 const newConversation = [...conversation, userTurn];
                 setConversation(newConversation);
                 
-                if (timeLeft > 0) {
-                    await getNextAIQuestion(newConversation);
-                } else {
-                    setIsProcessing(false);
-                }
+                await getNextAIQuestion(newConversation);
             };
         } catch (error) {
             console.error("Transcription or AI response failed:", error);
             toast({ variant: "destructive", title: "Error", description: "Could not process your audio." });
             setIsProcessing(false);
         }
-    }, [conversation, getNextAIQuestion, timeLeft, toast]);
+    }, [conversation, getNextAIQuestion, toast]);
 
-     const handleStopRecording = useCallback(() => {
+    const handleStopRecording = useCallback(() => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
         }
@@ -308,7 +304,7 @@ export default function RolePlaySpeakingPage() {
   }
 
   if (loading || !user) {
-    return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
+    return <div className="container mx-auto p-4 md:p-8 flex justify-center items-center h-full"><Loader2 className="h-12 w-12 animate-spin" /></div>;
   }
   
   if (!scenario) {
@@ -336,5 +332,3 @@ export default function RolePlaySpeakingPage() {
     </div>
   );
 }
-
-    
