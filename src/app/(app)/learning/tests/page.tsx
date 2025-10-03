@@ -24,7 +24,7 @@ const testCategories: TestCategory[] = [
     title: "Cafe",
     description: "Practice ordering and making small talk in a cafe setting.",
     icon: Coffee,
-    href: "/learning/tests/reading",
+    href: "/learning/tests/role-play",
     disabled: false,
   },
 ];
