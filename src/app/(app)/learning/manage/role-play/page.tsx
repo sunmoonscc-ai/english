@@ -177,7 +177,21 @@ export default function ManageRolePlayScenariosPage() {
       const q = query(collection(db, scenariosCollection), orderBy("title"));
       const querySnapshot = await getDocs(q);
       const fetchedScenarios = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
-      setScenarios(fetchedScenarios);
+      
+      if (fetchedScenarios.length === 0) {
+        // If no scenarios exist, add the default 'Cafe' one.
+        await addDoc(collection(db, scenariosCollection), {
+          title: 'Cafe',
+          description: 'Practice ordering a coffee and making small talk.'
+        });
+        // Re-fetch after adding the default
+        const newSnapshot = await getDocs(q);
+        const newScenarios = newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
+        setScenarios(newScenarios);
+      } else {
+        setScenarios(fetchedScenarios);
+      }
+
     } catch (error) {
       console.error("Error fetching scenarios:", error);
       toast({ variant: "destructive", title: "Error", description: "Could not load scenarios." });
