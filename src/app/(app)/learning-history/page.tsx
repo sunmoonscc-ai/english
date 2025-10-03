@@ -59,10 +59,10 @@ const TeacherView = () => {
                 
                 // Add level tests
                 if (studentData.levelTest) {
-                    fullHistory.push({ id: 'levelTest', type: 'levelTest', title: 'Level Test - Reading', order: 1, ...studentData.levelTest });
+                    fullHistory.push({ id: 'levelTest', type: 'levelTest', title: 'Level Test - Reading', ...studentData.levelTest });
                 }
                 if (studentData.writingTest) {
-                    fullHistory.push({ id: 'writingLevelTest', type: 'writingTest', title: 'Level Test - Writing', order: 2, ...studentData.writingTest });
+                    fullHistory.push({ id: 'writingLevelTest', type: 'writingTest', title: 'Level Test - Writing', ...studentData.writingTest });
                 }
 
                 // Add learning history
@@ -112,14 +112,13 @@ const TeacherView = () => {
     };
     
     const renderHistoryItem = (studentId: string, item: any) => {
-        let title = item.title;
-        let result = item.assessment?.cefrLevel || '(Processing)';
+        let title = item.title || 'Activity';
+        let result = item.assessment?.cefrLevel || item.level || '(Processing)';
         let reportLink = '#';
 
         switch (item.type) {
             case 'levelTest':
                 title = 'Level Test - Reading';
-                result = item.level;
                 reportLink = `/level-test/reading?studentId=${studentId}&from=history`;
                 break;
             case 'writingTest':
@@ -127,15 +126,20 @@ const TeacherView = () => {
                 reportLink = `/level-test/writing/report?studentId=${studentId}&from=history`;
                 break;
             case 'writing':
-                title = 'Writing Activity';
-                reportLink = `/learning/tests/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
-                break;
-            case 'role-play':
-                title = 'Role-Play Activity';
-                reportLink = `/learning/tests/role-play/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
-                break;
+                 title = item.title || 'Writing Activity';
+                 reportLink = `/learning/tests/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                 break;
+            case 'role-play-writing':
+                 title = item.title || 'Role-Play (Writing)';
+                 reportLink = `/learning/tests/role-play/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                 break;
+            case 'role-play-speaking':
+                 title = item.title || 'Role-Play (Speaking)';
+                 reportLink = `/learning/tests/role-play/speaking/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                 break;
             default:
-                return null;
+                 // Keep original title for older 'role-play' types or unforeseen types
+                 break;
         }
 
         return (
@@ -242,14 +246,13 @@ const StudentView = () => {
     };
 
     const renderHistoryItem = (item: any) => {
-        let title = item.title;
-        let result = item.assessment?.cefrLevel || '(Processing)';
+        let title = item.title || 'Activity';
+        let result = item.assessment?.cefrLevel || item.level || '(Processing)';
         let reportPath = '#';
 
         switch (item.type) {
             case 'levelTest':
                 title = 'Level Test - Reading';
-                result = item.level;
                 reportPath = '/level-test/reading';
                 break;
             case 'writingTest':
@@ -257,13 +260,21 @@ const StudentView = () => {
                 reportPath = '/level-test/writing/report';
                 break;
             case 'writing':
-                title = 'Writing Activity';
-                reportPath = `/learning/tests/writing/report?historyId=${item.id}`;
-                break;
-            case 'role-play':
-                title = 'Role-Play Activity';
-                reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
-                break;
+                 title = item.title || 'Writing Activity';
+                 reportPath = `/learning/tests/writing/report?historyId=${item.id}`;
+                 break;
+            case 'role-play-writing':
+                 title = item.title || 'Role-Play (Writing)';
+                 reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
+                 break;
+            case 'role-play-speaking':
+                 title = item.title || 'Role-Play (Speaking)';
+                 reportPath = `/learning/tests/role-play/speaking/report?historyId=${item.id}`;
+                 break;
+            case 'role-play': // For older data
+                 title = item.title || 'Role-Play Activity';
+                 reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
+                 break;
             default:
                 return null;
         }

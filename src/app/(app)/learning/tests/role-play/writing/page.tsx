@@ -26,7 +26,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
         <Card className="text-center">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle className="text-3xl">{scenario.title} Role-Play(Writing)</CardTitle>
+                <CardTitle className="text-3xl">{scenario.title} Role-Play (Writing)</CardTitle>
                 <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -89,8 +89,8 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         });
         
         const finalResult = {
-            type: 'role-play',
-            title: `${scenario.title} Role-Play Activity`,
+            type: 'role-play-writing',
+            title: `${scenario.title} Role-Play (Writing)`,
             date: Timestamp.now(),
             conversation: conversationToSubmit,
             assessment: assessmentResult,
@@ -144,18 +144,19 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   }, [getNextAIQuestion]);
   
   useEffect(() => {
-      if (timeLeft === 0) {
-          handleSubmit(conversation);
-          return;
+    if (timeLeft <= 0) {
+      if (!isSubmitting) {
+        handleSubmit(conversation);
       }
-      
-      const timer = setTimeout(() => {
-          setTimeLeft(timeLeft - 1);
-      }, 1000);
-      
-      return () => clearTimeout(timer);
+      return;
+    }
 
-  }, [timeLeft, conversation, handleSubmit]);
+    const timer = setTimeout(() => {
+      setTimeLeft(prev => prev - 1);
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [timeLeft, conversation, handleSubmit, isSubmitting]);
 
    useEffect(() => {
     scrollToBottom();
@@ -189,7 +190,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     <Card>
         <CardHeader>
             <div className="flex justify-between items-center mb-2">
-                <CardTitle className="text-2xl">{scenario.title} Role-Play(Writing)</CardTitle>
+                <CardTitle className="text-2xl">{scenario.title} Role-Play (Writing)</CardTitle>
                 <div className={cn("flex items-center gap-2 font-bold text-lg", getTimeTextColor())}>
                     <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                     <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
