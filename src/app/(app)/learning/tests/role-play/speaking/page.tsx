@@ -22,8 +22,8 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-    const [isProcessing, setIsProcessing] = useState(false); // For STT and AI response
-    const [isSubmitting, setIsSubmitting] = useState(false); // For final submission
+    const [isProcessing, setIsProcessing] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [timeLeft, setTimeLeft] = useState(30);
     const [isRecording, setIsRecording] = useState(false);
 
@@ -68,7 +68,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
               title: `${scenario.title} Role-Play (Speaking)`, 
               date: Timestamp.now(), 
               conversation: conversationToSubmit,
-              // Assessment will be generated on the report page
             };
 
             if (!user) throw new Error("User not authenticated");
@@ -86,6 +85,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     }, [isSubmitting, cleanupMedia, conversation, user, router, toast, scenario.title]);
 
     const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
+      setIsProcessing(true);
       try {
           const userLevel = user?.level || 'A1';
           const result = await continueConversation({ title: scenario.title, description: scenario.description, conversation: currentConversation, userLevel });
@@ -112,11 +112,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 const { text } = await speechToText({ audioDataUri: base64Audio });
                 
                 const userTurn: ConversationTurn = { speaker: 'User', text: text || "(No speech detected)" };
-                const newConversation: ConversationTurn[] = [...conversation, userTurn];
-                setConversation(newConversation);
+                setConversation(prev => [...prev, userTurn]);
                 
                 if (timeLeft > 0) {
-                    await getNextAIQuestion(newConversation);
+                    // Pass the newly updated conversation to get the next question
+                    await getNextAIQuestion([...conversation, userTurn]);
                 } else {
                     setIsProcessing(false);
                 }
@@ -158,7 +158,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             
             recorder.start();
             setIsRecording(true);
-            setIsProcessing(true); // Block further recording attempts while processing
+            setIsProcessing(true);
         } catch (err) {
             console.error("Mic access denied:", err);
             toast({ variant: "destructive", title: "Microphone permission needed" });
@@ -169,7 +169,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     useEffect(() => {
         if (!initialized.current) {
             initialized.current = true;
-            setIsProcessing(true);
             getNextAIQuestion([]);
         }
     }, [getNextAIQuestion]);
