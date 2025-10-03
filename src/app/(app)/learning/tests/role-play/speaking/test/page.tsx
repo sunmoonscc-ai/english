@@ -31,15 +31,50 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const totalTime = scenario.timeLimit || 60;
-  
+
+  const handleTranscriptionAndContinue = useCallback(async () => {
+    const audioBlob = getAudioBlob();
+    if (!audioBlob) {
+        if (!isWaitingForAI && !isSubmitting) startRecording(stream);
+        return;
+    };
+    
+    setIsTranscribing(true);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(audioBlob);
+      reader.onloadend = async () => {
+        const base64Audio = reader.result as string;
+        const { text } = await speechToText({ audioDataUri: base64Audio });
+        
+        const newConversation: ConversationTurn[] = text && text.trim()
+          ? [...conversation, { speaker: 'User', text }]
+          : conversation;
+        
+        setConversation(newConversation);
+        
+        if (text && text.trim()) {
+          await getNextAIQuestion(newConversation);
+        } else {
+           if (!isWaitingForAI && !isSubmitting) startRecording(stream);
+        }
+        setIsTranscribing(false);
+      };
+    } catch (error) {
+      console.error("Transcription failed:", error);
+      toast({ variant: "destructive", title: "Transcription Error", description: "Could not process audio." });
+      setIsTranscribing(false);
+      if (!isWaitingForAI && !isSubmitting) startRecording(stream);
+    }
+  }, [conversation, stream]);
+
   const {
     startRecording,
     stopRecording,
-    audioBlob,
-    resetAudio,
+    getAudioBlob,
     isRecording,
     isSpeaking
-  } = useAudioRecorder({ silenceTimeout: 2000 });
+  } = useAudioRecorder({ silenceTimeout: 2000, onSilence: handleTranscriptionAndContinue });
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -47,7 +82,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
 
   const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
     if (isSubmitting) return;
-    stopRecording();
+    if (isRecording) stopRecording();
     setIsSubmitting(true);
     
     const conversationToSubmit = finalConversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
@@ -95,7 +130,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false);
     }
-  }, [user, router, toast, isSubmitting, scenario.title, scenario.description, stopRecording]);
+  }, [user, router, toast, isSubmitting, scenario.title, scenario.description, stopRecording, isRecording]);
 
   const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
       setIsWaitingForAI(true);
@@ -143,50 +178,11 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
     scrollToBottom();
   }, [conversation, isWaitingForAI]);
 
-  const handleAudioTranscription = useCallback(async (blob: Blob) => {
-    stopRecording();
-    setIsTranscribing(true);
-    try {
-      const reader = new FileReader();
-      reader.readAsDataURL(blob);
-      reader.onloadend = async () => {
-        const base64Audio = reader.result as string;
-        const { text } = await speechToText({ audioDataUri: base64Audio });
-        
-        if (text && text.trim()) {
-           const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
-           setConversation(newConversation);
-           await getNextAIQuestion(newConversation);
-        } else {
-           toast({ variant: "destructive", title: "Transcription Failed", description: "Could not understand audio. Please try again." });
-           startRecording(stream);
-        }
-        resetAudio();
-        setIsTranscribing(false);
-      };
-    } catch (error) {
-      console.error("Transcription failed:", error);
-      toast({ variant: "destructive", title: "Transcription Error", description: "An error occurred during transcription." });
-      setIsTranscribing(false);
-      resetAudio();
-      startRecording(stream);
-    }
-  }, [conversation, getNextAIQuestion, resetAudio, toast, startRecording, stopRecording, stream]);
-  
-   useEffect(() => {
-    if (audioBlob) {
-      handleAudioTranscription(audioBlob);
-    }
-  }, [audioBlob, handleAudioTranscription]);
-
   useEffect(() => {
-    // Only start the timer and recording after the first AI message is loaded
     if (!isWaitingForAI && conversation.length === 1 && timeLeft === null) {
       setTimeLeft(totalTime);
-      startRecording(stream);
     }
-    // Continue recording after AI speaks
-    if (!isWaitingForAI && conversation.length > 1 && !isSubmitting && !isRecording && !isTranscribing) {
+    if (!isWaitingForAI && !isSubmitting && !isRecording && !isTranscribing) {
       startRecording(stream);
     }
   }, [isWaitingForAI, conversation, timeLeft, totalTime, isSubmitting, isRecording, isTranscribing, startRecording, stream]);
@@ -205,7 +201,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const isBlinking = timeLeft !== null && ((timeLeft / totalTime) < 0.1 || timeLeft < 10);
   
   const getMicStatus = () => {
-    if (isTranscribing || isWaitingForAI) {
+    if (isTranscribing || isWaitingForAI || isSubmitting) {
       return { icon: <Loader2 className="h-6 w-6 animate-spin" />, text: "Processing...", color: "bg-gray-400" };
     }
     if (isRecording && isSpeaking) {
@@ -296,6 +292,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
 
     const handleStart = async () => {
         try {
+            // Check for microphone permission
             await navigator.mediaDevices.getUserMedia({ audio: true });
             onStartTest();
         } catch (err) {
@@ -375,7 +372,7 @@ export default function RolePlaySpeakingTestPage() {
 
 
   if (loading || !user || !scenario) {
-    return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
+    return <div className="container mx-auto p-4 md:p-8 flex items-center justify-center"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
   }
   
   return (
