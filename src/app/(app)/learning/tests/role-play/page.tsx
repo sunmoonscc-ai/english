@@ -25,6 +25,7 @@ import { useRouter } from "next/navigation";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
+import { Button } from "@/components/ui/button";
 
 const ICONS: Record<string, LucideIcon> = {
     'Cafe': Coffee,
