@@ -22,51 +22,6 @@ export const GenerateExplanationOutputSchema = z.object({
 export type GenerateExplanationOutput = z.infer<typeof GenerateExplanationOutputSchema>;
 
 
-// For conversation-report-flow.ts
-const MessageSchema = z.object({
-  role: z.enum(['user', 'model']),
-  content: z.string(),
-});
-
-export const ConversationReportInputSchema = z.object({
-  scenarioTitle: z.string().describe("The title of the role-playing scenario."),
-  history: z.array(MessageSchema).describe("The full conversation history between the user and the model."),
-});
-export type ConversationReportInput = z.infer<typeof ConversationReportInputSchema>;
-
-const FeedbackItemSchema = z.object({
-    original: z.string().describe("The user's original sentence."),
-    feedback: z.string().describe("Specific feedback on the original sentence, explaining what was good, what could be improved, or what was incorrect."),
-    suggestion: z.string().describe("A better or alternative way to phrase the sentence."),
-});
-
-export const ConversationReportOutputSchema = z.object({
-  overallFeedback: z.string().describe("Overall feedback on the user's performance in the conversation, written in a friendly and encouraging tone, like a good teacher."),
-  feedbackItems: z.array(FeedbackItemSchema).describe("An array of specific feedback for each of the user's sentences."),
-});
-export type ConversationReportOutput = z.infer<typeof ConversationReportOutputSchema>;
-
-
-// For role-play-flow.ts
-const HistoryMessageSchema = z.object({
-  role: z.enum(['user', 'model']),
-  content: z.string(),
-});
-
-export const RolePlayInputSchema = z.object({
-  scenarioPrompt: z.string().describe("The initial prompt defining the AI's role and the situation."),
-  history: z.array(HistoryMessageSchema).describe("The conversation history between the user and the model."),
-});
-
-export type RolePlayInput = z.infer<typeof RolePlayInputSchema>;
-
-export const RolePlayOutputSchema = z.object({
-  response: z.string().describe("The AI's next response in the conversation."),
-});
-
-export type RolePlayOutput = z.infer<typeof RolePlayOutputSchema>;
-
-
 // For generate-writing-assessment-flow.ts
 export type QuestionWithAnswer = Question & { userAnswer: string };
 

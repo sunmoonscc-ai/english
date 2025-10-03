@@ -1,24 +1,6 @@
 {
   "placeholderImages": [
     {
-      "id": "cafe",
-      "description": "A cozy cafe interior.",
-      "imageUrl": "https://images.unsplash.com/photo-1648462908676-8305f0eff8e0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxjYWZlJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzU5MTI2MzUzfDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "cafe interior"
-    },
-    {
-      "id": "restaurant",
-      "description": "An elegant restaurant setting.",
-      "imageUrl": "https://images.unsplash.com/photo-1639660089247-1493a4930ad5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxlbGVnYW50JTIwcmVzdGF1cmFudHxlbnwwfHx8fDE3NTkxNTcyODJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "elegant restaurant"
-    },
-    {
-      "id": "airport",
-      "description": "A busy airport terminal.",
-      "imageUrl": "https://images.unsplash.com/photo-1553619948-505cc1cdc320?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw1fHxhaXJwb3J0JTIwdGVybWluYWx8ZW58MHx8fHwxNzU5MTMxMjU0fDA&ixlib=rb-4.1.0&q=80&w=1080",
-      "imageHint": "airport terminal"
-    },
-    {
       "id": "shopping",
       "description": "A modern clothing store.",
       "imageUrl": "https://images.unsplash.com/photo-1532453288672-3a27e9be9efd?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxjbG90aGluZyUyMHN0b3JlfGVufDB8fHx8MTc1OTIwNTU4NXww&ixlib=rb-4.1.0&q=80&w=1080",

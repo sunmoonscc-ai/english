@@ -17,11 +17,11 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { collection, query, where, getDocs, Timestamp, doc, getDoc, orderBy } from "firebase/firestore";
+import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 interface Student extends User {
   id: string;
@@ -54,11 +54,8 @@ const TeacherView = () => {
 
             const studentListPromises = querySnapshot.docs.map(async (docSnapshot) => {
                 const studentData = { id: docSnapshot.id, ...docSnapshot.data() } as Student;
-                const rolePlaysQuery = query(collection(db, `users/${studentData.id}/rolePlays`), orderBy('date', 'desc'));
-                const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
-                const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, type: 'rolePlay', ...doc.data() }));
-
-                let fullHistory: any[] = [...rolePlays];
+                
+                let fullHistory: any[] = [];
                 
                 if (studentData.levelTest) {
                     fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', order: 1, ...studentData.levelTest });
@@ -69,11 +66,6 @@ const TeacherView = () => {
 
                 fullHistory.sort((a, b) => {
                     if (a.order && b.order) return a.order - b.order;
-                    if (a.date && b.date) {
-                        const dateA = a.date.toMillis ? a.date.toMillis() : new Date(a.date).getTime();
-                        const dateB = b.date.toMillis ? b.date.toMillis() : new Date(b.date).getTime();
-                        return dateB - dateA;
-                    }
                     return 0;
                 });
                 
@@ -134,21 +126,6 @@ const TeacherView = () => {
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
                                         {studentHistories[student.id].map((item, index) => {
-                                            if (item.type === 'rolePlay') {
-                                                return (
-                                                    <li key={`roleplay-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
-                                                        <div className="flex justify-between items-center">
-                                                            <div>
-                                                                <p className="font-semibold">{item.scenarioTitle}</p>
-                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                            </div>
-                                                             <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/learning/report/${item.id}?studentId=${student.id}&from=history`}>View Report</Link>
-                                                            </Button>
-                                                        </div>
-                                                    </li>
-                                                )
-                                            }
                                             if (item.type === 'levelTest') {
                                                 return (
                                                     <li key={`level-${student.id}-${index}`} className="p-4 rounded-lg border bg-background">
@@ -208,14 +185,18 @@ const StudentView = () => {
     const { user } = useAuth();
 
     const fetchHistory = useCallback(async () => {
-        if (!user?.uid) return;
+        if (!user) return;
         
         try {
-            const rolePlaysQuery = query(collection(db, `users/${user.uid}/rolePlays`), orderBy('date', 'desc'));
-            const rolePlaysSnapshot = await getDocs(rolePlaysQuery);
-            const rolePlays = rolePlaysSnapshot.docs.map(doc => ({ id: doc.id, type: 'rolePlay', ...doc.data() }));
+            let fullHistory: any[] = [];
+            if (user.levelTest) {
+                fullHistory.push({ type: 'levelTest', title: 'Level Test - Reading', ...user.levelTest });
+            }
+            if (user.writingTest) {
+                fullHistory.push({ type: 'writingTest', title: 'Level Test - Writing', ...user.writingTest });
+            }
             
-            setHistory(rolePlays);
+            setHistory(fullHistory);
         } catch (error) {
             console.error("Error fetching learning history:", error);
         }
@@ -241,15 +222,32 @@ const StudentView = () => {
                 {history.length > 0 ? (
                     <ul className="space-y-4">
                         {history.map((item, index) => {
-                            if (item.type === 'rolePlay') {
+                           if (item.type === 'levelTest') {
                                 return (
-                                    <li key={`role-play-${index}`} className="p-4 rounded-lg border">
+                                    <li key={`level-${index}`} className="p-4 rounded-lg border">
                                         <div className="flex justify-between items-center">
                                             <div>
-                                                <p className="font-semibold">{item.scenarioTitle}</p>
+                                                <p className="font-semibold">{item.title}</p>
                                                 <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
                                             </div>
-                                            <Button onClick={() => handleViewReport(`/learning/report/${item.id}`)} variant="outline" size="sm">
+                                            <Button onClick={() => handleViewReport('/level-test/reading')} variant="outline" size="sm">
+                                                View Report
+                                            </Button>
+                                        </div>
+                                    </li>
+                                );
+                            }
+                             if (item.type === 'writingTest') {
+                                return (
+                                    <li key={`writing-${index}`} className="p-4 rounded-lg border">
+                                        <div className="flex justify-between items-center">
+                                            <div>
+                                                <p className="font-semibold">{item.title}</p>
+                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
+                                            </div>
+                                            <Button onClick={() => handleViewReport('/level-test/writing/report')} variant="outline" size="sm">
                                                 View Report
                                             </Button>
                                         </div>
@@ -288,5 +286,3 @@ export default function LearningHistoryPage() {
     </div>
   );
 }
-
-    
