@@ -48,7 +48,7 @@ const ICONS: Record<string, LucideIcon> = {
     'Default': MessageCircle,
 }
 
-export default function LearningTestsCategoryPage() {
+export default function RolePlayScenariosPage() {
   const { user } = useAuth();
   const router = useRouter();
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
@@ -85,7 +85,7 @@ export default function LearningTestsCategoryPage() {
 
   const handleCardClick = (scenario: Scenario) => {
     if (!user) return;
-    router.push(`/learning/tests/role-play?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
+    router.push(`/learning/tests/role-play/writing?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
   };
 
   if (isLoading) {
@@ -99,7 +99,7 @@ export default function LearningTestsCategoryPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Role-Play(Writing)</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Role-Play Scenarios</h1>
         <p className="text-muted-foreground">
           Choose a scenario to practice your English conversation skills.
         </p>

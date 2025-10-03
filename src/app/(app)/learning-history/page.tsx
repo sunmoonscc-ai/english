@@ -132,7 +132,7 @@ const TeacherView = () => {
                 break;
             case 'role-play':
                 title = 'Role-Play Activity';
-                reportLink = `/learning/tests/role-play/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                reportLink = `/learning/tests/role-play/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
                 break;
             default:
                 return null;
@@ -262,7 +262,7 @@ const StudentView = () => {
                 break;
             case 'role-play':
                 title = 'Role-Play Activity';
-                reportPath = `/learning/tests/role-play/report?historyId=${item.id}`;
+                reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
                 break;
             default:
                 return null;

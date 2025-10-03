@@ -31,8 +31,8 @@ const learningCategories: LearningCategory[] = [
         title: "Writing",
         description: "Evaluate your skills in writing clear, structured text.",
         icon: PenSquare,
-        href: "#",
-        disabled: true,
+        href: "/learning/tests/writing",
+        disabled: false,
     },
     {
         id: "speaking",
@@ -67,12 +67,20 @@ const learningCategories: LearningCategory[] = [
         disabled: true,
     },
     {
-        id: "role-play",
+        id: "role-play-writing",
         title: "Role-Play(Writing)",
         description: "Practice real-world conversations with an AI partner.",
         icon: MessageCircle,
         href: "/learning/tests/role-play",
         disabled: false,
+    },
+    {
+        id: "role-play-speaking",
+        title: "Role-Play(Speaking)",
+        description: "Practice real-world conversations by speaking with an AI partner.",
+        icon: Mic,
+        href: "#",
+        disabled: true,
     },
 ];
 

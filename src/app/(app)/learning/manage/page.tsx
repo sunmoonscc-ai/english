@@ -73,6 +73,14 @@ const learningCategories: LearningCategory[] = [
         href: "/learning/manage/role-play",
         disabled: false,
     },
+     {
+        id: "role-play-speaking",
+        title: "Role-Play (Speaking)",
+        description: "Manage scenarios for speaking role-playing activities.",
+        icon: Mic,
+        href: "#",
+        disabled: true,
+    },
 ];
 
 export default function ManageLearningPage() {
