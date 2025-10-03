@@ -2,7 +2,7 @@
 "use client";
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { BookOpen, PenSquare, Mic, Headphones, Brain, SpellCheck } from "lucide-react";
+import { Coffee } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
@@ -20,52 +20,12 @@ interface TestCategory {
 
 const testCategories: TestCategory[] = [
   {
-    id: "reading",
-    title: "Reading Test",
-    description: "Assess your English reading skills with a comprehensive test.",
-    icon: BookOpen,
+    id: "cafe",
+    title: "Cafe",
+    description: "Practice ordering and making small talk in a cafe setting.",
+    icon: Coffee,
     href: "/learning/tests/reading",
     disabled: false,
-  },
-  {
-    id: "writing",
-    title: "Writing Test",
-    description: "Evaluate your skills in writing clear, structured text.",
-    icon: PenSquare,
-    href: "/learning/tests/writing",
-    disabled: false,
-  },
-  {
-    id: "speaking",
-    title: "Speaking",
-    description: "Test your fluency, pronunciation, and spoken interaction.",
-    icon: Mic,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "listening",
-    title: "Listening",
-    description: "Check your comprehension of spoken English.",
-    icon: Headphones,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "vocabulary",
-    title: "Vocabulary",
-    description: "Measure the range and accuracy of your vocabulary.",
-    icon: SpellCheck,
-    href: "#",
-    disabled: true,
-  },
-  {
-    id: "grammar",
-    title: "Grammar",
-    description: "Evaluate your knowledge of English grammatical structures.",
-    icon: Brain,
-    href: "#",
-    disabled: true,
   },
 ];
 
@@ -76,23 +36,15 @@ export default function LearningTestsCategoryPage() {
   const handleCardClick = async (category: TestCategory) => {
     if (category.disabled || !user) return;
     
-    if (category.id === 'writing') {
-      const writingRetakeApproved = user.retakeRequests?.writing?.status === 'approved';
-      if (user.writingTest && !writingRetakeApproved) {
-          router.push(`/learning/tests/writing/report?from=learning-tests`);
-          return;
-      }
-    }
-    
     router.push(`${category.href}?from=learning-tests`);
   };
 
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Role-Play Tests</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Role-Play</h1>
         <p className="text-muted-foreground">
-          Choose an area to test your English skills. More tests are coming soon.
+          Choose a scenario to practice your English conversation skills.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
@@ -122,16 +74,6 @@ export default function LearningTestsCategoryPage() {
                 <CardDescription className="mt-2 text-muted-foreground">
                   {category.description}
                 </CardDescription>
-                {category.id === 'reading' && user?.level && (
-                  <Badge className="absolute top-4 right-4 text-lg font-bold p-2">
-                    {user.level}
-                  </Badge>
-                )}
-                 {category.id === 'writing' && user?.writingCefrLevel && (
-                    <Badge className="absolute top-4 right-4 text-lg font-bold p-2">
-                        {user.writingCefrLevel}
-                    </Badge>
-                 )}
               </CardContent>
             </Card>
           );
