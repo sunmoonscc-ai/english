@@ -2,284 +2,349 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
+import { db } from "@/lib/firebase";
+import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { speechToText } from "@/ai/flows/speech-to-text-flow";
 import { continueConversation } from "@/ai/flows/continue-conversation-flow";
+import { generateConversationFeedback } from "@/ai/flows/conversation-feedback-flow";
 import type { ConversationTurn } from "@/ai/flows/types";
-import { Mic, StopCircle, Loader2, MessageSquare, Timer, User as UserIcon, Waves } from "lucide-react";
+import { Mic, StopCircle, Loader2, MessageSquare, Timer, User as UserIcon, Waves, Bot } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
 
-const RECORDING_DURATION = 10;
-
-const TestView = () => {
-    const { toast } = useToast();
-    const router = useRouter();
+const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const { user } = useAuth();
-
-    const [testState, setTestState] = useState<'idle' | 'recording' | 'processing'>('idle');
+    const router = useRouter();
+    const { toast } = useToast();
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-    const [countdown, setCountdown] = useState(RECORDING_DURATION);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isWaitingForAI, setIsWaitingForAI] = useState(true);
+    const [timeLeft, setTimeLeft] = useState(20);
+
+    const [isRecording, setIsRecording] = useState(false);
+    const [isSpeaking, setIsSpeaking] = useState(false);
     
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
+    const audioContextRef = useRef<AudioContext | null>(null);
+    const analyserRef = useRef<AnalyserNode | null>(null);
+    const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const animationFrameRef = useRef<number | null>(null);
     const streamRef = useRef<MediaStream | null>(null);
+    const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+
     const conversationEndRef = useRef<HTMLDivElement>(null);
+    const initialized = useRef(false);
+    const totalTime = 20;
 
-
-     const scrollToBottom = () => {
+    const scrollToBottom = () => {
         conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
     };
 
-     useEffect(() => {
-        scrollToBottom();
-    }, [conversation, testState]);
-    
-    useEffect(() => {
-        if (testState === 'recording' && countdown > 0) {
-            const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-            return () => clearTimeout(timer);
-        } else if (testState === 'recording' && countdown === 0) {
-            handleStopRecording();
-        }
-    }, [testState, countdown]);
-
-
-    const cleanup = useCallback(() => {
-        if (streamRef.current) {
-            streamRef.current.getTracks().forEach(track => track.stop());
-            streamRef.current = null;
-        }
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
-            mediaRecorderRef.current.stop();
-        }
+    const cleanupAudio = useCallback(() => {
+        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        if (streamRef.current) streamRef.current.getTracks().forEach(track => track.stop());
+        if (streamSourceRef.current) streamSourceRef.current.disconnect();
+        if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+        
+        setIsRecording(false);
+        setIsSpeaking(false);
     }, []);
 
-    useEffect(() => {
-        setConversation([{ speaker: 'AI', text: "Welcome to our cafe! What can I get for you today?" }]);
-        return () => cleanup();
-    }, [cleanup]);
-    
-    const handleStopRecording = useCallback(async () => {
-        if (mediaRecorderRef.current?.state !== 'recording') return;
+    const handleSubmit = useCallback(async () => {
+        if (isSubmitting) return;
+        cleanupAudio();
+        setIsSubmitting(true);
         
-        mediaRecorderRef.current.stop();
-        
-        mediaRecorderRef.current.onstop = async () => {
-            setTestState('processing');
-            const recordedBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-            audioChunksRef.current = [];
+        const conversationToSubmit = conversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
+        const userHasResponded = conversationToSubmit.some(turn => turn.speaker === 'User');
 
-            if (recordedBlob.size === 0) {
-                toast({ variant: "destructive", title: "No audio recorded", description: "Please speak into the microphone."});
-                setTestState('idle');
-                setCountdown(RECORDING_DURATION);
-                return;
+        if (!userHasResponded) {
+            toast({ variant: "destructive", title: "Time's Up!", description: "No responses recorded. Returning to scenarios." });
+            router.push('/learning/tests/role-play/speaking');
+            return;
+        }
+
+        try {
+            const assessmentResult = await generateConversationFeedback({ title: scenario.title, description: scenario.description, conversation: conversationToSubmit });
+            const finalResult = { type: 'role-play-speaking', title: `${scenario.title} Role-Play (Speaking)`, date: Timestamp.now(), conversation: conversationToSubmit, assessment: assessmentResult };
+
+            if (!user) throw new Error("User not authenticated");
+
+            const historyCollectionRef = collection(db, "users", user.uid, "learningHistory");
+            const newHistoryDocRef = await addDoc(historyCollectionRef, finalResult);
+            
+            toast({ title: "Success!", description: "Your conversation has been submitted and assessed." });
+            router.push(`/learning/tests/role-play/speaking/report?historyId=${newHistoryDocRef.id}`);
+        } catch (error) {
+           console.error("Role-Play submission failed:", error);
+           toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
+           setIsSubmitting(false); // Allow retry
+        }
+    }, [isSubmitting, cleanupAudio, conversation, user, router, toast, scenario.title, scenario.description]);
+
+    const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
+      setIsWaitingForAI(true);
+      try {
+          const userLevel = user?.level || 'A1';
+          const result = await continueConversation({ title: scenario.title, description: scenario.description, conversation: currentConversation, userLevel });
+          setConversation(prev => [...prev, { speaker: 'AI', text: result.nextQuestion }]);
+      } catch (error) {
+          console.error("AI question generation failed:", error);
+          toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
+          await handleSubmit();
+      } finally {
+          setIsWaitingForAI(false);
+      }
+    }, [handleSubmit, toast, scenario.title, scenario.description, user]);
+
+    const handleStopAndTranscribe = useCallback(async () => {
+        cleanupAudio();
+        const recordedBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        audioChunksRef.current = [];
+
+        if (recordedBlob.size === 0) {
+            if (timeLeft > 0) getNextAIQuestion(conversation);
+            return;
+        }
+
+        setIsWaitingForAI(true);
+        try {
+            const reader = new FileReader();
+            reader.readAsDataURL(recordedBlob);
+            reader.onloadend = async () => {
+                const base64Audio = reader.result as string;
+                const { text } = await speechToText({ audioDataUri: base64Audio });
+                
+                const userTurn: ConversationTurn = { speaker: 'User', text: text || "(No speech detected)" };
+                const newConversation: ConversationTurn[] = [...conversation, userTurn];
+                setConversation(newConversation);
+                
+                if (timeLeft > 0) getNextAIQuestion(newConversation);
+            };
+        } catch (error) {
+            console.error("Transcription or AI response failed:", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not process your audio." });
+            if (timeLeft > 0) getNextAIQuestion(conversation);
+        }
+    }, [cleanupAudio, conversation, getNextAIQuestion, timeLeft, toast]);
+
+    const processAudio = useCallback(() => {
+        if (!analyserRef.current) return;
+        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteTimeDomainData(dataArray);
+        let sum = 0;
+        for (const value of dataArray) { sum += Math.pow(value / 128.0 - 1, 2); }
+        const rms = Math.sqrt(sum / dataArray.length);
+
+        if (rms > 0.01) { // Speaking
+            if (!isSpeaking) setIsSpeaking(true);
+            if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+            silenceTimerRef.current = null;
+        } else { // Silence
+            if (isSpeaking && !silenceTimerRef.current) {
+                silenceTimerRef.current = setTimeout(() => {
+                    handleStopAndTranscribe();
+                }, 2000);
             }
+        }
+        if (isRecording) animationFrameRef.current = requestAnimationFrame(processAudio);
+    }, [isRecording, isSpeaking, handleStopAndTranscribe]);
 
-            try {
-                const reader = new FileReader();
-                reader.readAsDataURL(recordedBlob);
-                reader.onloadend = async () => {
-                    const base64Audio = reader.result as string;
-                    const { text } = await speechToText({ audioDataUri: base64Audio });
-                    
-                    if (!text || text.trim().length === 0) {
-                        toast({ variant: "destructive", title: "Could not understand", description: "No speech was detected in the audio. Please try again." });
-                        setTestState('idle');
-                        setCountdown(RECORDING_DURATION);
-                        return;
-                    }
-
-                    const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
-                    setConversation(newConversation);
-                    
-                    const userLevel = user?.level || 'B1';
-                    const aiResponse = await continueConversation({
-                        title: "At the Cafe",
-                        conversation: newConversation,
-                        userLevel,
-                    });
-                    setConversation(prev => [...prev, { speaker: 'AI', text: aiResponse.nextQuestion }]);
-                    setTestState('idle');
-                    setCountdown(RECORDING_DURATION);
-                };
-            } catch (error) {
-                console.error("Transcription or AI response failed:", error);
-                toast({ variant: "destructive", title: "Error", description: "Could not process your audio. Please try again." });
-                setTestState('idle');
-                setCountdown(RECORDING_DURATION);
-            }
-        };
-
-    }, [conversation, toast, user]);
-
-    
     const startRecording = useCallback(async () => {
-        if (testState !== 'idle') return;
-
+        if (isRecording || isWaitingForAI || isSubmitting) return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             streamRef.current = stream;
-            setTestState('recording');
-            setCountdown(RECORDING_DURATION);
-            audioChunksRef.current = [];
+            
+            if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+                audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+            }
+            if(audioContextRef.current.state === 'suspended') await audioContextRef.current.resume();
+
+            streamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
+            analyserRef.current = audioContextRef.current.createAnalyser();
+            streamSourceRef.current.connect(analyserRef.current);
 
             mediaRecorderRef.current = new MediaRecorder(stream);
-            mediaRecorderRef.current.ondataavailable = (event) => {
-                if (event.data.size > 0) {
-                    audioChunksRef.current.push(event.data);
-                }
-            };
-            
+            audioChunksRef.current = [];
+            mediaRecorderRef.current.ondataavailable = (event) => { if (event.data.size > 0) audioChunksRef.current.push(event.data); };
             mediaRecorderRef.current.start();
 
+            setIsRecording(true);
+            if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+            animationFrameRef.current = requestAnimationFrame(processAudio);
         } catch (err) {
-            console.error("Microphone permission denied:", err);
-            toast({
-                variant: "destructive",
-                title: "Microphone permission needed",
-                description: "Please allow microphone access in your browser settings to start recording.",
-            });
-            cleanup();
-            setTestState('idle');
+            console.error("Mic access denied:", err);
+            toast({ variant: "destructive", title: "Microphone permission needed" });
         }
-    }, [testState, cleanup, toast]);
+    }, [isRecording, isWaitingForAI, isSubmitting, processAudio, toast]);
+    
+    useEffect(() => {
+        if (!initialized.current) {
+            initialized.current = true;
+            getNextAIQuestion([]);
+        }
+    }, [getNextAIQuestion]);
+  
+    useEffect(() => {
+        if (timeLeft <= 0 && !isSubmitting) {
+            handleSubmit();
+            return;
+        }
+        const timer = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [timeLeft, isSubmitting, handleSubmit]);
+
+    useEffect(scrollToBottom, [conversation, isWaitingForAI]);
+    useEffect(() => cleanupAudio, [cleanupAudio]);
+
+    const timeProgress = (timeLeft / totalTime) * 100;
+    const getDynamicTimeClass = () => {
+        if (timeProgress < 34) return { text: "text-red-500", bg: "bg-red-500" };
+        if (timeProgress < 67) return { text: "text-orange-500", bg: "bg-orange-500" };
+        return { text: "text-green-500", bg: "bg-green-500" };
+    };
+    const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
+    const isBlinking = timeProgress < 10 || timeLeft < 10;
 
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Role-Play: At the Cafe</CardTitle>
-                <CardDescription>
-                    Press the microphone to start speaking. The recording will stop after 10 seconds.
-                </CardDescription>
+                <div className="flex justify-between items-center mb-2">
+                    <CardTitle className="text-2xl">{scenario.title} Role-Play (Speaking)</CardTitle>
+                    <div className={cn("flex items-center gap-2 font-bold text-lg", timeTextColor)}>
+                        <Timer className={cn("h-5 w-5", { "animate-ping": isBlinking })}/>
+                        <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
+                    </div>
+                </div>
+                <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
+                <CardDescription className="mt-2">Answer the AI's questions. Silence for 2 seconds will end your turn.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-                <div className="space-y-4 min-h-[150px] max-h-[300px] overflow-y-auto pr-4 bg-muted/30 p-4 rounded-lg">
-                    {conversation.map((turn, index) => (
-                         <div key={index} className={cn("flex gap-3", turn.speaker === 'User' ? 'justify-end' : '')}>
-                             {turn.speaker === 'AI' && (
-                                <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                                    <MessageSquare className="h-5 w-5"/>
-                                </div>
-                             )}
-                            <div className={cn(
-                                "p-3 rounded-lg max-w-[80%]",
-                                turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
-                            )}>
-                                <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : user?.displayName || 'You'}</p>
-                                <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
-                            </div>
-                             {turn.speaker === 'User' && (
-                                <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                                    <UserIcon className="h-5 w-5"/>
-                                </div>
-                             )}
+            <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
+                {conversation.map((turn, index) => (
+                    <div key={index} className={cn("flex gap-3", turn.speaker === 'User' ? 'justify-end' : '')}>
+                        {turn.speaker === 'AI' && <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0"><Bot className="h-5 w-5"/></div>}
+                        <div className={cn("p-3 rounded-lg max-w-[80%]", turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none')}>
+                            <p className="font-semibold text-primary">{turn.speaker === 'AI' ? scenario.title : user?.displayName || 'You'}</p>
+                            <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
                         </div>
-                    ))}
-                    {testState === 'processing' && (
-                         <div className="flex gap-3">
-                            <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                                <MessageSquare className="h-5 w-5"/>
-                            </div>
-                            <div className="bg-muted p-3 rounded-lg rounded-tl-none">
-                               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                            </div>
-                        </div>
-                    )}
-                     <div ref={conversationEndRef} />
-                </div>
-                
-                <div className="space-y-4 text-center">
-                    <div className="flex items-center justify-center gap-4">
-                       <Button 
-                            onClick={startRecording} 
-                            disabled={testState !== 'idle'}
-                            size="lg"
-                            className="relative w-24 h-24 rounded-full"
-                        >
-                            {testState === 'recording' ? 
-                                <StopCircle className="h-10 w-10 text-red-500" /> :
-                                <Mic className="h-10 w-10" />
-                            }
-                            <span className="sr-only">{testState === 'recording' ? 'Stop Recording' : 'Start Recording'}</span>
-                        </Button>
+                        {turn.speaker === 'User' && <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0"><UserIcon className="h-5 w-5"/></div>}
                     </div>
-                     <div className="h-6 text-sm text-muted-foreground">
-                        {testState === 'recording' && 
-                            <div className="flex items-center justify-center gap-2">
-                                <Waves className="h-4 w-4 text-red-500 animate-pulse" />
-                                <span>Recording... {countdown}s</span>
-                             </div>
-                        }
-                        {testState === 'processing' && 
-                            <div className="flex items-center justify-center gap-2">
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                                <span>Processing...</span>
-                             </div>
-                        }
+                ))}
+                {isWaitingForAI && !isSubmitting && (
+                    <div className="flex gap-3">
+                        <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0"><Bot className="h-5 w-5"/></div>
+                        <div className="bg-muted p-3 rounded-lg rounded-tl-none"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
                     </div>
-                </div>
+                )}
+                <div ref={conversationEndRef} />
             </CardContent>
-            <CardFooter>
-                <Button variant="ghost" onClick={() => router.push('/learning')}>Back to Learning Menu</Button>
+            <CardFooter className="flex-col items-center gap-4 pt-4">
+                {isSubmitting ? (
+                    <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Generating Report...</div>
+                ) : (
+                    <>
+                        <Button onClick={isRecording ? handleStopAndTranscribe : startRecording} disabled={isWaitingForAI}>
+                            {isRecording ? <StopCircle className="mr-2 h-5 w-5"/> : <Mic className="mr-2 h-5 w-5" />}
+                            {isRecording ? 'Stop' : 'Speak'}
+                        </Button>
+                        <div className="h-6 text-sm text-muted-foreground">
+                            {isRecording && <div className="flex items-center justify-center gap-2"><Waves className="h-4 w-4 text-red-500 animate-pulse" /><span>Recording...</span></div>}
+                        </div>
+                    </>
+                )}
             </CardFooter>
         </Card>
     );
 }
 
-const IntroView = ({ onStartTest }: { onStartTest: () => void }) => {
+const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
+    const router = useRouter();
     return (
         <Card className="text-center">
             <CardHeader>
                 <Timer className="mx-auto h-16 w-16 text-primary" />
-                <CardTitle>Role-Play (Speaking): At the Cafe</CardTitle>
-                <CardDescription>You are about to start a conversation role-play at a cafe.</CardDescription>
+                <CardTitle className="text-3xl">{scenario.title} Role-Play (Speaking)</CardTitle>
+                <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <p className="text-lg">
-                    An AI barista will greet you. Press the microphone button to record your response for 10 seconds.
-                </p>
+                <p className="text-lg">You will have a short conversation with an AI. The total time for the interaction is <span className="font-bold">{20}</span> seconds.</p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-                <Button onClick={onStartTest} size="lg">
-                    Start
-                </Button>
-                 <Button variant="ghost" size="sm" onClick={() => window.history.back()}>Back</Button>
+                <Button onClick={onStartTest} size="lg">Start Test</Button>
+                <Button variant="ghost" size="sm" onClick={() => router.push('/learning')}>Back to Learning Menu</Button>
             </CardFooter>
         </Card>
     );
 };
 
-
 export default function RolePlaySpeakingPage() {
-    const [view, setView] = useState<'intro' | 'test'>('intro');
-    const { toast } = useToast();
+  const { user, loading } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [view, setView] = useState<'intro' | 'testing'>('intro');
+  const [scenario, setScenario] = useState<Scenario | null>(null);
 
-    const handleStartTest = async () => {
-         try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            stream.getTracks().forEach(track => track.stop());
-            setView('test');
-        } catch (err) {
-            console.error("Microphone permission denied:", err);
-            toast({
-                variant: "destructive",
-                title: "Microphone permission needed",
-                description: "Please allow microphone access in your browser settings for this test.",
-            });
+  useEffect(() => {
+    const scenarioData = searchParams.get('scenario');
+    let parsedScenario: Scenario | null = null;
+    if (scenarioData) {
+        try {
+            parsedScenario = JSON.parse(scenarioData);
+        } catch(e) {
+            console.error("Failed to parse scenario data", e);
         }
     }
+    setScenario(parsedScenario || { id: 'cafe', title: 'Cafe', description: 'Practice ordering a coffee.', timeLimit: 20 });
+  }, [searchParams]);
 
-    return (
-        <div className="container mx-auto p-4 md:p-8">
-            <div className="w-full max-w-2xl mx-auto space-y-6">
-                {view === 'intro' ? <IntroView onStartTest={handleStartTest} /> : <TestView />}
-            </div>
-        </div>
-    );
+  const handleStart = async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach(track => track.stop());
+        setView('testing');
+    } catch (err) {
+        toast({ variant: "destructive", title: "Microphone permission needed" });
+    }
+  }
+
+  const { toast } = useToast();
+
+  if (loading || !user) {
+    return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
+  }
+  
+  if (!scenario) {
+      return (
+           <div className="container mx-auto p-4 md:p-8">
+              <Card>
+                  <CardContent className="pt-6 text-center">
+                      <p className="text-muted-foreground">Loading scenario...</p>
+                      <Button className="mt-4" onClick={() => router.push('/learning')}>Back to Learning</Button>
+                  </CardContent>
+              </Card>
+          </div>
+      )
+  }
+
+  return (
+    <div className="container mx-auto p-4 md:p-8">
+      <div className="w-full max-w-2xl mx-auto space-y-6">
+        {view === 'intro' ? (
+          <TestIntroduction onStartTest={handleStart} scenario={scenario} />
+        ) : (
+          <ConversationPlayer scenario={scenario} />
+        )}
+      </div>
+    </div>
+  );
 }

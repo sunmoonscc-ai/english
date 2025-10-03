@@ -82,14 +82,6 @@ const learningCategories: LearningCategory[] = [
         href: "/learning/tests/role-play/speaking",
         disabled: false,
     },
-    {
-        id: "role-play-speaking2",
-        title: "Role-Play(Speaking2)",
-        description: "Practice real-world conversations by speaking with an AI partner.",
-        icon: Mic,
-        href: "/learning/tests/role-play/speaking2",
-        disabled: false,
-    },
 ];
 
 export default function LearningCategoryPage() {

@@ -134,9 +134,9 @@ const TeacherView = () => {
                  reportLink = `/learning/tests/role-play/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
                  break;
             case 'role-play-speaking':
-            case 'role-play-speaking2':
-                 // This type is now just for STT test and doesn't have a specific report.
-                 return null;
+                 title = item.title || 'Role-Play (Speaking)';
+                 reportLink = `/learning/tests/role-play/speaking/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                 break;
             default:
                  // Keep original title for older 'role-play' types or unforeseen types
                  break;
@@ -268,9 +268,9 @@ const StudentView = () => {
                  reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
                  break;
             case 'role-play-speaking':
-            case 'role-play-speaking2':
-                 // This type is now just for STT test and doesn't have a specific report.
-                 return null;
+                title = item.title || 'Role-Play (Speaking)';
+                reportPath = `/learning/tests/role-play/speaking/report?historyId=${item.id}`;
+                break;
             case 'role-play': // For older data
                  title = item.title || 'Role-Play Activity';
                  reportPath = `/learning/tests/role-play/writing/report?historyId=${item.id}`;
