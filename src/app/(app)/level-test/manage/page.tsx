@@ -98,14 +98,14 @@ export default function ManageQuestionsCategoryPage() {
               )}
               onClick={isClickable ? () => handleCardClick(category.href) : undefined}
             >
-              <CardHeader className="relative h-40 w-full p-0 bg-secondary flex items-center justify-center">
-                 <Icon className={cn("h-10 w-10", !isClickable ? "text-muted-foreground" : "text-primary")} />
+              <CardHeader className="relative h-28 w-full p-0 bg-secondary flex items-center justify-center">
+                 <Icon className={cn("h-8 w-8", !isClickable ? "text-muted-foreground" : "text-primary")} />
               </CardHeader>
-              <CardContent className="pt-6 flex-grow">
-                <CardTitle className="text-xl">
+              <CardContent className="pt-4 flex-grow">
+                <CardTitle className="text-lg">
                   {category.title}
                 </CardTitle>
-                <CardDescription className="mt-2 text-muted-foreground">
+                <CardDescription className="mt-1 text-xs text-muted-foreground">
                   {category.description}
                 </CardDescription>
               </CardContent>
