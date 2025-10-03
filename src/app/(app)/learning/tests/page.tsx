@@ -15,7 +15,8 @@ import {
     Briefcase,
     Trees,
     Banknote,
-    MessageCircle
+    MessageCircle,
+    Fish
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ const ICONS: Record<string, LucideIcon> = {
     'Trees': Trees,
     'Bank': Banknote,
     'Banknote': Banknote,
+    'Diving': Fish,
     'Default': MessageCircle,
 }
 
@@ -55,6 +57,8 @@ export default function LearningTestsCategoryPage() {
 
   useEffect(() => {
     const fetchScenarios = async () => {
+      if (initialized.current) return;
+      initialized.current = true;
       setIsLoading(true);
       try {
         const q = query(collection(db, "rolePlayScenarios"), orderBy("title"));
@@ -76,10 +80,7 @@ export default function LearningTestsCategoryPage() {
       }
     };
     
-    if (!initialized.current) {
-        initialized.current = true;
-        fetchScenarios();
-    }
+    fetchScenarios();
   }, []);
 
   const handleCardClick = (scenario: Scenario) => {
