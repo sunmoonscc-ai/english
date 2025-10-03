@@ -50,7 +50,7 @@ const speechToTextFlow = ai.defineFlow(
       },
     });
 
-    const text = result.text.trim();
+    const text = result.text?.trim() || '';
     
     return { text };
   }
