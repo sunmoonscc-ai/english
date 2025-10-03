@@ -211,7 +211,12 @@ export default function RolePlayingPage() {
                 finalHistory = [...newHistory, aiMessage];
                 setHistory(finalHistory);
             } else {
-                throw new Error("AI did not provide a response.");
+                // If AI gives no response, we still save the user's message
+                 toast({
+                    variant: "destructive",
+                    title: "AI Response Error",
+                    description: "The AI did not provide a response. Please try again."
+                });
             }
 
             const docRef = doc(db, `users/${user!.uid}/rolePlays`, docId);
@@ -224,7 +229,7 @@ export default function RolePlayingPage() {
                 title: "Error",
                 description: "Failed to get a response. Please try again."
             });
-            // Optionally, remove the user's message if AI fails
+            // Revert history to before user message on error
             setHistory(history);
         } finally {
             setIsSending(false);

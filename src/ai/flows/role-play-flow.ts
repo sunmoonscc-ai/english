@@ -5,6 +5,7 @@
  */
 import { ai } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/google-genai';
+import { z } from 'zod';
 import { Message } from 'genkit/experimental/ai';
 import { RolePlayInput, RolePlayInputSchema, RolePlayOutput, RolePlayOutputSchema } from '@/ai/flows/types';
 
@@ -44,18 +45,9 @@ CRITICAL INSTRUCTIONS:
     output: {
       format: 'text',
     },
-  },
-  async (input) => {
-    const messages: Message[] = [];
-    for (const h of input.history) {
-      messages.push({
-        role: h.role,
-        content: [{ text: h.content }],
-      });
-    }
-    return { messages };
   }
 );
+
 
 const rolePlayFlow = ai.defineFlow(
   {
@@ -74,6 +66,11 @@ const rolePlayFlow = ai.defineFlow(
       console.error('Invalid history: not an array');
       return { response: "I'm sorry, there's a problem with the conversation history." };
     }
+
+    const messages: Message[] = history.map(h => ({
+      role: h.role,
+      content: [{ text: h.content }],
+    }));
 
     try {
       const result = await rolePlayPrompt({ scenarioPrompt, history });
