@@ -11,7 +11,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { useToast } from "@/hooks/use-toast";
 import { speechToText } from "@/ai/flows/speech-to-text-flow";
 import { continueConversation } from "@/ai/flows/continue-conversation-flow";
-import { generateConversationFeedback } from "@/ai/flows/conversation-feedback-flow";
 import type { ConversationTurn } from "@/ai/flows/types";
 import { Mic, StopCircle, Loader2, Timer, User as UserIcon, Bot } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
@@ -23,8 +22,8 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const router = useRouter();
     const { toast } = useToast();
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isWaitingForAI, setIsWaitingForAI] = useState(true);
+    const [isProcessing, setIsProcessing] = useState(false); // For STT and AI response
+    const [isSubmitting, setIsSubmitting] = useState(false); // For final submission
     const [timeLeft, setTimeLeft] = useState(30);
     const [isRecording, setIsRecording] = useState(false);
 
@@ -43,6 +42,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
         }
+        if (mediaRecorderRef.current?.stream) {
+            mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+        }
         mediaRecorderRef.current = null;
     }, []);
 
@@ -51,7 +53,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         cleanupMedia();
         setIsSubmitting(true);
         
-        const conversationToSubmit = conversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
+        const conversationToSubmit = conversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== '' && turn.text.trim() !== '(No speech detected)'));
         const userHasResponded = conversationToSubmit.some(turn => turn.speaker === 'User');
 
         if (!userHasResponded) {
@@ -61,25 +63,29 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         }
 
         try {
-            const assessmentResult = await generateConversationFeedback({ title: scenario.title, description: scenario.description, conversation: conversationToSubmit });
-            const finalResult = { type: 'role-play-speaking', title: `${scenario.title} Role-Play (Speaking)`, date: Timestamp.now(), conversation: conversationToSubmit, assessment: assessmentResult };
+            const finalResult = { 
+              type: 'role-play-speaking', 
+              title: `${scenario.title} Role-Play (Speaking)`, 
+              date: Timestamp.now(), 
+              conversation: conversationToSubmit,
+              // Assessment will be generated on the report page
+            };
 
             if (!user) throw new Error("User not authenticated");
 
             const historyCollectionRef = collection(db, "users", user.uid, "learningHistory");
             const newHistoryDocRef = await addDoc(historyCollectionRef, finalResult);
             
-            toast({ title: "Success!", description: "Your conversation has been submitted and assessed." });
+            toast({ title: "Conversation Complete!", description: "Generating your report..." });
             router.push(`/learning/tests/role-play/speaking/report?historyId=${newHistoryDocRef.id}`);
         } catch (error) {
            console.error("Role-Play submission failed:", error);
            toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
-           setIsSubmitting(false); // Allow retry
+           setIsSubmitting(false);
         }
-    }, [isSubmitting, cleanupMedia, conversation, user, router, toast, scenario.title, scenario.description]);
+    }, [isSubmitting, cleanupMedia, conversation, user, router, toast, scenario.title]);
 
     const getNextAIQuestion = useCallback(async (currentConversation: ConversationTurn[]) => {
-      setIsWaitingForAI(true);
       try {
           const userLevel = user?.level || 'A1';
           const result = await continueConversation({ title: scenario.title, description: scenario.description, conversation: currentConversation, userLevel });
@@ -88,17 +94,16 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
       } finally {
-          setIsWaitingForAI(false);
+          setIsProcessing(false);
       }
     }, [toast, scenario.title, scenario.description, user]);
 
     const handleTranscription = useCallback(async (audioBlob: Blob) => {
         if (audioBlob.size === 0) {
-            if (timeLeft > 0) getNextAIQuestion(conversation);
+            setIsProcessing(false);
             return;
         }
 
-        setIsWaitingForAI(true);
         try {
             const reader = new FileReader();
             reader.readAsDataURL(audioBlob);
@@ -113,28 +118,24 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 if (timeLeft > 0) {
                     await getNextAIQuestion(newConversation);
                 } else {
-                    setIsWaitingForAI(false);
+                    setIsProcessing(false);
                 }
             };
         } catch (error) {
             console.error("Transcription or AI response failed:", error);
             toast({ variant: "destructive", title: "Error", description: "Could not process your audio." });
-            if (timeLeft > 0) {
-                getNextAIQuestion(conversation);
-            } else {
-                setIsWaitingForAI(false);
-            }
+            setIsProcessing(false);
         }
     }, [conversation, getNextAIQuestion, timeLeft, toast]);
 
-    const stopRecording = useCallback(() => {
+    const handleStopRecording = useCallback(() => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
         }
     }, []);
 
-    const startRecording = useCallback(async () => {
-        if (isRecording) return;
+    const handleStartRecording = useCallback(async () => {
+        if (isRecording || isProcessing) return;
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             
@@ -151,47 +152,41 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             recorder.onstop = () => {
                 const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
                 handleTranscription(audioBlob);
-                stream.getTracks().forEach(track => track.stop());
+                stream.getTracks().forEach(track => track.stop()); // Clean up the stream
+                setIsRecording(false);
             };
-
+            
             recorder.start();
             setIsRecording(true);
+            setIsProcessing(true); // Block further recording attempts while processing
         } catch (err) {
             console.error("Mic access denied:", err);
             toast({ variant: "destructive", title: "Microphone permission needed" });
         }
-    }, [isRecording, toast, handleTranscription]);
+    }, [isRecording, isProcessing, toast, handleTranscription]);
     
-    const handleToggleRecording = () => {
-        if (isRecording) {
-            stopRecording();
-            setIsRecording(false);
-        } else {
-            startRecording();
-        }
-    };
     
     useEffect(() => {
         if (!initialized.current) {
             initialized.current = true;
+            setIsProcessing(true);
             getNextAIQuestion([]);
         }
     }, [getNextAIQuestion]);
   
     useEffect(() => {
-        if (timeLeft <= 0) {
-            if (!isSubmitting) handleSubmit();
-            return;
+      let timer: NodeJS.Timeout;
+      if (timeLeft > 0) {
+        timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+      } else {
+        if (!isSubmitting) {
+          handleSubmit();
         }
+      }
+      return () => clearTimeout(timer);
+    }, [timeLeft, handleSubmit, isSubmitting]);
 
-        const timer = setTimeout(() => {
-            setTimeLeft(prev => (prev > 0 ? prev - 1 : 0));
-        }, 1000);
-
-        return () => clearTimeout(timer);
-    }, [timeLeft, isSubmitting, handleSubmit]);
-
-    useEffect(scrollToBottom, [conversation, isWaitingForAI]);
+    useEffect(scrollToBottom, [conversation, isProcessing]);
     useEffect(() => cleanupMedia, [cleanupMedia]);
 
     const timeProgress = (timeLeft / totalTime) * 100;
@@ -227,7 +222,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                         {turn.speaker === 'User' && <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0"><UserIcon className="h-5 w-5"/></div>}
                     </div>
                 ))}
-                {isWaitingForAI && !isSubmitting && (
+                {isProcessing && !isSubmitting && (
                     <div className="flex gap-3">
                         <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0"><Bot className="h-5 w-5"/></div>
                         <div className="bg-muted p-3 rounded-lg rounded-tl-none"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
@@ -237,9 +232,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             </CardContent>
             <CardFooter className="flex-col items-center gap-4 pt-4">
                 {isSubmitting ? (
-                    <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Generating Report...</div>
+                    <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Redirecting to report...</div>
                 ) : (
-                     <Button onClick={handleToggleRecording} disabled={isWaitingForAI || timeLeft <= 0}>
+                     <Button onClick={isRecording ? handleStopRecording : handleStartRecording} disabled={isProcessing || timeLeft <= 0}>
                         {isRecording ? <StopCircle className="mr-2 h-5 w-5"/> : <Mic className="mr-2 h-5 w-5" />}
                         {isRecording ? 'Stop' : 'Speak'}
                     </Button>
@@ -299,9 +294,7 @@ export default function RolePlaySpeakingPage() {
 
   const handleStart = async () => {
     try {
-        // Request permission early.
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        // Immediately stop the tracks to release the microphone until it's needed again.
         stream.getTracks().forEach(track => track.stop());
         setView('testing');
     } catch (err) {

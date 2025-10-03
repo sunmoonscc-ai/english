@@ -1,10 +1,10 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { doc, DocumentData, getDoc } from 'firebase/firestore';
+import { doc, DocumentData, getDoc, setDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import {
   Card,
@@ -19,6 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
+import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import type { ConversationFeedbackOutput, ConversationTurn } from '@/ai/flows/types';
 import { User } from '@/components/auth-provider';
 import { cn } from '@/lib/utils';
@@ -49,6 +50,26 @@ export default function RolePlaySpeakingReportPage() {
   const historyId = searchParams.get('historyId'); 
   const studentId = searchParams.get('studentId'); 
   const [targetUser, setTargetUser] = useState<User | null>(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const generateFeedback = useCallback(async (sub: DocumentData, targetUid: string, hId: string) => {
+      setIsGenerating(true);
+      try {
+          const result = await generateConversationFeedback({
+              title: sub.title?.replace(' Role-Play (Speaking)', '') || 'Scenario',
+              description: sub.description,
+              conversation: sub.conversation,
+          });
+          const historyDocRef = doc(db, 'users', targetUid, 'learningHistory', hId);
+          await setDoc(historyDocRef, { assessment: result }, { merge: true });
+          setSubmission(prev => prev ? { ...prev, assessment: result } : { assessment: result });
+      } catch (e) {
+          console.error("Failed to generate feedback:", e);
+          setError("Could not generate AI feedback for this conversation.");
+      } finally {
+          setIsGenerating(false);
+      }
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -65,19 +86,18 @@ export default function RolePlaySpeakingReportPage() {
         return user;
     }
 
-    const fetchHistory = async (target: User) => {
-        const id = historyId || searchParams.get('historyId');
-        if (!id) {
-            setError('No history ID provided.');
-            return;
-        }
-
+    const fetchHistory = async (target: User, hId: string) => {
         try {
-            const historyDocRef = doc(db, 'users', target.uid, 'learningHistory', id);
+            const historyDocRef = doc(db, 'users', target.uid, 'learningHistory', hId);
             const historyDoc = await getDoc(historyDocRef);
 
             if (historyDoc.exists()) {
-                setSubmission(historyDoc.data());
+                const data = historyDoc.data();
+                setSubmission(data);
+                if (!data.assessment) {
+                    // Generate assessment if it doesn't exist
+                    generateFeedback(data, target.uid, hId);
+                }
             } else {
                 setError('Role-Play activity record not found.');
             }
@@ -88,17 +108,23 @@ export default function RolePlaySpeakingReportPage() {
     }
 
     const initialize = async () => {
+        const hId = historyId || searchParams.get('historyId');
+        if (!hId) {
+            setError('No history ID provided.');
+            return;
+        }
+
         const tUser = await getTargetUser();
         if (tUser) {
             setTargetUser(tUser);
-            await fetchHistory(tUser);
+            await fetchHistory(tUser, hId);
         } else {
             setError('User not found.');
         }
     }
 
     initialize();
-  }, [user, loading, studentId, historyId, router, searchParams]);
+  }, [user, loading, studentId, historyId, router, searchParams, generateFeedback]);
   
   const handleDownload = async () => {
     if (!reportRef.current || !targetUser) return;
@@ -216,10 +242,10 @@ export default function RolePlaySpeakingReportPage() {
                         </div>
                     );
                 })}
-                {!assessmentData && (
+                {(isGenerating || !assessmentData) && (
                     <div className="text-center p-8">
-                        <BrainCircuit className="mx-auto h-12 w-12 text-muted-foreground" />
-                        <p className="mt-4 text-muted-foreground">AI assessment is being generated. Please check back shortly.</p>
+                        <BrainCircuit className="mx-auto h-12 w-12 text-muted-foreground animate-pulse" />
+                        <p className="mt-4 text-muted-foreground">AI assessment is being generated. This may take a moment...</p>
                     </div>
                 )}
               </CardContent>
