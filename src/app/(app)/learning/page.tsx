@@ -79,8 +79,8 @@ const learningCategories: LearningCategory[] = [
         title: "Role-Play(Speaking)",
         description: "Practice real-world conversations by speaking with an AI partner.",
         icon: Mic,
-        href: "#",
-        disabled: true,
+        href: "/learning/tests/role-play/speaking",
+        disabled: false,
     },
 ];
 

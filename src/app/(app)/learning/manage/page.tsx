@@ -78,8 +78,8 @@ const learningCategories: LearningCategory[] = [
         title: "Role-Play (Speaking)",
         description: "Manage scenarios for speaking role-playing activities.",
         icon: Mic,
-        href: "#",
-        disabled: true,
+        href: "/learning/manage/role-play-speaking",
+        disabled: false,
     },
 ];
 
