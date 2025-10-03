@@ -8,11 +8,12 @@ import { useEffect } from 'react';
 export default function RolePlayReportPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const historyId = searchParams.get('historyId');
-    const studentId = searchParams.get('studentId');
-    const from = searchParams.get('from');
 
     useEffect(() => {
+        const historyId = searchParams.get('historyId');
+        const studentId = searchParams.get('studentId');
+        const from = searchParams.get('from');
+
         let path = '/learning/tests/role-play/writing/report';
         const params = new URLSearchParams();
         if (historyId) params.set('historyId', historyId);
@@ -25,7 +26,7 @@ export default function RolePlayReportPage() {
         }
         
         router.replace(path);
-    }, [router, historyId, studentId, from]);
+    }, [router, searchParams]);
 
     return null;
 }
