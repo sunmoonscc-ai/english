@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Timer, MessageSquare, Send } from 'lucide-react';
+import { Loader2, Timer, MessageSquare, Send, User as UserIcon } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import { continueConversation } from '@/ai/flows/continue-conversation-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
@@ -54,16 +54,23 @@ const ConversationPlayer = () => {
   const [isWaitingForAI, setIsWaitingForAI] = useState(true); // Start with AI thinking
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  
+  const conversationEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [conversation, isWaitingForAI]);
+
   const handleSubmit = useCallback(async (finalConversation: ConversationTurn[]) => {
     if (isSubmitting) return;
     setIsSubmitting(true);
     if (timerRef.current) clearInterval(timerRef.current);
     
-    // If the user was typing something when the timer ran out, add it.
-    const conversationToSubmit = currentAnswer.trim()
-        ? [...finalConversation, { speaker: 'User' as const, text: currentAnswer.trim() }]
-        : finalConversation;
+    // Filter out any empty user messages that might have been added
+    const conversationToSubmit = finalConversation.filter(turn => turn.speaker !== 'User' || (turn.speaker === 'User' && turn.text.trim() !== ''));
 
     try {
         const assessmentResult = await generateConversationFeedback({ conversation: conversationToSubmit });
@@ -93,17 +100,16 @@ const ConversationPlayer = () => {
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false); // Allow retry
     }
-  }, [user, router, toast, isSubmitting, currentAnswer]);
+  }, [user, router, toast, isSubmitting]);
 
   const startTimer = useCallback(() => {
     timerRef.current = setInterval(() => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
-                // Use a functional update for `setConversation` to ensure we have the latest state
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
-                    return currentConversation; // Return the state unchanged as we are navigating away
+                    return currentConversation;
                 });
                 return 0;
             }
@@ -120,7 +126,6 @@ const ConversationPlayer = () => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          // End test if AI fails to prevent getting stuck
           setConversation(currentConversation => {
               handleSubmit(currentConversation);
               return currentConversation;
@@ -131,15 +136,13 @@ const ConversationPlayer = () => {
   }, [handleSubmit, toast]);
 
   useEffect(() => {
-    // Start timer and get first AI question on mount
     startTimer();
     getNextAIQuestion([]);
-    
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Run only once on mount
+  }, []); 
 
 
   const handleSendAnswer = async () => {
@@ -149,7 +152,6 @@ const ConversationPlayer = () => {
     setConversation(newConversation);
     setCurrentAnswer("");
 
-    // Get next AI question
     await getNextAIQuestion(newConversation);
   };
   
@@ -176,7 +178,7 @@ const ConversationPlayer = () => {
                 Answer the barista's questions. Press "End Test" when you are finished.
             </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 min-h-[200px]">
+        <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
             {conversation.map((turn, index) => (
                  <div key={index} className={cn("flex gap-3", turn.speaker === 'User' ? 'justify-end' : '')}>
                      {turn.speaker === 'AI' && (
@@ -188,9 +190,14 @@ const ConversationPlayer = () => {
                         "p-3 rounded-lg max-w-[80%]",
                         turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
                     )}>
-                        <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : 'You'}</p>
+                        <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : user?.displayName || 'You'}</p>
                         <p className="text-muted-foreground">{turn.text}</p>
                     </div>
+                     {turn.speaker === 'User' && (
+                        <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                            <UserIcon className="h-5 w-5"/>
+                        </div>
+                     )}
                 </div>
             ))}
              {isWaitingForAI && (
@@ -203,8 +210,9 @@ const ConversationPlayer = () => {
                     </div>
                 </div>
             )}
+            <div ref={conversationEndRef} />
         </CardContent>
-        <CardFooter className="flex-col items-stretch gap-2">
+        <CardFooter className="flex-col items-stretch gap-2 pt-4">
             <div className="flex w-full items-center space-x-2">
                 <Textarea 
                     value={currentAnswer}
@@ -238,7 +246,7 @@ export default function RolePlayLearningPage() {
   const [view, setView] = useState<'intro' | 'testing'>('intro');
 
   if (loading || !user) {
-    return null;
+    return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
   }
   
   return (
@@ -253,5 +261,3 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
-
-    

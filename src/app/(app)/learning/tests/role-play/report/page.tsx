@@ -22,8 +22,10 @@ import { format } from 'date-fns';
 import type { ConversationFeedbackOutput, ConversationTurn } from '@/ai/flows/types';
 import { User } from '@/components/auth-provider';
 import { cn } from '@/lib/utils';
+import { Loader2 } from 'lucide-react';
 
-const FeedbackItem = ({ title, content, icon, className }: { title: string, content: string, icon: React.ElementType, className?: string }) => {
+const FeedbackItem = ({ title, content, icon, className }: { title: string, content: string | undefined, icon: React.ElementType, className?: string }) => {
+    if (!content) return null;
     const Icon = icon;
     return (
         <div>
@@ -31,7 +33,7 @@ const FeedbackItem = ({ title, content, icon, className }: { title: string, cont
                 <Icon className={cn("h-4 w-4", className)} />
                 <h4 className="font-semibold">{title}</h4>
             </div>
-            <p className="text-sm text-muted-foreground mt-1 ml-6">{content}</p>
+            <p className="text-sm text-muted-foreground mt-1 ml-6 whitespace-pre-wrap">{content}</p>
         </div>
     );
 };
@@ -70,13 +72,18 @@ export default function RolePlayLearningReportPage() {
             return;
         }
 
-        const historyDocRef = doc(db, 'users', target.uid, 'learningHistory', id);
-        const historyDoc = await getDoc(historyDocRef);
+        try {
+            const historyDocRef = doc(db, 'users', target.uid, 'learningHistory', id);
+            const historyDoc = await getDoc(historyDocRef);
 
-        if (historyDoc.exists()) {
-            setSubmission(historyDoc.data());
-        } else {
-            setError('Role-Play activity record not found.');
+            if (historyDoc.exists()) {
+                setSubmission(historyDoc.data());
+            } else {
+                setError('Role-Play activity record not found.');
+            }
+        } catch (err) {
+            setError('Failed to fetch activity record.');
+            console.error(err);
         }
     }
 
@@ -132,7 +139,11 @@ export default function RolePlayLearningReportPage() {
   }
 
   if (loading || !submission || !targetUser) {
-    return null; 
+    return (
+      <div className="container mx-auto flex items-center justify-center p-8">
+        <Loader2 className="h-12 w-12 animate-spin" />
+      </div>
+    );
   }
   
   const assessmentData: ConversationFeedbackOutput | null = submission.assessment;
@@ -157,7 +168,7 @@ export default function RolePlayLearningReportPage() {
         <div className="space-y-6" ref={reportRef}>
             <Card className="print:shadow-none print:border-none">
               <CardHeader>
-                <CardTitle>Conversation Feedback</CardTitle>
+                <CardTitle>Conversation Review</CardTitle>
                 <CardDescription>
                   Review your conversation and the AI's feedback on your responses.
                 </CardDescription>
@@ -168,19 +179,19 @@ export default function RolePlayLearningReportPage() {
                         const feedback = assessmentData?.feedback?.find(fb => fb.userResponse === turn.text);
                         return (
                             <div key={index}>
-                                <div className="flex gap-3 mt-4">
+                                 <div className="flex justify-end gap-3 mt-4">
+                                    <div className="border p-3 rounded-lg rounded-br-none w-full max-w-[80%]">
+                                        <p className="font-semibold text-primary">{targetUser.displayName || 'You'}</p>
+                                        <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
+                                    </div>
                                     <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                                         <UserIcon className="h-5 w-5"/>
                                     </div>
-                                    <div className="border p-3 rounded-lg rounded-tl-none w-full">
-                                        <p className="font-semibold">You</p>
-                                        <p className="text-muted-foreground">{turn.text}</p>
-                                    </div>
                                 </div>
                                 {feedback && (
-                                     <div className="mt-4 ml-11 p-4 border border-blue-200 bg-blue-50 rounded-lg space-y-3">
-                                        <h3 className="font-bold text-blue-800">AI Feedback</h3>
-                                        <FeedbackItem title="Assessment" content={feedback.assessment} icon={Sparkles} className="text-blue-600" />
+                                     <div className="mt-4 ml-auto mr-11 p-4 border border-blue-200 bg-blue-50/50 rounded-lg space-y-3 max-w-[calc(80%_+_0.75rem)]">
+                                        <h3 className="font-bold text-blue-800 flex items-center gap-2"><Sparkles className="h-4 w-4" />AI Feedback</h3>
+                                        <FeedbackItem title="Assessment" content={feedback.assessment} icon={Check} className="text-blue-600" />
                                         <FeedbackItem title="Strengths" content={feedback.strengths} icon={Check} className="text-green-600" />
                                         <FeedbackItem title="Weaknesses" content={feedback.weaknesses} icon={AlertTriangle} className="text-orange-600" />
                                         <FeedbackItem title="Suggestion" content={feedback.suggestions} icon={Wand2} className="text-purple-600" />
@@ -196,9 +207,9 @@ export default function RolePlayLearningReportPage() {
                                 <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                                     <MessageSquare className="h-5 w-5"/>
                                 </div>
-                                <div className="bg-muted p-3 rounded-lg rounded-tl-none w-full">
+                                <div className="bg-muted p-3 rounded-lg rounded-tl-none w-full max-w-[80%]">
                                     <p className="font-semibold text-primary">Barista</p>
-                                    <p className="text-muted-foreground">{turn.text}</p>
+                                    <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
                                 </div>
                             </div>
                         </div>
