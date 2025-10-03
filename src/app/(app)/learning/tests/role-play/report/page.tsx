@@ -21,6 +21,7 @@ import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
 import type { ConversationFeedbackOutput } from '@/ai/flows/types';
 import { User } from '@/components/auth-provider';
+import { cn } from '@/lib/utils';
 
 const FeedbackItem = ({ title, content, icon, className }: { title: string, content: string, icon: React.ElementType, className?: string }) => {
     const Icon = icon;
@@ -134,7 +135,7 @@ export default function RolePlayLearningReportPage() {
     return null; 
   }
   
-  const assessment: ConversationFeedbackOutput | null = submission.assessment;
+  const assessmentData: ConversationFeedbackOutput | null = submission.assessment;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -161,8 +162,8 @@ export default function RolePlayLearningReportPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {assessment ? (
-                    assessment.feedback.map((fb, index) => (
+                {assessmentData ? (
+                    assessmentData.feedback?.map((fb, index) => (
                         <div key={index}>
                              <div className="flex gap-3">
                                 <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
@@ -170,7 +171,7 @@ export default function RolePlayLearningReportPage() {
                                 </div>
                                 <div className="bg-muted p-3 rounded-lg rounded-tl-none w-full">
                                     <p className="font-semibold text-primary">Barista</p>
-                                    <p className="text-muted-foreground">{assessment.conversation[index * 2].text}</p>
+                                    <p className="text-muted-foreground">{assessmentData.conversation?.[index * 2]?.text}</p>
                                 </div>
                             </div>
                             <div className="flex gap-3 mt-4">
@@ -190,7 +191,7 @@ export default function RolePlayLearningReportPage() {
                                 <FeedbackItem title="Weaknesses" content={fb.weaknesses} icon={AlertTriangle} className="text-orange-600" />
                                 <FeedbackItem title="Suggestion" content={fb.suggestions} icon={Wand2} className="text-purple-600" />
                             </div>
-                            {index < assessment.feedback.length - 1 && <Separator className="my-8" />}
+                            {index < (assessmentData.feedback?.length || 0) - 1 && <Separator className="my-8" />}
                         </div>
                     ))
                 ) : (
