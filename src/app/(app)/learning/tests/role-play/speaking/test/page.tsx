@@ -19,7 +19,7 @@ import type { Scenario } from '@/app/(app)/learning/manage/role-play-speaking/pa
 import { useAudioRecorder } from '@/hooks/use-audio-recorder';
 import { speechToText } from '@/ai/flows/speech-to-text-flow';
 
-const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
+const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: MediaStream }) => {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
@@ -158,7 +158,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
            await getNextAIQuestion(newConversation);
         } else {
            toast({ variant: "destructive", title: "Transcription Failed", description: "Could not understand audio. Please try again." });
-           startRecording();
+           startRecording(stream);
         }
         resetAudio();
         setIsTranscribing(false);
@@ -168,9 +168,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
       toast({ variant: "destructive", title: "Transcription Error", description: "An error occurred during transcription." });
       setIsTranscribing(false);
       resetAudio();
-      startRecording();
+      startRecording(stream);
     }
-  }, [conversation, getNextAIQuestion, resetAudio, toast, startRecording, stopRecording]);
+  }, [conversation, getNextAIQuestion, resetAudio, toast, startRecording, stopRecording, stream]);
   
    useEffect(() => {
     if (audioBlob) {
@@ -180,9 +180,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
   useEffect(() => {
     if (!isWaitingForAI && !isSubmitting && !isRecording && !isTranscribing) {
-      startRecording();
+      startRecording(stream);
     }
-  }, [isWaitingForAI, isSubmitting, isRecording, isTranscribing, startRecording]);
+  }, [isWaitingForAI, isSubmitting, isRecording, isTranscribing, startRecording, stream]);
 
   const timeProgress = (timeLeft / totalTime) * 100;
   
@@ -283,6 +283,22 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, scenario: Scenario }) => {
     const router = useRouter();
     const timeLimit = scenario.timeLimit || 60;
+    const { toast } = useToast();
+
+    const handleStart = async () => {
+        try {
+            await navigator.mediaDevices.getUserMedia({ audio: true });
+            onStartTest();
+        } catch (err) {
+            console.error("Microphone permission denied:", err);
+            toast({
+                variant: "destructive",
+                title: "Microphone Required",
+                description: "Please allow microphone access in your browser settings to start the test.",
+            });
+        }
+    };
+    
     return (
         <Card className="text-center">
             <CardHeader>
@@ -297,7 +313,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
             <CardFooter className="flex-col gap-4">
-                <Button onClick={onStartTest} size="lg">
+                <Button onClick={handleStart} size="lg">
                     Start Test
                 </Button>
                  <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests/role-play/speaking')}>Back to Scenarios</Button>
@@ -313,6 +329,7 @@ export default function RolePlaySpeakingTestPage() {
   const searchParams = useSearchParams();
   const [view, setView] = useState<'intro' | 'testing'>('intro');
   const [scenario, setScenario] = useState<Scenario | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     const scenarioData = searchParams.get('scenario');
@@ -327,7 +344,26 @@ export default function RolePlaySpeakingTestPage() {
     } else {
         router.push('/learning/tests/role-play/speaking');
     }
+
+    return () => {
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach(track => track.stop());
+        }
+    };
   }, [searchParams, router]);
+
+  const handleStartTest = async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        streamRef.current = stream;
+        setView('testing');
+    } catch (err) {
+        console.error("Microphone permission denied:", err);
+        // This case should be handled in TestIntroduction, but as a fallback:
+        alert("Microphone permission is required to start the test.");
+    }
+  };
+
 
   if (loading || !user || !scenario) {
     return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
@@ -337,9 +373,9 @@ export default function RolePlaySpeakingTestPage() {
     <div className="container mx-auto p-4 md:p-8">
       <div className="w-full max-w-2xl mx-auto space-y-6">
         {view === 'intro' ? (
-          <TestIntroduction onStartTest={() => setView('testing')} scenario={scenario} />
+          <TestIntroduction onStartTest={handleStartTest} scenario={scenario} />
         ) : (
-          <ConversationPlayer scenario={scenario} />
+          streamRef.current && <ConversationPlayer scenario={scenario} stream={streamRef.current} />
         )}
       </div>
     </div>

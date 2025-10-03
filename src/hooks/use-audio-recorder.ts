@@ -21,6 +21,7 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
   const stopRecordingInternal = useCallback(() => {
@@ -29,24 +30,24 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
     }
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
     }
     if (silenceTimerRef.current) {
       clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
     }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
+    
+    // Disconnect the analyser but don't close the context or stop tracks
+    if (streamSourceRef.current && analyserRef.current) {
+        streamSourceRef.current.disconnect(analyserRef.current);
     }
-    if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close();
-    }
+    
     setIsRecording(false);
     setIsSpeaking(false);
   }, []);
 
   const detectSilence = useCallback(() => {
-    if (!analyserRef.current) {
-      animationFrameRef.current = requestAnimationFrame(detectSilence);
+    if (!analyserRef.current || !isRecording) {
       return;
     }
 
@@ -55,7 +56,7 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
     const average = dataArray.reduce((acc, val) => acc + val, 0) / dataArray.length;
 
     if (average > 1) { // A very low threshold to detect if there's any sound
-      setIsSpeaking(true);
+      if (!isSpeaking) setIsSpeaking(true);
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
         silenceTimerRef.current = null;
@@ -69,17 +70,20 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
       }
     }
     animationFrameRef.current = requestAnimationFrame(detectSilence);
-  }, [isSpeaking, silenceTimeout, stopRecordingInternal]);
+  }, [isSpeaking, silenceTimeout, stopRecordingInternal, isRecording]);
 
-  const startRecording = useCallback(async () => {
+  const startRecording = useCallback(async (stream: MediaStream) => {
     if (isRecording) return;
     
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
+      if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+
       mediaRecorderRef.current = new MediaRecorder(stream);
-      audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
       const source = audioContextRef.current.createMediaStreamSource(stream);
+      streamSourceRef.current = source;
       analyserRef.current = audioContextRef.current.createAnalyser();
       source.connect(analyserRef.current);
 
@@ -100,10 +104,10 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
       mediaRecorderRef.current.start();
       setIsRecording(true);
       setIsSpeaking(false); // Start by assuming silence
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = requestAnimationFrame(detectSilence);
     } catch (error) {
       console.error("Error starting recording:", error);
-      alert("Microphone access was denied. Please allow microphone access in your browser settings.");
     }
   }, [isRecording, detectSilence]);
 
@@ -120,6 +124,12 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
     // Cleanup on unmount
     return () => {
       stopRecordingInternal();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close();
+      }
     };
   }, [stopRecordingInternal]);
 
