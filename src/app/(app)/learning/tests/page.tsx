@@ -27,15 +27,22 @@ import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
 
 const ICONS: Record<string, LucideIcon> = {
     'Cafe': Coffee,
+    'Coffee': Coffee,
     'Airport': Plane,
+    'Plane': Plane,
     'Hospital': Hospital,
     'Hotel': Hotel,
     'Restaurant': Utensils,
+    'Utensils': Utensils,
     'Shopping': ShoppingCart,
+    'ShoppingCart': ShoppingCart,
     'Library': Library,
     'Office': Briefcase,
+    'Briefcase': Briefcase,
     'Park': Trees,
+    'Trees': Trees,
     'Bank': Banknote,
+    'Banknote': Banknote,
     'Default': MessageCircle,
 }
 
@@ -58,6 +65,7 @@ export default function LearningTestsCategoryPage() {
             id: doc.id,
             title: data.title,
             description: data.description || `Practice a conversation in a ${data.title} setting.`,
+            icon: data.icon,
           } as Scenario;
         });
         setScenarios(fetchedScenarios);
@@ -98,7 +106,7 @@ export default function LearningTestsCategoryPage() {
        {scenarios.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             {scenarios.map((scenario) => {
-              const Icon = ICONS[scenario.title] || ICONS.Default;
+              const Icon = ICONS[scenario.icon || scenario.title] || ICONS.Default;
 
               return (
                 <Card
@@ -137,3 +145,4 @@ export default function LearningTestsCategoryPage() {
   );
 }
 
+    

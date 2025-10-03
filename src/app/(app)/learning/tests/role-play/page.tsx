@@ -168,8 +168,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             clearInterval(timerRef.current);
         }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [getNextAIQuestion, startTimer]);
 
   const handleSendAnswer = async () => {
     if (!currentAnswer.trim() || isSubmitting || isWaitingForAI) return;

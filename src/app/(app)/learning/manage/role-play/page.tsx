@@ -20,6 +20,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription as FormDescriptionComponent,
   FormField,
   FormItem,
   FormLabel,
@@ -45,11 +46,13 @@ export interface Scenario {
   id: string;
   title: string;
   description?: string;
+  icon?: string;
 }
 
 const scenarioFormSchema = z.object({
   title: z.string().min(1, '장소(Title) is required.'),
   description: z.string().optional(),
+  icon: z.string().optional(),
 });
 
 type ScenarioFormValues = z.infer<typeof scenarioFormSchema>;
@@ -65,7 +68,7 @@ const ScenarioForm = ({
 }) => {
   const form = useForm<ScenarioFormValues>({
     resolver: zodResolver(scenarioFormSchema),
-    defaultValues: scenario || { title: '', description: '' },
+    defaultValues: scenario || { title: '', description: '', icon: '' },
   });
 
   const onSubmit = async (data: ScenarioFormValues) => {
@@ -109,6 +112,22 @@ const ScenarioForm = ({
                 </FormItem>
               )}
             />
+            <FormField
+              control={form.control}
+              name="icon"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Icon (Optional)</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g., Plane, Hospital" {...field} />
+                  </FormControl>
+                  <FormDescriptionComponent>
+                    Enter a valid Lucide-React icon name.
+                  </FormDescriptionComponent>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <div className="flex gap-2">
               <Button type="submit">Save Scenario</Button>
               <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
@@ -129,6 +148,7 @@ const ScenarioList = ({ scenarios, setEditingScenario, handleDeleteScenario }: {
             <div className="flex-1">
               <p className="font-semibold">{s.title}</p>
               <p className="text-sm text-muted-foreground mt-1">{s.description || 'No description'}</p>
+              {s.icon && <p className="text-xs text-muted-foreground mt-1 font-mono">Icon: {s.icon}</p>}
             </div>
             <div className="flex gap-2 ml-4">
               <Button variant="outline" size="icon" onClick={() => setEditingScenario(s)}>
@@ -182,12 +202,11 @@ export default function ManageRolePlayScenariosPage() {
       const fetchedScenarios = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
       
       if (fetchedScenarios.length === 0) {
-        // Add default data
         await addDoc(collection(db, scenariosCollection), {
           title: 'Cafe',
-          description: 'Practice ordering a coffee and making small talk.'
+          description: 'Practice ordering a coffee and making small talk.',
+          icon: 'Coffee'
         });
-        // Re-fetch after adding default data
         const newSnapshot = await getDocs(q);
         setScenarios(newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario)));
       } else {
@@ -290,3 +309,5 @@ export default function ManageRolePlayScenariosPage() {
     </div>
   );
 }
+
+    
