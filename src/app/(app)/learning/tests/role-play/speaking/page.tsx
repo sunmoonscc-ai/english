@@ -24,9 +24,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
     const [isProcessing, setIsProcessing] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [timeLeft, setTimeLeft] = useState(30);
     const [isRecording, setIsRecording] = useState(false);
-
+    const [timeLeft, setTimeLeft] = useState(30);
+    
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
     
@@ -112,11 +112,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 const { text } = await speechToText({ audioDataUri: base64Audio });
                 
                 const userTurn: ConversationTurn = { speaker: 'User', text: text || "(No speech detected)" };
-                setConversation(prev => [...prev, userTurn]);
+                const newConversation = [...conversation, userTurn];
+                setConversation(newConversation);
                 
                 if (timeLeft > 0) {
-                    // Pass the newly updated conversation to get the next question
-                    await getNextAIQuestion([...conversation, userTurn]);
+                    await getNextAIQuestion(newConversation);
                 } else {
                     setIsProcessing(false);
                 }
@@ -128,7 +128,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         }
     }, [conversation, getNextAIQuestion, timeLeft, toast]);
 
-    const handleStopRecording = useCallback(() => {
+     const handleStopRecording = useCallback(() => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
         }
@@ -140,7 +140,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             
             audioChunksRef.current = [];
-            const recorder = new MediaRecorder(stream);
+            const recorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
             mediaRecorderRef.current = recorder;
 
             recorder.ondataavailable = (event) => {
@@ -152,13 +152,13 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             recorder.onstop = () => {
                 const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
                 handleTranscription(audioBlob);
-                stream.getTracks().forEach(track => track.stop()); // Clean up the stream
+                stream.getTracks().forEach(track => track.stop());
                 setIsRecording(false);
             };
             
             recorder.start();
             setIsRecording(true);
-            setIsProcessing(true);
+            setIsProcessing(true); // Set processing to true during recording and transcription
         } catch (err) {
             console.error("Mic access denied:", err);
             toast({ variant: "destructive", title: "Microphone permission needed" });
@@ -234,8 +234,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                     <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Redirecting to report...</div>
                 ) : (
                      <Button onClick={isRecording ? handleStopRecording : handleStartRecording} disabled={isProcessing || timeLeft <= 0}>
-                        {isRecording ? <StopCircle className="mr-2 h-5 w-5"/> : <Mic className="mr-2 h-5 w-5" />}
-                        {isRecording ? 'Stop' : 'Speak'}
+                        {isProcessing && !isRecording ? <><Loader2 className="mr-2 h-5 w-5 animate-spin" /> Processing...</> : 
+                         isRecording ? <><StopCircle className="mr-2 h-5 w-5"/> Stop</> : 
+                         <><Mic className="mr-2 h-5 w-5" /> Speak</>}
                     </Button>
                 )}
             </CardFooter>
@@ -335,3 +336,5 @@ export default function RolePlaySpeakingPage() {
     </div>
   );
 }
+
+    
