@@ -27,7 +27,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingForAI, setIsWaitingForAI] = useState(true);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(scenario.timeLimit || 60);
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const totalTime = scenario.timeLimit || 60;
@@ -124,6 +124,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   }, [getNextAIQuestion]);
   
   useEffect(() => {
+    if (timeLeft === null) return;
     if (timeLeft <= 0) {
       if (!isSubmitting) {
         handleSubmit(conversation);
@@ -132,7 +133,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
     }
 
     const timer = setTimeout(() => {
-      setTimeLeft(prev => prev - 1);
+      setTimeLeft(prev => (prev !== null ? prev - 1 : null));
     }, 1000);
 
     return () => clearTimeout(timer);
@@ -179,14 +180,21 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   }, [audioBlob, handleAudioTranscription]);
 
   useEffect(() => {
-    if (!isWaitingForAI && !isSubmitting && !isRecording && !isTranscribing) {
+    // Only start the timer and recording after the first AI message is loaded
+    if (!isWaitingForAI && conversation.length === 1 && timeLeft === null) {
+      setTimeLeft(totalTime);
       startRecording(stream);
     }
-  }, [isWaitingForAI, isSubmitting, isRecording, isTranscribing, startRecording, stream]);
+    // Continue recording after AI speaks
+    if (!isWaitingForAI && conversation.length > 1 && !isSubmitting && !isRecording && !isTranscribing) {
+      startRecording(stream);
+    }
+  }, [isWaitingForAI, conversation, timeLeft, totalTime, isSubmitting, isRecording, isTranscribing, startRecording, stream]);
 
-  const timeProgress = (timeLeft / totalTime) * 100;
+  const timeProgress = timeLeft !== null ? (timeLeft / totalTime) * 100 : 100;
   
   const getDynamicTimeClass = () => {
+    if (timeLeft === null) return { text: "text-green-500", bg: "bg-green-500" };
     const percentageLeft = (timeLeft / totalTime);
     if (percentageLeft < 0.34) return { text: "text-red-500", bg: "bg-red-500" };
     if (percentageLeft < 0.67) return { text: "text-orange-500", bg: "bg-orange-500" };
@@ -194,7 +202,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   };
 
   const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
-  const isBlinking = (timeLeft / totalTime) < 0.1 || timeLeft < 10;
+  const isBlinking = timeLeft !== null && ((timeLeft / totalTime) < 0.1 || timeLeft < 10);
   
   const getMicStatus = () => {
     if (isTranscribing || isWaitingForAI) {
@@ -210,6 +218,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   };
 
   const micStatus = getMicStatus();
+  const displayTime = timeLeft !== null ? `${Math.floor(timeLeft / 60)}:${(timeLeft % 60).toString().padStart(2, '0')}` : `${Math.floor(totalTime / 60)}:${(totalTime % 60).toString().padStart(2, '0')}`;
 
   return (
     <Card>
@@ -218,7 +227,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
                 <CardTitle className="text-2xl">{scenario.title} Role-Play (Speaking)</CardTitle>
                 <div className={cn("flex items-center gap-2 font-bold text-lg", timeTextColor)}>
                     <Timer className={cn("h-5 w-5", { "animate-ping": isBlinking })}/>
-                    <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
+                    <span>{displayTime}</span>
                 </div>
             </div>
             <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />

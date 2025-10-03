@@ -37,25 +37,27 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
       silenceTimerRef.current = null;
     }
     
-    // Disconnect the analyser but don't close the context or stop tracks
-    if (streamSourceRef.current && analyserRef.current) {
-        streamSourceRef.current.disconnect(analyserRef.current);
-    }
-    
     setIsRecording(false);
     setIsSpeaking(false);
   }, []);
 
   const detectSilence = useCallback(() => {
     if (!analyserRef.current || !isRecording) {
+      if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current);
+      }
       return;
     }
 
     const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-    analyserRef.current.getByteFrequencyData(dataArray);
-    const average = dataArray.reduce((acc, val) => acc + val, 0) / dataArray.length;
+    analyserRef.current.getByteTimeDomainData(dataArray);
+    let sum = 0;
+    for (let i = 0; i < dataArray.length; i++) {
+        sum += (dataArray[i] - 128) * (dataArray[i] - 128);
+    }
+    const rms = Math.sqrt(sum / dataArray.length);
 
-    if (average > 1) { // A very low threshold to detect if there's any sound
+    if (rms > 1) { 
       if (!isSpeaking) setIsSpeaking(true);
       if (silenceTimerRef.current) {
         clearTimeout(silenceTimerRef.current);
@@ -77,7 +79,7 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
     
     try {
       streamRef.current = stream;
-      if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+       if (!audioContextRef.current) {
         audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
       }
 
@@ -85,6 +87,7 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
       const source = audioContextRef.current.createMediaStreamSource(stream);
       streamSourceRef.current = source;
       analyserRef.current = audioContextRef.current.createAnalyser();
+      analyserRef.current.fftSize = 2048;
       source.connect(analyserRef.current);
 
       mediaRecorderRef.current.ondataavailable = (event) => {
@@ -103,7 +106,7 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
 
       mediaRecorderRef.current.start();
       setIsRecording(true);
-      setIsSpeaking(false); // Start by assuming silence
+      setIsSpeaking(false); 
       if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = requestAnimationFrame(detectSilence);
     } catch (error) {
@@ -127,8 +130,12 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
       }
-      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-        audioContextRef.current.close();
+       if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+         try {
+            audioContextRef.current.close();
+         } catch(e) {
+            console.error("Error closing audio context", e);
+         }
       }
     };
   }, [stopRecordingInternal]);
