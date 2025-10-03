@@ -9,56 +9,40 @@ import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Timer, MessageSquare, User as UserIcon, Send, Mic } from 'lucide-react';
+import { Loader2, Timer, Mic, Send, User as UserIcon } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
 import type { Scenario } from '@/app/(app)/learning/manage/role-play-speaking/page';
 import { speechToText } from '@/ai/flows/speech-to-text-flow';
-import { Textarea } from '@/components/ui/textarea';
 
 const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: MediaStream }) => {
   const { user } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
-  const [currentAnswer, setCurrentAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
 
   const conversationEndRef = useRef<HTMLDivElement>(null);
-  const totalTime = scenario.timeLimit || 60;
-  
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
-  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
+  
+  const totalTime = scenario.timeLimit || 60;
 
-
+  const scrollToBottom = () => {
+    conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+  
   const stopRecording = useCallback(() => {
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-    if (silenceTimerRef.current) {
-      clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
-    }
-
-    if (mediaRecorderRef.current?.state === "recording") {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
       mediaRecorderRef.current.stop();
     }
-    
     setIsRecording(false);
-    setIsSpeaking(false);
-
+    
     if (audioChunksRef.current.length > 0) {
       const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
       audioChunksRef.current = [];
@@ -67,7 +51,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
     return null;
   }, []);
 
-  const handleTranscription = useCallback(async () => {
+  const handleStopAndTranscribe = useCallback(async () => {
     const audioBlob = stopRecording();
     if (!audioBlob) return;
     
@@ -79,91 +63,37 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         const base64Audio = reader.result as string;
         const { text } = await speechToText({ audioDataUri: base64Audio });
         
-        setCurrentAnswer(prev => prev ? `${prev} ${text}` : text);
+        if (text.trim()) {
+           setConversation(prev => [...prev, { speaker: 'User', text }]);
+        }
         setIsTranscribing(false);
-        // After transcription, restart recording
-        startRecording(stream);
       };
     } catch (error) {
       console.error("Transcription failed:", error);
       toast({ variant: "destructive", title: "Transcription Error", description: "Could not process audio." });
       setIsTranscribing(false);
-      startRecording(stream); // Also restart on error
     }
-  }, [stopRecording, stream, toast]);
-
-  const startRecording = useCallback((stream: MediaStream) => {
-    if (isRecording || isSubmitting) return;
-
-    try {
-      if (!audioContextRef.current) {
-        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-      }
-      if (audioContextRef.current.state === 'suspended') {
-        audioContextRef.current.resume();
-      }
-      
-      if (!streamSourceRef.current || !analyserRef.current) {
-        streamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
-        analyserRef.current = audioContextRef.current.createAnalyser();
-        streamSourceRef.current.connect(analyserRef.current);
-      }
-      
-      mediaRecorderRef.current = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      mediaRecorderRef.current.start();
-      setIsRecording(true);
-
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        if (event.data.size > 0) audioChunksRef.current.push(event.data);
-      };
-      
-      const processAudio = () => {
-        if (!analyserRef.current) return;
-        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-        analyserRef.current.getByteTimeDomainData(dataArray);
-        let sum = 0;
-        for (const value of dataArray) sum += Math.pow(value / 128.0 - 1, 2);
-        const rms = Math.sqrt(sum / dataArray.length);
-
-        if (rms > 0.01) { // Speaking
-          setIsSpeaking(true);
-          if (silenceTimerRef.current) {
-            clearTimeout(silenceTimerRef.current);
-            silenceTimerRef.current = null;
-          }
-        } else { // Silence
-          setIsSpeaking(false);
-          if (isRecording && !silenceTimerRef.current) {
-            silenceTimerRef.current = setTimeout(() => {
-              if (audioChunksRef.current.length > 0) {
-                 handleTranscription();
-              }
-            }, 2000); // 2 seconds of silence
-          }
-        }
-        if (isRecording) {
-            animationFrameRef.current = requestAnimationFrame(processAudio);
-        }
-      };
-      animationFrameRef.current = requestAnimationFrame(processAudio);
-
-    } catch (e) {
-      console.error("Failed to start recording", e);
+  }, [stopRecording, toast]);
+  
+  const handleToggleRecording = () => {
+    if (isRecording) {
+      // This button now only starts, stop is via the send button.
+      return;
     }
-  }, [isRecording, isSubmitting, handleTranscription]);
 
-
-  const scrollToBottom = () => {
-    conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const handleSendAnswer = () => {
-    if (!currentAnswer.trim() || isSubmitting) return;
-
-    const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text: currentAnswer }];
-    setConversation(newConversation);
-    setCurrentAnswer("");
+    if (!stream) return;
+    setIsRecording(true);
+    
+    mediaRecorderRef.current = new MediaRecorder(stream);
+    audioChunksRef.current = [];
+    
+    mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+        }
+    };
+    
+    mediaRecorderRef.current.start();
   };
 
   const handleSubmit = useCallback(async () => {
@@ -171,12 +101,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
     stopRecording();
     setIsSubmitting(true);
     
-    let finalConversation = [...conversation];
-    if (currentAnswer.trim()) {
-        finalConversation.push({ speaker: 'User', text: currentAnswer.trim() });
-    }
-
-    const userHasResponded = finalConversation.some(turn => turn.speaker === 'User');
+    const userHasResponded = conversation.some(turn => turn.speaker === 'User');
 
     if (!userHasResponded) {
         toast({
@@ -192,14 +117,14 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         const assessmentResult = await generateConversationFeedback({ 
           title: scenario.title,
           description: scenario.description,
-          conversation: finalConversation 
+          conversation: conversation
         });
         
         const finalResult = {
             type: 'role-play-speaking',
             title: `${scenario.title} Role-Play (Speaking)`,
             date: Timestamp.now(),
-            conversation: finalConversation,
+            conversation: conversation,
             assessment: assessmentResult,
         };
 
@@ -220,12 +145,11 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false);
     }
-  }, [user, router, toast, isSubmitting, scenario, conversation, currentAnswer, stopRecording]);
+  }, [user, router, toast, isSubmitting, scenario, conversation, stopRecording]);
   
   useEffect(() => {
     setTimeLeft(totalTime);
-    startRecording(stream);
-  }, [stream, totalTime, startRecording]);
+  }, [totalTime]);
   
   useEffect(() => {
     if (timeLeft === null) return;
@@ -249,13 +173,9 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   
   useEffect(() => {
     return () => {
-        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-        if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
-        if (streamSourceRef.current) streamSourceRef.current.disconnect();
-        if (audioContextRef.current?.state !== 'closed') audioContextRef.current?.close();
+      stopRecording();
     }
-  }, []);
+  }, [stopRecording]);
 
   const timeProgress = timeLeft !== null ? (timeLeft / totalTime) * 100 : 100;
   
@@ -270,14 +190,6 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
   const isBlinking = timeLeft !== null && ((timeLeft / totalTime) < 0.1 || timeLeft < 10);
   
-  const getMicStatus = () => {
-    if (isTranscribing) return { text: "Processing...", color: "bg-yellow-500" };
-    if (isRecording && isSpeaking) return { text: "Speaking...", color: "bg-green-500" };
-    if (isRecording && !isSpeaking) return { text: "Listening...", color: "bg-blue-500" };
-    return { text: "Connecting...", color: "bg-gray-400" };
-  };
-
-  const micStatus = getMicStatus();
   const displayTime = timeLeft !== null ? `${Math.floor(timeLeft / 60)}:${(timeLeft % 60).toString().padStart(2, '0')}` : `${Math.floor(totalTime / 60)}:${(totalTime % 60).toString().padStart(2, '0')}`;
 
   return (
@@ -292,7 +204,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
             </div>
             <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
              <CardDescription className="mt-2">
-                Speak into your microphone. Your speech will be transcribed below.
+                Press the Mic button to start recording, and the Send button to stop and transcribe.
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
@@ -311,23 +223,19 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         </CardContent>
         <CardFooter className="flex-col items-stretch gap-2 pt-4">
              <div className="flex w-full items-center space-x-2">
-                <div
-                    className={cn(
-                      "flex items-center justify-start gap-2 p-2 border rounded-md bg-muted"
-                    )}
+                <Button 
+                    type="button" 
+                    size="icon" 
+                    onClick={handleToggleRecording} 
+                    disabled={isRecording || isTranscribing || isSubmitting}
+                    className={cn(isRecording ? "bg-red-500 hover:bg-red-600" : "")}
                 >
-                    <div className={cn("w-3 h-3 rounded-full transition-colors", micStatus.color)} />
-                    <span className="text-xs text-muted-foreground">{micStatus.text}</span>
-                </div>
-                <Textarea
-                    value={currentAnswer}
-                    placeholder="Your speech will appear here..."
-                    className="flex-1"
-                    disabled
-                />
-                 <Button type="button" size="icon" onClick={handleSendAnswer} disabled={!currentAnswer.trim() || isSubmitting}>
-                    {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                    <span className="sr-only">Send</span>
+                    <Mic className="h-4 w-4" />
+                    <span className="sr-only">Record</span>
+                </Button>
+                 <Button type="button" size="icon" onClick={handleStopAndTranscribe} disabled={!isRecording || isTranscribing || isSubmitting}>
+                    {isTranscribing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                    <span className="sr-only">Stop and Transcribe</span>
                 </Button>
             </div>
              <Button variant="destructive" size="sm" onClick={handleSubmit} disabled={isSubmitting}>
@@ -366,7 +274,7 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    You will have <span className="font-bold">{timeLimit}</span> seconds to speak. Your words will be transcribed in the text box.
+                    You will have <span className="font-bold">{timeLimit}</span> seconds to speak. Your words will be transcribed.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
