@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, ClipboardCheck, Edit, Users, MessageCircle } from "lucide-react";
+import { Home, History, ClipboardCheck, Edit, Users, MessageCircle, BookMarked } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -52,7 +52,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
     { href: "/learning", icon: MessageCircle, label: "Learning" },
     { href: "/learning-history", icon: History, label: "Learning History" },
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", separator: true, adminOnly: true },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Level Test", separator: true, adminOnly: true },
+    { href: "/learning/manage", icon: BookMarked, label: "Manage Learning", adminOnly: true },
     { href: "/users", icon: Users, label: "Users", adminOnly: true },
   ];
 
@@ -61,7 +62,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         return currentPath === href;
     }
     if (href === '/learning') {
-        return currentPath === href || (currentPath.startsWith(href) && !currentPath.startsWith('/learning-history'));
+        return currentPath.startsWith('/learning') && !currentPath.startsWith('/learning-history') && !currentPath.startsWith('/learning/manage');
     }
     return currentPath.startsWith(href);
   };
