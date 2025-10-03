@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, ClipboardCheck, Edit, Users } from "lucide-react";
+import { Home, History, ClipboardCheck, Edit, Users, MessageCircle } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -50,6 +50,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const navItems = [
     { href: "/dashboard", icon: Home, label: "Dashboard", disabled: false },
     { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isTeacher && !isAdmin },
+    { href: "/learning", icon: MessageCircle, label: "Learning", disabled: isTeacher && !isAdmin },
     { href: "/learning-history", icon: History, label: "Learning History", disabled: false },
   ];
 
@@ -83,7 +84,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={item.href === '/level-test/manage' ? isManageActive : pathname === item.href}
+                            isActive={item.href === '/level-test/manage' ? isManageActive : pathname.startsWith(item.href) && (item.href !== '/dashboard' || pathname === '/dashboard')}
                             tooltip={{ children: item.label, side: "right" }}
                             disabled={item.disabled}
                             aria-disabled={item.disabled}
