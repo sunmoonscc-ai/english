@@ -6,7 +6,7 @@
 import { ai } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/google-genai';
 import { z } from 'zod';
-import { Message } from 'genkit/experimental/ai';
+import type { Message } from 'genkit/experimental/ai';
 import { RolePlayInput, RolePlayInputSchema, RolePlayOutput, RolePlayOutputSchema } from '@/ai/flows/types';
 
 export async function continueConversation(input: RolePlayInput): Promise<RolePlayOutput> {
@@ -38,7 +38,9 @@ CRITICAL INSTRUCTIONS:
         scenarioPrompt: z.string(),
         history: z.array(z.object({
           role: z.enum(['user', 'model']),
-          content: z.string(),
+          content: z.array(z.object({
+            text: z.string(),
+          })),
         })),
       }),
     },
@@ -75,8 +77,6 @@ const rolePlayFlow = ai.defineFlow(
     }));
 
     try {
-      // The `definePrompt` helper automatically combines the system prompt, input, and history.
-      // We just need to call it with the prompt's specific input and the history.
       const result = await rolePlayPrompt({ scenarioPrompt, history: messages });
       const response = result.trim();
 
