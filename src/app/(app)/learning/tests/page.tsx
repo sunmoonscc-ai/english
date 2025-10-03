@@ -106,7 +106,7 @@ export default function LearningTestsCategoryPage() {
        {scenarios.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
             {scenarios.map((scenario) => {
-              const Icon = ICONS[scenario.icon || scenario.title] || ICONS.Default;
+              const Icon = ICONS[scenario.icon || ''] || ICONS[scenario.title] || ICONS.Default;
 
               return (
                 <Card
@@ -144,5 +144,3 @@ export default function LearningTestsCategoryPage() {
     </div>
   );
 }
-
-    
