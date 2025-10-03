@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/sidebar";
 import { UserNav } from "@/components/user-nav";
 import { Logo } from "@/components/logo";
-import { Home, History, ClipboardCheck, Edit, Users, MessageCircle, BookMarked } from "lucide-react";
+import { Home, History, ClipboardCheck, Edit, Users, MessageCircle, BookMarked, AudioLines } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -55,6 +55,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     { href: "/level-test/manage", icon: Edit, label: "Manage Level Test", separator: true, adminOnly: true },
     { href: "/learning/manage", icon: BookMarked, label: "Manage Learning", adminOnly: true },
     { href: "/users", icon: Users, label: "Users", adminOnly: true },
+    { href: "/speaker-mic", icon: AudioLines, label: "Speaker/Mic", separator: true },
   ];
 
   const getIsActive = (href: string, currentPath: string) => {
@@ -85,6 +86,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             {navItems.map((item) => {
                 const disabled = (item.href === '/level-test' || item.href === '/learning') && isTeacher && !isAdmin;
                 if (item.adminOnly && !isAdmin) return null;
+                if (item.separator && !isAdmin && item.href === '/speaker-mic') {
+                  const adminOnlyItems = navItems.filter(i => i.adminOnly);
+                  const regularItemsBefore = navItems.slice(0, navItems.findIndex(i => i.href === item.href)).filter(i => !i.adminOnly);
+                  if (adminOnlyItems.every(ao => !navItems.slice(0, regularItemsBefore.length).includes(ao))) {
+                     // If all admin items are already not rendered, no need for a separator here for non-admins
+                  }
+                }
+
 
                 return (
                     <React.Fragment key={item.href}>
