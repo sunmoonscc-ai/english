@@ -57,6 +57,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const initialized = useRef(false);
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -119,6 +120,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
+                // Use a functional update for setConversation to get the latest state
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
                     return currentConversation;
@@ -153,8 +155,9 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   }, [handleSubmit, toast, scenario.title, scenario.description]);
 
   useEffect(() => {
-    startTimer();
-    if (conversation.length === 0) {
+    if (!initialized.current) {
+        initialized.current = true;
+        startTimer();
         getNextAIQuestion([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
