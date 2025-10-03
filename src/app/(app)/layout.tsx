@@ -48,21 +48,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const isAdmin = user.email?.toLowerCase() === 'admin@gmail.com';
 
   const navItems = [
-    { href: "/dashboard", icon: Home, label: "Dashboard", disabled: false },
-    { href: "/level-test", icon: ClipboardCheck, label: "Level Test", disabled: isTeacher && !isAdmin },
-    { href: "/learning", icon: MessageCircle, label: "Learning", disabled: isTeacher && !isAdmin },
-    { href: "/learning-history", icon: History, label: "Learning History", disabled: false },
+    { href: "/dashboard", icon: Home, label: "Dashboard" },
+    { href: "/level-test", icon: ClipboardCheck, label: "Level Test" },
+    { href: "/learning", icon: MessageCircle, label: "Learning" },
+    { href: "/learning-history", icon: History, label: "Learning History" },
+    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", separator: true, adminOnly: true },
+    { href: "/users", icon: Users, label: "Users", adminOnly: true },
   ];
 
-  const adminNavItems = [
-    { href: "/level-test/manage", icon: Edit, label: "Manage Questions", separator: true, disabled: false },
-    { href: "/users", icon: Users, label: "Users", disabled: false },
-  ];
-
-  const visibleNavItems = isAdmin ? [...navItems, ...adminNavItems] : navItems;
+  const getIsActive = (href: string, currentPath: string) => {
+    if (href === '/dashboard') {
+        return currentPath === href;
+    }
+    if (href === '/learning') {
+        return currentPath === href || (currentPath.startsWith(href) && !currentPath.startsWith('/learning-history'));
+    }
+    return currentPath.startsWith(href);
+  };
   
-  const isManageActive = pathname.startsWith('/level-test/manage');
-
   return (
     <SidebarProvider>
       <Sidebar className="print:hidden">
@@ -78,25 +81,30 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
            <UserNav user={user} onSignOut={() => router.push('/login')} />
            <SidebarSeparator />
           <SidebarMenu>
-            {visibleNavItems.map((item) => (
-                <React.Fragment key={item.href}>
-                    {item.separator && <SidebarSeparator />}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={item.href === '/level-test/manage' ? isManageActive : pathname.startsWith(item.href) && (item.href !== '/dashboard' || pathname === '/dashboard')}
-                            tooltip={{ children: item.label, side: "right" }}
-                            disabled={item.disabled}
-                            aria-disabled={item.disabled}
-                        >
-                            <Link href={item.disabled ? '#' : item.href} onClick={(e) => item.disabled && e.preventDefault()}>
-                                <item.icon />
-                                <span>{item.label}</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </React.Fragment>
-            ))}
+            {navItems.map((item) => {
+                const disabled = (item.href === '/level-test' || item.href === '/learning') && isTeacher && !isAdmin;
+                if (item.adminOnly && !isAdmin) return null;
+
+                return (
+                    <React.Fragment key={item.href}>
+                        {item.separator && <SidebarSeparator />}
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={getIsActive(item.href, pathname)}
+                                tooltip={{ children: item.label, side: "right" }}
+                                disabled={disabled}
+                                aria-disabled={disabled}
+                            >
+                                <Link href={disabled ? '#' : item.href} onClick={(e) => disabled && e.preventDefault()}>
+                                    <item.icon />
+                                    <span>{item.label}</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </React.Fragment>
+                )
+            })}
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter>
