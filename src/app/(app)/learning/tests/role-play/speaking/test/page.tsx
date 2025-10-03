@@ -9,14 +9,13 @@ import { collection, addDoc, Timestamp } from "firebase/firestore";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2, Timer, MessageSquare, User as UserIcon, Mic, Send } from 'lucide-react';
+import { Loader2, Timer, MessageSquare, User as UserIcon, Send } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import { continueConversation } from '@/ai/flows/continue-conversation-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
 import { cn } from '@/lib/utils';
 import type { Scenario } from '@/app/(app)/learning/manage/role-play-speaking/page';
-import { useAudioRecorder } from '@/hooks/use-audio-recorder';
 import { speechToText } from '@/ai/flows/speech-to-text-flow';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -29,17 +28,51 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaitingForAI, setIsWaitingForAI] = useState(true);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
+
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const initialized = useRef(false);
   const totalTime = scenario.timeLimit || 60;
   
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const animationFrameRef = useRef<number | null>(null);
+
+
+  const stopRecording = useCallback(() => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+
+    if (mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop();
+    }
+    
+    setIsRecording(false);
+    setIsSpeaking(false);
+
+    if (audioChunksRef.current.length > 0) {
+      const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+      audioChunksRef.current = [];
+      return audioBlob;
+    }
+    return null;
+  }, []);
+
   const handleTranscriptionAndContinue = useCallback(async () => {
     const audioBlob = stopRecording();
-    if (!audioBlob) {
-        if (!isWaitingForAI && !isSubmitting) startRecording(stream);
-        return;
-    };
+    if (!audioBlob) return;
     
     setIsTranscribing(true);
     try {
@@ -53,29 +86,81 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
         setIsTranscribing(false);
 
         if (text && text.trim()) {
-            // Automatically send the transcribed text
-            const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
-            setConversation(newConversation);
-            setCurrentAnswer("");
-            await getNextAIQuestion(newConversation);
-        } else {
-           if (!isWaitingForAI && !isSubmitting) startRecording(stream);
+           // Automatically send the transcribed text
+           const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text }];
+           setConversation(newConversation);
+           setCurrentAnswer("");
+           await getNextAIQuestion(newConversation);
         }
       };
     } catch (error) {
       console.error("Transcription failed:", error);
       toast({ variant: "destructive", title: "Transcription Error", description: "Could not process audio." });
       setIsTranscribing(false);
-      if (!isWaitingForAI && !isSubmitting) startRecording(stream);
     }
-  }, [conversation, stream, isWaitingForAI, isSubmitting]);
+  }, [conversation, stopRecording]);
 
-  const {
-    startRecording,
-    stopRecording,
-    isRecording,
-    isSpeaking
-  } = useAudioRecorder({ onSilence: handleTranscriptionAndContinue, silenceTimeout: 2000 });
+  const startRecording = useCallback((stream: MediaStream) => {
+    if (isRecording || isSubmitting || isWaitingForAI) return;
+
+    try {
+      if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
+      if (audioContextRef.current.state === 'suspended') {
+        audioContextRef.current.resume();
+      }
+
+      if (!streamSourceRef.current) {
+        streamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
+        analyserRef.current = audioContextRef.current.createAnalyser();
+        streamSourceRef.current.connect(analyserRef.current);
+      }
+      
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      mediaRecorderRef.current.start();
+      setIsRecording(true);
+
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+      
+      mediaRecorderRef.current.onstop = () => {
+        // This is handled by handleTranscriptionAndContinue
+      };
+
+      const processAudio = () => {
+        if (!analyserRef.current) return;
+        const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+        analyserRef.current.getByteTimeDomainData(dataArray);
+        let sum = 0;
+        for (const value of dataArray) sum += Math.pow(value / 128.0 - 1, 2);
+        const rms = Math.sqrt(sum / dataArray.length);
+
+        if (rms > 0.01) { // Speaking
+          setIsSpeaking(true);
+          if (silenceTimerRef.current) {
+            clearTimeout(silenceTimerRef.current);
+            silenceTimerRef.current = null;
+          }
+        } else { // Silence
+          setIsSpeaking(false);
+          if (!silenceTimerRef.current) {
+            silenceTimerRef.current = setTimeout(() => {
+              handleTranscriptionAndContinue();
+            }, 2000);
+          }
+        }
+        animationFrameRef.current = requestAnimationFrame(processAudio);
+      };
+      animationFrameRef.current = requestAnimationFrame(processAudio);
+
+    } catch (e) {
+      console.error("Failed to start recording", e);
+    }
+  }, [isRecording, isSubmitting, isWaitingForAI, handleTranscriptionAndContinue]);
+
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -151,7 +236,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
        toast({ variant: "destructive", title: "Submission Failed", description: "An error occurred. Please try again." });
        setIsSubmitting(false);
     }
-  }, [user, router, toast, isSubmitting, scenario.title, scenario.description, stopRecording, isRecording]);
+  }, [user, router, toast, isSubmitting, scenario.title, scenario.description, isRecording, stopRecording]);
   
   useEffect(() => {
     if (initialized.current) return;
@@ -187,6 +272,16 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
       startRecording(stream);
     }
   }, [isWaitingForAI, conversation, timeLeft, totalTime, isSubmitting, isRecording, startRecording, stream]);
+  
+  useEffect(() => {
+    return () => {
+        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+        if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+        if (streamSourceRef.current) streamSourceRef.current.disconnect();
+        if (audioContextRef.current?.state !== 'closed') audioContextRef.current?.close();
+    }
+  }, []);
 
   const timeProgress = timeLeft !== null ? (timeLeft / totalTime) * 100 : 100;
   
@@ -229,7 +324,7 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
             </div>
             <Progress value={timeProgress} className="h-2" indicatorClassName={timeBgColor} />
              <CardDescription className="mt-2">
-                The microphone is on. Start speaking to the AI.
+                The microphone is on. Start speaking to the AI. Your speech will appear below.
             </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 min-h-[300px] max-h-[400px] overflow-y-auto pr-4">
@@ -270,11 +365,11 @@ const ConversationPlayer = ({ scenario, stream }: { scenario: Scenario, stream: 
              <div className="flex w-full items-center space-x-2">
                 <div
                     className={cn(
-                      "flex-1 flex items-center justify-start gap-2 p-2 border rounded-md bg-muted"
+                      "flex items-center justify-start gap-2 p-2 border rounded-md bg-muted"
                     )}
                 >
                     <div className={cn("w-3 h-3 rounded-full transition-colors", micStatus.color)} />
-                    <span className="text-sm text-muted-foreground">{micStatus.text}</span>
+                    <span className="text-xs text-muted-foreground">{micStatus.text}</span>
                 </div>
                 <Textarea
                     value={currentAnswer}
@@ -302,7 +397,6 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
 
     const handleStart = async () => {
         try {
-            // Check for microphone permission
             await navigator.mediaDevices.getUserMedia({ audio: true });
             onStartTest();
         } catch (err) {
@@ -375,8 +469,7 @@ export default function RolePlaySpeakingTestPage() {
         setView('testing');
     } catch (err) {
         console.error("Microphone permission denied:", err);
-        // This case should be handled in TestIntroduction, but as a fallback:
-        alert("Microphone permission is required to start the test.");
+        alert("Microphone permission is required to start the test. Please check your browser settings.");
     }
   };
 

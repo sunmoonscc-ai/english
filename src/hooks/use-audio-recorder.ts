@@ -3,6 +3,9 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react';
 
+// This hook is currently not used as the logic has been moved directly into the component
+// for better state management and stability. It is kept here for reference or future use.
+
 interface AudioRecorderOptions {
   silenceTimeout?: number;
   onSilence?: () => void;
@@ -21,6 +24,7 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
 
   const stopRecordingInternal = useCallback((invokeSilenceCallback: boolean) => {
     if (animationFrameRef.current) {
@@ -87,9 +91,9 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
         audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
       }
       
-      const source = audioContextRef.current.createMediaStreamSource(stream);
+      streamSourceRef.current = audioContextRef.current.createMediaStreamSource(stream);
       analyserRef.current = audioContextRef.current.createAnalyser();
-      source.connect(analyserRef.current);
+      streamSourceRef.current.connect(analyserRef.current);
 
       mediaRecorderRef.current = new MediaRecorder(stream);
       audioChunksRef.current = [];
@@ -137,6 +141,13 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
       if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+      }
+       if (streamSourceRef.current) {
+        streamSourceRef.current.disconnect();
+        streamSourceRef.current = null;
+      }
+      if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+        audioContextRef.current.close();
       }
     };
   }, []);
