@@ -99,7 +99,7 @@ export default function LearningTestsCategoryPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Role-Play</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Role-Play(Writing)</h1>
         <p className="text-muted-foreground">
           Choose a scenario to practice your English conversation skills.
         </p>

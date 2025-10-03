@@ -68,7 +68,7 @@ const learningCategories: LearningCategory[] = [
     },
     {
         id: "role-play",
-        title: "Role-Play",
+        title: "Role-Play(Writing)",
         description: "Practice real-world conversations with an AI partner.",
         icon: MessageCircle,
         href: "/learning/tests/role-play",
