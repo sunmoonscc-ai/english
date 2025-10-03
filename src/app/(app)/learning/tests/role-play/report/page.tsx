@@ -19,7 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { format } from 'date-fns';
-import type { ConversationFeedbackOutput } from '@/ai/flows/types';
+import type { ConversationFeedbackOutput, ConversationTurn } from '@/ai/flows/types';
 import { User } from '@/components/auth-provider';
 import { cn } from '@/lib/utils';
 
@@ -136,6 +136,7 @@ export default function RolePlayLearningReportPage() {
   }
   
   const assessmentData: ConversationFeedbackOutput | null = submission.assessment;
+  const conversation: ConversationTurn[] | null = submission.conversation;
 
   return (
     <div className="container mx-auto p-4 md:p-8">
@@ -162,8 +163,34 @@ export default function RolePlayLearningReportPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {assessmentData ? (
-                    assessmentData.feedback?.map((fb, index) => (
+                {conversation?.map((turn, index) => {
+                    if (turn.speaker === 'User') {
+                        const feedback = assessmentData?.feedback?.find(fb => fb.userResponse === turn.text);
+                        return (
+                            <div key={index}>
+                                <div className="flex gap-3 mt-4">
+                                    <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
+                                        <UserIcon className="h-5 w-5"/>
+                                    </div>
+                                    <div className="border p-3 rounded-lg rounded-tl-none w-full">
+                                        <p className="font-semibold">You</p>
+                                        <p className="text-muted-foreground">{turn.text}</p>
+                                    </div>
+                                </div>
+                                {feedback && (
+                                     <div className="mt-4 ml-11 p-4 border border-blue-200 bg-blue-50 rounded-lg space-y-3">
+                                        <h3 className="font-bold text-blue-800">AI Feedback</h3>
+                                        <FeedbackItem title="Assessment" content={feedback.assessment} icon={Sparkles} className="text-blue-600" />
+                                        <FeedbackItem title="Strengths" content={feedback.strengths} icon={Check} className="text-green-600" />
+                                        <FeedbackItem title="Weaknesses" content={feedback.weaknesses} icon={AlertTriangle} className="text-orange-600" />
+                                        <FeedbackItem title="Suggestion" content={feedback.suggestions} icon={Wand2} className="text-purple-600" />
+                                    </div>
+                                )}
+                                <Separator className="my-8" />
+                            </div>
+                        )
+                    }
+                    return (
                         <div key={index}>
                              <div className="flex gap-3">
                                 <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
@@ -171,30 +198,13 @@ export default function RolePlayLearningReportPage() {
                                 </div>
                                 <div className="bg-muted p-3 rounded-lg rounded-tl-none w-full">
                                     <p className="font-semibold text-primary">Barista</p>
-                                    <p className="text-muted-foreground">{assessmentData.conversation?.[index * 2]?.text}</p>
+                                    <p className="text-muted-foreground">{turn.text}</p>
                                 </div>
                             </div>
-                            <div className="flex gap-3 mt-4">
-                                <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
-                                    <UserIcon className="h-5 w-5"/>
-                                </div>
-                                <div className="border p-3 rounded-lg rounded-tl-none w-full">
-                                    <p className="font-semibold">You</p>
-                                    <p className="text-muted-foreground">{fb.userResponse}</p>
-                                </div>
-                            </div>
-
-                            <div className="mt-4 ml-11 p-4 border border-blue-200 bg-blue-50 rounded-lg space-y-3">
-                                <h3 className="font-bold text-blue-800">AI Feedback</h3>
-                                <FeedbackItem title="Assessment" content={fb.assessment} icon={Sparkles} className="text-blue-600" />
-                                <FeedbackItem title="Strengths" content={fb.strengths} icon={Check} className="text-green-600" />
-                                <FeedbackItem title="Weaknesses" content={fb.weaknesses} icon={AlertTriangle} className="text-orange-600" />
-                                <FeedbackItem title="Suggestion" content={fb.suggestions} icon={Wand2} className="text-purple-600" />
-                            </div>
-                            {index < (assessmentData.feedback?.length || 0) - 1 && <Separator className="my-8" />}
                         </div>
-                    ))
-                ) : (
+                    );
+                })}
+                {!assessmentData && (
                     <div className="text-center p-8">
                         <BrainCircuit className="mx-auto h-12 w-12 text-muted-foreground" />
                         <p className="mt-4 text-muted-foreground">AI assessment is being generated. Please check back shortly.</p>

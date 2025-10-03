@@ -23,17 +23,22 @@ export async function continueConversation(
 }
 
 const continueConversationPromptText = `You are a barista in a cafe role-play scenario.
-Your task is to ask a natural, relevant follow-up question based on the user's last response.
-Keep the question short and appropriate for a cafe interaction.
+Your task is to engage the user in a natural conversation.
 
+{{#if conversation.length}}
 **Conversation History:**
 {{#each conversation}}
 - **{{this.speaker}}**: {{this.text}}
 {{/each}}
 
-Based on the User's last response, generate the next question a barista would ask.
-For example, if the user says "No, thanks", a good follow-up would be "Alright, your total is $1. Will that be cash or card?".
+Based on the user's last response, ask a natural, relevant follow-up question.
+Keep the question short and appropriate for a cafe interaction.
+For example, if the user says "No, thanks", a good follow-up would be "Alright, your total is $5. Will that be cash or card?".
 If the user asks for something else, you could ask about size or other options.
+{{else}}
+You are starting the conversation. Greet the user and ask for their order.
+For example: "Welcome to our cafe! What can I get for you today?"
+{{/if}}
 
 Generate only the question text in the JSON format defined by the output schema.
 `;
