@@ -18,9 +18,9 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
   const audioChunksRef = useRef<Blob[]>([]);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
-  const streamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const silenceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const stopRecordingInternal = useCallback((invokeSilenceCallback: boolean) => {
     if (animationFrameRef.current) {
@@ -34,11 +34,6 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
 
     if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
-    }
-    
-    if (streamSourceRef.current) {
-        streamSourceRef.current.disconnect();
-        streamSourceRef.current = null;
     }
 
     setIsRecording(false);
@@ -85,14 +80,14 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
 
   const startRecording = useCallback((stream: MediaStream) => {
     if (isRecording) return;
+    streamRef.current = stream;
     
     try {
-        if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
-            audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
-        }
+      if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
+        audioContextRef.current = new (window.AudioContext || (window as any).webkitAudioContext)();
+      }
       
       const source = audioContextRef.current.createMediaStreamSource(stream);
-      streamSourceRef.current = source;
       analyserRef.current = audioContextRef.current.createAnalyser();
       source.connect(analyserRef.current);
 
@@ -123,24 +118,28 @@ export const useAudioRecorder = (options: AudioRecorderOptions = {}) => {
   }, [isRecording, processAudio]);
   
   const stopRecording = useCallback(() => {
-    stopRecordingInternal(true);
-  }, [stopRecordingInternal]);
-
-  const getAudioBlob = (): Blob | null => {
-      if (audioChunksRef.current.length === 0) return null;
+    if (isRecording) {
+      stopRecordingInternal(false);
+    }
+    if (audioChunksRef.current.length > 0) {
       const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
       audioChunksRef.current = [];
       return blob;
-  }
+    }
+    return null;
+  }, [isRecording, stopRecordingInternal]);
+
 
   useEffect(() => {
     return () => {
-        if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
-        if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
-        if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
-        if (streamSourceRef.current) streamSourceRef.current.disconnect();
+      if (animationFrameRef.current) cancelAnimationFrame(animationFrameRef.current);
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      if (mediaRecorderRef.current?.state === "recording") mediaRecorderRef.current.stop();
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach(track => track.stop());
+      }
     };
   }, []);
 
-  return { isRecording, isSpeaking, startRecording, stopRecording, getAudioBlob };
+  return { isRecording, isSpeaking, startRecording, stopRecording };
 };
