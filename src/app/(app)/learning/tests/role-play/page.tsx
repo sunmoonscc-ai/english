@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Timer, MessageSquare, ArrowUp, Send } from 'lucide-react';
+import { Loader2, Timer, MessageSquare, Send } from 'lucide-react';
 import { generateConversationFeedback } from '@/ai/flows/conversation-feedback-flow';
 import type { ConversationTurn } from '@/ai/flows/types';
 import { Progress } from "@/components/ui/progress";
@@ -235,5 +235,3 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
-
-    
