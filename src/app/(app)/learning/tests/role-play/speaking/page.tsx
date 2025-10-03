@@ -1,148 +1,199 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { 
-    Coffee, 
-    Loader2, 
-    Plane, 
-    Hospital, 
-    Hotel,
-    ShoppingCart,
-    Utensils,
-    Library,
-    Briefcase,
-    Trees,
-    Banknote,
-    MessageCircle,
-    Fish
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { useAuth } from "@/hooks/use-auth";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { db } from "@/lib/firebase";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
-import type { Scenario } from '@/app/(app)/learning/manage/role-play-speaking/page';
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { speechToText } from "@/ai/flows/speech-to-text-flow";
+import { Mic, Play, Loader2, Send } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-const ICONS: Record<string, LucideIcon> = {
-    'Cafe': Coffee,
-    'Coffee': Coffee,
-    'Airport': Plane,
-    'Plane': Plane,
-    'Hospital': Hospital,
-    'Hotel': Hotel,
-    'Restaurant': Utensils,
-    'Utensils': Utensils,
-    'Shopping': ShoppingCart,
-    'ShoppingCart': ShoppingCart,
-    'Library': Library,
-    'Office': Briefcase,
-    'Briefcase': Briefcase,
-    'Park': Trees,
-    'Trees': Trees,
-    'Bank': Banknote,
-    'Banknote': Banknote,
-    'Diving': Fish,
-    'Default': MessageCircle,
-}
+const RECORDING_DURATION = 5;
 
-export default function RolePlaySpeakingScenariosPage() {
-  const { user } = useAuth();
+export default function STT_Test_Page() {
+  const { user, loading } = useAuth();
   const router = useRouter();
-  const [scenarios, setScenarios] = useState<Scenario[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const initialized = useRef(false);
+  const { toast } = useToast();
 
-  useEffect(() => {
-    const fetchScenarios = async () => {
-      if (initialized.current) return;
-      initialized.current = true;
-      setIsLoading(true);
-      try {
-        const q = query(collection(db, "rolePlaySpeakingScenarios"), orderBy("title"));
-        const querySnapshot = await getDocs(q);
-        const fetchedScenarios = querySnapshot.docs.map(doc => {
-          const data = doc.data();
-          return {
-            id: doc.id,
-            title: data.title,
-            description: data.description || `Practice a conversation in a ${data.title} setting.`,
-            icon: data.icon,
-            timeLimit: data.timeLimit,
-          } as Scenario;
-        });
-        setScenarios(fetchedScenarios);
-      } catch (error) {
-        console.error("Error fetching role-play scenarios:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
-    fetchScenarios();
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const [countdown, setCountdown] = useState(RECORDING_DURATION);
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
+  const [transcribedText, setTranscribedText] = useState("");
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const countdownIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
+  const cleanupRecording = useCallback(() => {
+    if (countdownIntervalRef.current) {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.stream) {
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+    }
+    setIsRecording(false);
+    setCountdown(RECORDING_DURATION);
   }, []);
 
-  const handleCardClick = (scenario: Scenario) => {
-    if (!user) return;
-    router.push(`/learning/tests/role-play/speaking/test?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
+  const handleStartRecording = async () => {
+    if (isRecording) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setIsRecording(true);
+      setRecordedBlob(null);
+      setTranscribedText("");
+      audioChunksRef.current = [];
+
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      mediaRecorderRef.current.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorderRef.current.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        setRecordedBlob(blob);
+        cleanupRecording();
+      };
+
+      mediaRecorderRef.current.start();
+      setCountdown(RECORDING_DURATION - 1);
+      
+      countdownIntervalRef.current = setInterval(() => {
+        setCountdown(prev => {
+          if (prev <= 1) {
+            if (mediaRecorderRef.current?.state === 'recording') {
+              mediaRecorderRef.current.stop();
+            }
+            clearInterval(countdownIntervalRef.current!);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+    } catch (err) {
+      console.error("Microphone permission denied:", err);
+      toast({
+        variant: "destructive",
+        title: "Microphone Required",
+        description: "Please allow microphone access in your browser settings to start recording.",
+      });
+      cleanupRecording();
+    }
   };
 
-  if (isLoading) {
-      return (
-          <div className="container mx-auto p-4 md:p-8 flex justify-center">
-              <Loader2 className="h-8 w-8 animate-spin" />
-          </div>
-      )
+  const handlePlayRecording = () => {
+    if (recordedBlob) {
+      const audioUrl = URL.createObjectURL(recordedBlob);
+      const audio = new Audio(audioUrl);
+      audio.play();
+    }
+  };
+
+  const handleConvertToText = async () => {
+    if (!recordedBlob) {
+      toast({ variant: "destructive", title: "No Recording", description: "Please record your voice first." });
+      return;
+    }
+    setIsTranscribing(true);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(recordedBlob);
+      reader.onloadend = async () => {
+        const base64Audio = reader.result as string;
+        const { text } = await speechToText({ audioDataUri: base64Audio });
+        setTranscribedText(text);
+        setIsTranscribing(false);
+      };
+    } catch (error) {
+      console.error("Transcription failed:", error);
+      toast({ variant: "destructive", title: "Transcription Error", description: "Could not process audio." });
+      setIsTranscribing(false);
+    }
+  };
+  
+  useEffect(() => {
+      return () => cleanupRecording();
+  }, [cleanupRecording]);
+
+  if (loading || !user) {
+    return <div className="container mx-auto p-4 md:p-8 flex items-center justify-center"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
   }
 
   return (
     <div className="container mx-auto p-4 md:p-8">
-      <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Role-Play Scenarios (Speaking)</h1>
-        <p className="text-muted-foreground">
-          Choose a scenario to practice your English conversation skills.
-        </p>
-      </div>
-       {scenarios.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-            {scenarios.map((scenario) => {
-              const Icon = ICONS[scenario.icon || ''] || ICONS[scenario.title] || ICONS.Default;
-
-              return (
-                <Card
-                  key={scenario.id}
-                  className={cn(
-                    "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
-                    "hover:shadow-xl cursor-pointer"
-                  )}
-                  onClick={() => handleCardClick(scenario)}
+      <div className="w-full max-w-2xl mx-auto space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Speech-to-Text Test</CardTitle>
+            <CardDescription>
+              Record your voice for 5 seconds, play it back, and convert it to text.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-center gap-4">
+              <div className="flex flex-col items-center gap-2">
+                <Button 
+                    onClick={handleStartRecording} 
+                    disabled={isRecording} 
+                    size="lg"
+                    className="relative w-24 h-24 rounded-full"
                 >
-                  <CardHeader className="relative h-28 w-full p-0 bg-secondary flex items-center justify-center">
-                    <Icon className={"h-8 w-8 text-primary"} />
-                  </CardHeader>
-                  <CardContent className="pt-4 flex-grow">
-                    <CardTitle className="text-lg">
-                      {scenario.title}
-                    </CardTitle>
-                    <CardDescription className="mt-1 text-xs text-muted-foreground">
-                      {scenario.description}
-                    </CardDescription>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        ) : (
-             <div className="mt-6">
-                <Card>
-                    <CardContent className="pt-6 text-center">
-                        <p className="text-muted-foreground">No role-play scenarios found. An administrator can add some in the 'Manage Learning' section.</p>
-                    </CardContent>
-                </Card>
+                  <Mic className="h-10 w-10" />
+                  <span className="sr-only">Record</span>
+                </Button>
+                <div className="h-6 text-lg font-bold">
+                    {isRecording && <span>{countdown}</span>}
+                </div>
+              </div>
+
+              {recordedBlob && (
+                <Button onClick={handlePlayRecording} variant="outline" size="icon" className="w-16 h-16 rounded-full">
+                  <Play className="h-8 w-8" />
+                  <span className="sr-only">Play</span>
+                </Button>
+              )}
             </div>
-        )}
+
+            <div className="space-y-2">
+                <Button 
+                    onClick={handleConvertToText} 
+                    disabled={!recordedBlob || isTranscribing} 
+                    className="w-full"
+                >
+                  {isTranscribing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Converting...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="mr-2 h-4 w-4" />
+                      Convert to Text
+                    </>
+                  )}
+                </Button>
+                <Textarea 
+                    value={transcribedText}
+                    readOnly
+                    placeholder="Converted text will appear here..."
+                    className="min-h-[100px] bg-muted/50"
+                />
+            </div>
+          </CardContent>
+           <CardFooter>
+                <Button variant="ghost" onClick={() => router.push('/learning')}>Back to Learning</Button>
+            </CardFooter>
+        </Card>
+      </div>
     </div>
   );
 }
