@@ -13,6 +13,8 @@ import type { ConversationTurn } from "@/ai/flows/types";
 import { Mic, StopCircle, Loader2, MessageSquare, Timer, User as UserIcon, Waves } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const RECORDING_DURATION = 10;
+
 const TestView = () => {
     const { toast } = useToast();
     const router = useRouter();
@@ -20,6 +22,7 @@ const TestView = () => {
 
     const [testState, setTestState] = useState<'idle' | 'recording' | 'processing'>('idle');
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
+    const [countdown, setCountdown] = useState(RECORDING_DURATION);
     
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
     const audioChunksRef = useRef<Blob[]>([]);
@@ -34,6 +37,16 @@ const TestView = () => {
      useEffect(() => {
         scrollToBottom();
     }, [conversation, testState]);
+    
+    useEffect(() => {
+        if (testState === 'recording' && countdown > 0) {
+            const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+            return () => clearTimeout(timer);
+        } else if (testState === 'recording' && countdown === 0) {
+            handleStopRecording();
+        }
+    }, [testState, countdown]);
+
 
     const cleanup = useCallback(() => {
         if (streamRef.current) {
@@ -42,7 +55,6 @@ const TestView = () => {
         }
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
-            mediaRecorderRef.current = null;
         }
     }, []);
 
@@ -64,6 +76,7 @@ const TestView = () => {
             if (recordedBlob.size === 0) {
                 toast({ variant: "destructive", title: "No audio recorded", description: "Please speak into the microphone."});
                 setTestState('idle');
+                setCountdown(RECORDING_DURATION);
                 return;
             }
 
@@ -77,6 +90,7 @@ const TestView = () => {
                     if (!text || text.trim().length === 0) {
                         toast({ variant: "destructive", title: "Could not understand", description: "No speech was detected in the audio. Please try again." });
                         setTestState('idle');
+                        setCountdown(RECORDING_DURATION);
                         return;
                     }
 
@@ -91,11 +105,13 @@ const TestView = () => {
                     });
                     setConversation(prev => [...prev, { speaker: 'AI', text: aiResponse.nextQuestion }]);
                     setTestState('idle');
+                    setCountdown(RECORDING_DURATION);
                 };
             } catch (error) {
                 console.error("Transcription or AI response failed:", error);
                 toast({ variant: "destructive", title: "Error", description: "Could not process your audio. Please try again." });
                 setTestState('idle');
+                setCountdown(RECORDING_DURATION);
             }
         };
 
@@ -109,6 +125,7 @@ const TestView = () => {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             streamRef.current = stream;
             setTestState('recording');
+            setCountdown(RECORDING_DURATION);
             audioChunksRef.current = [];
 
             mediaRecorderRef.current = new MediaRecorder(stream);
@@ -137,7 +154,7 @@ const TestView = () => {
             <CardHeader>
                 <CardTitle>Role-Play: At the Cafe</CardTitle>
                 <CardDescription>
-                    Press the microphone to start speaking. Press the stop button to finish.
+                    Press the microphone to start speaking. The recording will stop after 10 seconds.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -179,8 +196,8 @@ const TestView = () => {
                 <div className="space-y-4 text-center">
                     <div className="flex items-center justify-center gap-4">
                        <Button 
-                            onClick={testState === 'recording' ? handleStopRecording : startRecording} 
-                            disabled={testState === 'processing'}
+                            onClick={startRecording} 
+                            disabled={testState !== 'idle'}
                             size="lg"
                             className="relative w-24 h-24 rounded-full"
                         >
@@ -195,7 +212,7 @@ const TestView = () => {
                         {testState === 'recording' && 
                             <div className="flex items-center justify-center gap-2">
                                 <Waves className="h-4 w-4 text-red-500 animate-pulse" />
-                                <span>Recording...</span>
+                                <span>Recording... {countdown}s</span>
                              </div>
                         }
                         {testState === 'processing' && 
@@ -224,7 +241,7 @@ const IntroView = ({ onStartTest }: { onStartTest: () => void }) => {
             </CardHeader>
             <CardContent className="space-y-4">
                 <p className="text-lg">
-                    An AI barista will greet you. Press the microphone button to record your response.
+                    An AI barista will greet you. Press the microphone button to record your response for 10 seconds.
                 </p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
