@@ -181,6 +181,7 @@ export default function ManageRolePlayScenariosPage() {
       const fetchedScenarios = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
       
       if (fetchedScenarios.length === 0) {
+        // Add default data and then re-fetch to ensure single source of truth
         await addDoc(collection(db, scenariosCollection), {
           title: 'Cafe',
           description: 'Practice ordering a coffee and making small talk.'
@@ -207,7 +208,8 @@ export default function ManageRolePlayScenariosPage() {
     if (isAdmin) {
       fetchScenarios();
     }
-  }, [user, loading, router, isAdmin, fetchScenarios]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loading, isAdmin]);
 
   const handleSaveScenario = async (data: ScenarioFormValues, scenarioId?: string) => {
     try {

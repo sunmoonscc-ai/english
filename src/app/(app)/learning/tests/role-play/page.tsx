@@ -52,7 +52,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
   const [conversation, setConversation] = useState<ConversationTurn[]>([]);
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isWaitingForAI, setIsWaitingForAI] = useState(true); // Start with AI thinking
+  const [isWaitingForAI, setIsWaitingForAI] = useState(true);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const conversationEndRef = useRef<HTMLDivElement>(null);
@@ -109,7 +109,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
-                // Use a callback with setConversation to ensure we have the latest state
+                // Use a callback with setConversation to ensure we have the latest state for submission
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
                     return currentConversation;
@@ -146,21 +146,13 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
   useEffect(() => {
     startTimer();
-    // Only fetch the first question if the conversation is empty and we are not already waiting
-    if (conversation.length === 0 && !isWaitingForAI) {
+    // Only fetch the first question if the conversation is empty
+    if (conversation.length === 0) {
         getNextAIQuestion([]);
     }
     // The empty dependency array is correct here. We only want this effect to run once on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    if (conversation.length === 0) {
-      getNextAIQuestion([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
 
   const handleSendAnswer = async () => {
     if (!currentAnswer.trim() || isSubmitting || isWaitingForAI) return;
@@ -179,7 +171,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     if (timeLeft <= TIME_LIMIT_SECONDS * 0.3) return "text-orange-500";
     return "text-green-500";
   };
-
 
   return (
     <Card>
@@ -218,7 +209,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                      )}
                 </div>
             ))}
-             {isWaitingForAI && conversation.length > 0 && (
+             {isWaitingForAI && (
                  <div className="flex gap-3">
                     <div className="bg-primary text-primary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
                         <MessageSquare className="h-5 w-5"/>
