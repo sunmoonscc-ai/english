@@ -70,7 +70,7 @@ export default function RolePlayScenariosPage() {
             title: data.title,
             description: data.description || `Practice a conversation in a ${data.title} setting.`,
             icon: data.icon,
-            timeLimit: data.timeLimit,
+            timeLimit: data.timeLimit || 30, // Default to 30
           } as Scenario;
         });
         setScenarios(fetchedScenarios);
@@ -84,9 +84,10 @@ export default function RolePlayScenariosPage() {
     fetchScenarios();
   }, []);
 
-  const handleCardClick = (scenario: Scenario) => {
+  const handleCardClick = (scenario: Scenario, type: 'writing' | 'speaking') => {
     if (!user) return;
-    router.push(`/learning/tests/role-play/writing?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
+    const path = type === 'writing' ? '/learning/tests/role-play/writing' : '/learning/tests/role-play/speaking';
+    router.push(`${path}?scenario=${encodeURIComponent(JSON.stringify(scenario))}`);
   };
 
   if (isLoading) {
@@ -100,7 +101,7 @@ export default function RolePlayScenariosPage() {
   return (
     <div className="container mx-auto p-4 md:p-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold tracking-tight">Role-Play Scenarios (Writing)</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Role-Play Scenarios</h1>
         <p className="text-muted-foreground">
           Choose a scenario to practice your English conversation skills.
         </p>
@@ -115,20 +116,23 @@ export default function RolePlayScenariosPage() {
                   key={scenario.id}
                   className={cn(
                     "h-full overflow-hidden transition-shadow duration-300 flex flex-col relative",
-                    "hover:shadow-xl cursor-pointer"
+                    "hover:shadow-xl"
                   )}
-                  onClick={() => handleCardClick(scenario)}
                 >
                   <CardHeader className="relative h-28 w-full p-0 bg-secondary flex items-center justify-center">
                     <Icon className={"h-8 w-8 text-primary"} />
                   </CardHeader>
-                  <CardContent className="pt-4 flex-grow">
+                  <CardContent className="pt-4 flex-grow flex flex-col">
                     <CardTitle className="text-lg">
                       {scenario.title}
                     </CardTitle>
-                    <CardDescription className="mt-1 text-xs text-muted-foreground">
+                    <CardDescription className="mt-1 text-xs text-muted-foreground flex-grow">
                       {scenario.description}
                     </CardDescription>
+                    <div className="flex gap-2 mt-4">
+                         <Button className="w-full" onClick={() => handleCardClick(scenario, 'writing')}>Writing</Button>
+                         <Button className="w-full" onClick={() => handleCardClick(scenario, 'speaking')}>Speaking</Button>
+                    </div>
                   </CardContent>
                 </Card>
               );

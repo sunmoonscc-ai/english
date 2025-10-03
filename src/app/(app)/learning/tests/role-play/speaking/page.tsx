@@ -13,7 +13,7 @@ import { speechToText } from "@/ai/flows/speech-to-text-flow";
 import { continueConversation } from "@/ai/flows/continue-conversation-flow";
 import { generateConversationFeedback } from "@/ai/flows/conversation-feedback-flow";
 import type { ConversationTurn } from "@/ai/flows/types";
-import { Mic, StopCircle, Loader2, MessageSquare, Timer, User as UserIcon, Waves, Bot } from "lucide-react";
+import { Mic, StopCircle, Loader2, Timer, User as UserIcon, Waves, Bot } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import type { Scenario } from '@/app/(app)/learning/manage/role-play/page';
@@ -25,7 +25,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
     const [conversation, setConversation] = useState<ConversationTurn[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isWaitingForAI, setIsWaitingForAI] = useState(true);
-    const [timeLeft, setTimeLeft] = useState(20);
+    const [timeLeft, setTimeLeft] = useState(30);
 
     const [isRecording, setIsRecording] = useState(false);
     const [isSpeaking, setIsSpeaking] = useState(false);
@@ -41,7 +41,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
 
     const conversationEndRef = useRef<HTMLDivElement>(null);
     const initialized = useRef(false);
-    const totalTime = 20;
+    const totalTime = 30;
 
     const scrollToBottom = () => {
         conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -99,11 +99,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
-          await handleSubmit();
+          if (timeLeft <= 0) await handleSubmit();
       } finally {
           setIsWaitingForAI(false);
       }
-    }, [handleSubmit, toast, scenario.title, scenario.description, user]);
+    }, [handleSubmit, toast, scenario.title, scenario.description, user, timeLeft]);
 
     const handleStopAndTranscribe = useCallback(async () => {
         cleanupAudio();
@@ -127,12 +127,20 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                 const newConversation: ConversationTurn[] = [...conversation, userTurn];
                 setConversation(newConversation);
                 
-                if (timeLeft > 0) getNextAIQuestion(newConversation);
+                if (timeLeft > 0) {
+                    await getNextAIQuestion(newConversation);
+                } else {
+                    setIsWaitingForAI(false);
+                }
             };
         } catch (error) {
             console.error("Transcription or AI response failed:", error);
             toast({ variant: "destructive", title: "Error", description: "Could not process your audio." });
-            if (timeLeft > 0) getNextAIQuestion(conversation);
+            if (timeLeft > 0) {
+                getNextAIQuestion(conversation);
+            } else {
+                setIsWaitingForAI(false);
+            }
         }
     }, [cleanupAudio, conversation, getNextAIQuestion, timeLeft, toast]);
 
@@ -199,7 +207,14 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
             handleSubmit();
             return;
         }
-        const timer = setTimeout(() => setTimeLeft(prev => prev - 1), 1000);
+        const timer = setTimeout(() => {
+            setTimeLeft(prev => {
+                if (prev <= 1) {
+                    return 0;
+                }
+                return prev - 1;
+            });
+        }, 1000);
         return () => clearTimeout(timer);
     }, [timeLeft, isSubmitting, handleSubmit]);
 
@@ -213,7 +228,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         return { text: "text-green-500", bg: "bg-green-500" };
     };
     const { text: timeTextColor, bg: timeBgColor } = getDynamicTimeClass();
-    const isBlinking = timeProgress < 10 || timeLeft < 10;
+    const isBlinking = timeLeft <= 10 && timeLeft > 0;
 
     return (
         <Card>
@@ -252,7 +267,7 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
                     <div className="flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Generating Report...</div>
                 ) : (
                     <>
-                        <Button onClick={isRecording ? handleStopAndTranscribe : startRecording} disabled={isWaitingForAI}>
+                        <Button onClick={isRecording ? handleStopAndTranscribe : startRecording} disabled={isWaitingForAI || timeLeft <= 0}>
                             {isRecording ? <StopCircle className="mr-2 h-5 w-5"/> : <Mic className="mr-2 h-5 w-5" />}
                             {isRecording ? 'Stop' : 'Speak'}
                         </Button>
@@ -276,12 +291,12 @@ const TestIntroduction = ({ onStartTest, scenario }: { onStartTest: () => void, 
                 <CardDescription>{scenario.description || 'You are about to start a conversation role-play.'}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-                <p className="text-lg">You will have a short conversation with an AI. The total time for the interaction is <span className="font-bold">{20}</span> seconds.</p>
+                <p className="text-lg">You will have a short conversation with an AI. The total time for the interaction is <span className="font-bold">{30}</span> seconds.</p>
                 <p className="text-muted-foreground">Please press the button below when you are ready.</p>
             </CardContent>
             <CardFooter className="flex-col gap-4">
                 <Button onClick={onStartTest} size="lg">Start Test</Button>
-                <Button variant="ghost" size="sm" onClick={() => router.push('/learning')}>Back to Learning Menu</Button>
+                <Button variant="ghost" size="sm" onClick={() => router.push('/learning/tests/role-play')}>Back to Scenarios</Button>
             </CardFooter>
         </Card>
     );
@@ -293,6 +308,7 @@ export default function RolePlaySpeakingPage() {
   const searchParams = useSearchParams();
   const [view, setView] = useState<'intro' | 'testing'>('intro');
   const [scenario, setScenario] = useState<Scenario | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     const scenarioData = searchParams.get('scenario');
@@ -304,20 +320,31 @@ export default function RolePlaySpeakingPage() {
             console.error("Failed to parse scenario data", e);
         }
     }
-    setScenario(parsedScenario || { id: 'cafe', title: 'Cafe', description: 'Practice ordering a coffee.', timeLimit: 20 });
+    
+    setScenario(parsedScenario || { 
+        id: 'cafe', 
+        title: 'Cafe', 
+        description: 'Practice ordering a coffee.', 
+        timeLimit: 30 
+    });
   }, [searchParams]);
 
   const handleStart = async () => {
     try {
+        // Request permission early.
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Immediately stop the tracks to release the microphone until it's needed again.
         stream.getTracks().forEach(track => track.stop());
         setView('testing');
     } catch (err) {
-        toast({ variant: "destructive", title: "Microphone permission needed" });
+        console.error(err);
+        toast({ 
+            variant: "destructive", 
+            title: "Microphone permission needed",
+            description: "Please allow microphone access in your browser settings to start the test."
+        });
     }
   }
-
-  const { toast } = useToast();
 
   if (loading || !user) {
     return <div className="container mx-auto p-4 md:p-8"><Loader2 className="mx-auto h-12 w-12 animate-spin" /></div>;
