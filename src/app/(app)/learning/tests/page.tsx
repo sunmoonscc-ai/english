@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Coffee, Loader2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -24,9 +24,11 @@ export default function LearningTestsCategoryPage() {
   const router = useRouter();
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const initialized = useRef(false);
 
   useEffect(() => {
     const fetchScenarios = async () => {
+      setIsLoading(true);
       try {
         const q = query(collection(db, "rolePlayScenarios"), orderBy("title"));
         const querySnapshot = await getDocs(q);
@@ -45,7 +47,11 @@ export default function LearningTestsCategoryPage() {
         setIsLoading(false);
       }
     };
-    fetchScenarios();
+    
+    if (!initialized.current) {
+        initialized.current = true;
+        fetchScenarios();
+    }
   }, []);
 
   const handleCardClick = (scenario: Scenario) => {

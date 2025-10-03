@@ -120,7 +120,6 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         setTimeLeft(prevTime => {
             if (prevTime <= 1) {
                 if(timerRef.current) clearInterval(timerRef.current);
-                // Use a functional update for setConversation to get the latest state
                 setConversation(currentConversation => {
                     handleSubmit(currentConversation);
                     return currentConversation;
@@ -159,6 +158,11 @@ const ConversationPlayer = ({ scenario }: { scenario: Scenario }) => {
         initialized.current = true;
         startTimer();
         getNextAIQuestion([]);
+    }
+    return () => {
+        if (timerRef.current) {
+            clearInterval(timerRef.current);
+        }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -298,5 +302,3 @@ export default function RolePlayLearningPage() {
     </div>
   );
 }
-
-    

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/firebase';
@@ -169,6 +169,7 @@ export default function ManageRolePlayScenariosPage() {
   const [editingScenario, setEditingScenario] = useState<Scenario | null | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+  const initialized = useRef(false);
 
   const isAdmin = user?.email?.toLowerCase() === 'admin@gmail.com';
   const scenariosCollection = "rolePlayScenarios";
@@ -181,17 +182,17 @@ export default function ManageRolePlayScenariosPage() {
       const fetchedScenarios = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario));
       
       if (fetchedScenarios.length === 0) {
-        // Add default data and then re-fetch to ensure single source of truth
+        // Add default data
         await addDoc(collection(db, scenariosCollection), {
           title: 'Cafe',
           description: 'Practice ordering a coffee and making small talk.'
         });
+        // Re-fetch after adding default data
         const newSnapshot = await getDocs(q);
         setScenarios(newSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Scenario)));
       } else {
         setScenarios(fetchedScenarios);
       }
-
     } catch (error) {
       console.error("Error fetching scenarios:", error);
       toast({ variant: "destructive", title: "Error", description: "Could not load scenarios." });
@@ -205,11 +206,11 @@ export default function ManageRolePlayScenariosPage() {
       router.replace('/dashboard');
       return;
     }
-    if (isAdmin) {
+    if (isAdmin && !initialized.current) {
+      initialized.current = true;
       fetchScenarios();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, loading, isAdmin]);
+  }, [user, loading, isAdmin, router, fetchScenarios]);
 
   const handleSaveScenario = async (data: ScenarioFormValues, scenarioId?: string) => {
     try {
