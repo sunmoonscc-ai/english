@@ -55,6 +55,7 @@ const ConversationPlayer = () => {
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT_SECONDS);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const conversationEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const scrollToBottom = () => {
     conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -126,18 +127,22 @@ const ConversationPlayer = () => {
       } catch (error) {
           console.error("AI question generation failed:", error);
           toast({ variant: "destructive", title: "AI Error", description: "Could not generate the next question." });
+          // If AI fails, end the test with the current conversation.
           setConversation(currentConversation => {
               handleSubmit(currentConversation);
               return currentConversation;
           });
       } finally {
           setIsWaitingForAI(false);
+          textareaRef.current?.focus();
       }
   }, [handleSubmit, toast]);
 
   useEffect(() => {
     startTimer();
-    getNextAIQuestion([]);
+    if (conversation.length === 0) {
+      getNextAIQuestion([]);
+    }
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
     };
@@ -151,6 +156,7 @@ const ConversationPlayer = () => {
     const newConversation: ConversationTurn[] = [...conversation, { speaker: 'User', text: currentAnswer }];
     setConversation(newConversation);
     setCurrentAnswer("");
+    textareaRef.current?.focus();
 
     await getNextAIQuestion(newConversation);
   };
@@ -191,7 +197,7 @@ const ConversationPlayer = () => {
                         turn.speaker === 'AI' ? 'bg-muted rounded-tl-none' : 'bg-background border rounded-br-none'
                     )}>
                         <p className="font-semibold text-primary">{turn.speaker === 'AI' ? 'Barista' : user?.displayName || 'You'}</p>
-                        <p className="text-muted-foreground">{turn.text}</p>
+                        <p className="text-muted-foreground whitespace-pre-wrap">{turn.text}</p>
                     </div>
                      {turn.speaker === 'User' && (
                         <div className="bg-secondary text-secondary-foreground rounded-full h-8 w-8 flex items-center justify-center shrink-0">
@@ -214,7 +220,8 @@ const ConversationPlayer = () => {
         </CardContent>
         <CardFooter className="flex-col items-stretch gap-2 pt-4">
             <div className="flex w-full items-center space-x-2">
-                <Textarea 
+                <Textarea
+                    ref={textareaRef} 
                     value={currentAnswer}
                     onChange={(e) => setCurrentAnswer(e.target.value)}
                     placeholder="Type your response here..."
