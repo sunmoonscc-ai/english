@@ -47,7 +47,7 @@ const TestIntroduction = ({ onStartTest, timeLimit, router }: { onStartTest: () 
 
 const ConversationPlayer = ({ timeLimit, onConversationEnd }: {
   timeLimit: number;
-  onConversationEnd: (history: ConversationMessage[], scenario: string) => Promise<string | null>;
+  onConversationEnd: (history: ConversationMessage[]) => Promise<void>;
 }) => {
   const [history, setHistory] = useState<ConversationMessage[]>([]);
   const [userInput, setUserInput] = useState('');
@@ -68,7 +68,7 @@ const ConversationPlayer = ({ timeLimit, onConversationEnd }: {
 
     // Ensure history is up-to-date before sending
     setHistory(currentHistory => {
-        conversationEndRef.current(currentHistory, SCENARIO_PROMPT);
+        conversationEndRef.current(currentHistory);
         return currentHistory;
     });
 
@@ -149,17 +149,25 @@ const ConversationPlayer = ({ timeLimit, onConversationEnd }: {
 
   const timeProgress = (timeLeft / timeLimit) * 100;
   
+  const getTimeStyles = () => {
+    if (timeLeft <= timeLimit * 0.1) return { textColor: "text-red-500", indicatorColor: "bg-red-500" };
+    if (timeLeft <= timeLimit * 0.3) return { textColor: "text-orange-500", indicatorColor: "bg-orange-500" };
+    return { textColor: "text-green-500", indicatorColor: "bg-green-500" };
+  };
+
+  const { textColor, indicatorColor } = getTimeStyles();
+
   return (
     <Card className="flex flex-col h-[70vh]">
       <CardHeader>
         <div className="flex justify-between items-center mb-2">
             <CardTitle>Cafe Role-Play</CardTitle>
-            <div className={cn("flex items-center gap-2 font-bold text-lg", timeLeft <= 10 ? 'text-red-500' : 'text-orange-500')}>
+            <div className={cn("flex items-center gap-2 font-bold text-lg", textColor)}>
                 <Timer className={cn("h-5 w-5", { "animate-ping": timeLeft <= 10 })}/>
                 <span>{Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}</span>
             </div>
         </div>
-        <Progress value={timeProgress} indicatorClassName={cn(timeLeft <= 10 ? 'bg-red-500' : 'bg-orange-500')} />
+        <Progress value={timeProgress} indicatorClassName={indicatorColor} />
       </CardHeader>
       <CardContent className="flex-grow overflow-y-auto p-4 space-y-4">
         {history.map((msg, index) => (
@@ -203,8 +211,8 @@ export default function ReadingLearningTestPage() {
   const router = useRouter();
   const [view, setView] = useState<'intro' | 'playing' | 'results'>('intro');
 
-  const onConversationEnd = useCallback(async (history: ConversationMessage[], scenario: string): Promise<string | null> => {
-      if (!user) return null;
+  const onConversationEnd = useCallback(async (history: ConversationMessage[]): Promise<void> => {
+      if (!user) return;
       try {
           // Format history for the report generator
           const formattedHistory = history.map(h => ({
@@ -213,13 +221,13 @@ export default function ReadingLearningTestPage() {
           }));
 
           const report = await generateConversationReport({
-              scenario: scenario,
+              scenario: SCENARIO_PROMPT,
               history: formattedHistory,
           });
 
           const reportData = {
               scenarioId: SCENARIO_ID,
-              scenario: scenario,
+              scenario: SCENARIO_PROMPT,
               history: history,
               report: report,
               createdAt: Timestamp.now(),
@@ -229,13 +237,11 @@ export default function ReadingLearningTestPage() {
           const newReportRef = await addDoc(collection(db, "users", user.uid, "rolePlayHistory"), reportData);
           
           router.push(`/learning/report/${newReportRef.id}`);
-          return newReportRef.id;
 
       } catch(error) {
           console.error("Failed to generate or save report", error);
           // Redirect to a generic error page or show a toast
           router.push('/learning/tests');
-          return null;
       }
   }, [user, router]);
   
