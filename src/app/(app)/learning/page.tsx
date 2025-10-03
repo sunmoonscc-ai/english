@@ -71,7 +71,7 @@ const learningCategories: LearningCategory[] = [
         title: "Role-Play",
         description: "Practice real-world conversations with an AI partner.",
         icon: MessageCircle,
-        href: "#",
+        href: "/learning/tests/role-play",
         disabled: false,
     },
 ];

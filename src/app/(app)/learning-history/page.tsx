@@ -111,6 +111,49 @@ const TeacherView = () => {
         );
     };
     
+    const renderHistoryItem = (studentId: string, item: any) => {
+        let title = item.title;
+        let result = item.assessment?.cefrLevel || '(Processing)';
+        let reportLink = '#';
+
+        switch (item.type) {
+            case 'levelTest':
+                title = 'Level Test - Reading';
+                result = item.level;
+                reportLink = `/level-test/reading?studentId=${studentId}&from=history`;
+                break;
+            case 'writingTest':
+                title = 'Level Test - Writing';
+                reportLink = `/level-test/writing/report?studentId=${studentId}&from=history`;
+                break;
+            case 'writing':
+                title = 'Writing Activity';
+                reportLink = `/learning/tests/writing/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                break;
+            case 'role-play':
+                title = 'Role-Play Activity';
+                reportLink = `/learning/tests/role-play/report?studentId=${studentId}&historyId=${item.id}&from=history`;
+                break;
+            default:
+                return null;
+        }
+
+        return (
+            <li key={`${item.type}-${studentId}-${item.id}`} className="p-4 rounded-lg border bg-background">
+                <div className="flex justify-between items-center">
+                    <div>
+                        <p className="font-semibold">{title}</p>
+                        <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                        <p className="mt-1">Result: <span className="font-bold text-primary">{result}</span></p>
+                    </div>
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={reportLink}>View Report</Link>
+                    </Button>
+                </div>
+            </li>
+        );
+    };
+
     return (
         <Card>
           <CardHeader>
@@ -134,57 +177,7 @@ const TeacherView = () => {
                                 {studentHistories[student.id] ? (
                                     studentHistories[student.id].length > 0 ? (
                                     <ul className="space-y-4 p-4 bg-muted/50 rounded-lg">
-                                        {studentHistories[student.id].map((item) => {
-                                            if (item.type === 'levelTest') {
-                                                return (
-                                                    <li key={`level-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
-                                                        <div className="flex justify-between items-center">
-                                                            <div>
-                                                                <p className="font-semibold">{item.title}</p>
-                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
-                                                            </div>
-                                                             <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/level-test/reading?studentId=${student.id}&from=history`}>View Report</Link>
-                                                            </Button>
-                                                        </div>
-                                                    </li>
-                                                )
-                                            }
-                                            if (item.type === 'writingTest') {
-                                                return (
-                                                    <li key={`writing-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
-                                                        <div className="flex justify-between items-center">
-                                                            <div>
-                                                                <p className="font-semibold">{item.title}</p>
-                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
-                                                            </div>
-                                                            <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/level-test/writing/report?studentId=${student.id}&from=history`}>View Report</Link>
-                                                            </Button>
-                                                        </div>
-                                                    </li>
-                                                )
-                                            }
-                                            if (item.type === 'writing') { // Learning History item
-                                                return (
-                                                    <li key={`writing-learning-${student.id}-${item.id}`} className="p-4 rounded-lg border bg-background">
-                                                        <div className="flex justify-between items-center">
-                                                            <div>
-                                                                <p className="font-semibold">{item.title}</p>
-                                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
-                                                            </div>
-                                                            <Button asChild variant="outline" size="sm">
-                                                              <Link href={`/learning/tests/writing/report?studentId=${student.id}&historyId=${item.id}&from=history`}>View Report</Link>
-                                                            </Button>
-                                                        </div>
-                                                    </li>
-                                                )
-                                            }
-                                            return null;
-                                        })}
+                                        {studentHistories[student.id].map((item) => renderHistoryItem(student.id, item))}
                                     </ul>
                                     ) : (
                                         <div className="p-4 rounded-lg border bg-background">
@@ -248,6 +241,49 @@ const StudentView = () => {
         router.push(`${path}${path.includes('?') ? '&' : '?'}from=history`);
     };
 
+    const renderHistoryItem = (item: any) => {
+        let title = item.title;
+        let result = item.assessment?.cefrLevel || '(Processing)';
+        let reportPath = '#';
+
+        switch (item.type) {
+            case 'levelTest':
+                title = 'Level Test - Reading';
+                result = item.level;
+                reportPath = '/level-test/reading';
+                break;
+            case 'writingTest':
+                title = 'Level Test - Writing';
+                reportPath = '/level-test/writing/report';
+                break;
+            case 'writing':
+                title = 'Writing Activity';
+                reportPath = `/learning/tests/writing/report?historyId=${item.id}`;
+                break;
+            case 'role-play':
+                title = 'Role-Play Activity';
+                reportPath = `/learning/tests/role-play/report?historyId=${item.id}`;
+                break;
+            default:
+                return null;
+        }
+
+        return (
+            <li key={`${item.type}-${item.id}`} className="p-4 rounded-lg border">
+                <div className="flex justify-between items-center">
+                    <div>
+                        <p className="font-semibold">{title}</p>
+                        <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
+                        <p className="mt-1">Result: <span className="font-bold text-primary">{result}</span></p>
+                    </div>
+                    <Button onClick={() => handleViewReport(reportPath)} variant="outline" size="sm">
+                        View Report
+                    </Button>
+                </div>
+            </li>
+        );
+    };
+
     return (
         <Card>
             <CardHeader>
@@ -259,57 +295,7 @@ const StudentView = () => {
             <CardContent>
                 {history.length > 0 ? (
                     <ul className="space-y-4">
-                        {history.map((item) => {
-                           if (item.type === 'levelTest') {
-                                return (
-                                    <li key={`level-${item.id}`} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-center">
-                                            <div>
-                                                <p className="font-semibold">{item.title}</p>
-                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.level}</span></p>
-                                            </div>
-                                            <Button onClick={() => handleViewReport('/level-test/reading')} variant="outline" size="sm">
-                                                View Report
-                                            </Button>
-                                        </div>
-                                    </li>
-                                );
-                            }
-                             if (item.type === 'writingTest') {
-                                return (
-                                    <li key={`writing-level-${item.id}`} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-center">
-                                            <div>
-                                                <p className="font-semibold">{item.title}</p>
-                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
-                                            </div>
-                                            <Button onClick={() => handleViewReport('/level-test/writing/report')} variant="outline" size="sm">
-                                                View Report
-                                            </Button>
-                                        </div>
-                                    </li>
-                                );
-                            }
-                             if (item.type === 'writing') { // Learning History item
-                                return (
-                                    <li key={`writing-learning-${item.id}`} className="p-4 rounded-lg border">
-                                        <div className="flex justify-between items-center">
-                                            <div>
-                                                <p className="font-semibold">{item.title}</p>
-                                                <p className="text-sm text-muted-foreground">{formatDate(item.date)}</p>
-                                                <p className="mt-1">Result: <span className="font-bold text-primary">{item.assessment?.cefrLevel || '(Processing)'}</span></p>
-                                            </div>
-                                            <Button onClick={() => handleViewReport(`/learning/tests/writing/report?historyId=${item.id}`)} variant="outline" size="sm">
-                                                View Report
-                                            </Button>
-                                        </div>
-                                    </li>
-                                );
-                            }
-                            return null;
-                        })}
+                        {history.map(renderHistoryItem)}
                     </ul>
                 ) : (
                     <div className="p-4 rounded-lg border text-center">
