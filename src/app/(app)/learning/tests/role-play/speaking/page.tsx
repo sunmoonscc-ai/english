@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { speechToText } from "@/ai/flows/speech-to-text-flow";
-import { Mic, Play, Loader2, Send, Timer, MessageSquare } from "lucide-react";
+import { Mic, Play, Loader2, Send, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const RECORDING_DURATION = 10;
@@ -40,14 +40,11 @@ const TestView = () => {
         if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
             mediaRecorderRef.current.stop();
         }
+        setIsRecording(false);
     }, []);
 
-    useEffect(() => {
-        return () => cleanup();
-    }, [cleanup]);
-
-    const handleStartRecording = async () => {
-        if (isRecording || isTranscribing) return;
+    const startAutoRecording = useCallback(async () => {
+        if (isRecording) return;
 
         try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -68,9 +65,12 @@ const TestView = () => {
             mediaRecorderRef.current.onstop = () => {
                 const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
                 setRecordedBlob(blob);
-                cleanup();
                 setIsRecording(false);
                 setCountdown(RECORDING_DURATION);
+                if (streamRef.current) {
+                    streamRef.current.getTracks().forEach(track => track.stop());
+                    streamRef.current = null;
+                }
             };
 
             mediaRecorderRef.current.start();
@@ -98,7 +98,12 @@ const TestView = () => {
             });
             cleanup();
         }
-    };
+    }, [isRecording, cleanup, toast]);
+
+    useEffect(() => {
+        startAutoRecording();
+        return () => cleanup();
+    }, [startAutoRecording, cleanup]);
 
     const handlePlayRecording = () => {
         if (recordedBlob) {
@@ -110,7 +115,7 @@ const TestView = () => {
 
     const handleConvertToText = async () => {
         if (!recordedBlob) {
-            toast({ variant: "destructive", title: "녹음 파일 없음", description: "먼저 목소리를 녹음해주세요." });
+            toast({ variant: "destructive", title: "녹음 파일 없음", description: "녹음이 완료될 때까지 기다려주세요." });
             return;
         }
         setIsTranscribing(true);
@@ -135,7 +140,7 @@ const TestView = () => {
             <CardHeader>
                 <CardTitle>Role-Play: At the Cafe</CardTitle>
                 <CardDescription>
-                    The barista has spoken. Press the record button to respond.
+                    The barista has spoken. Respond to the question. Recording has started automatically.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -150,18 +155,19 @@ const TestView = () => {
                 </div>
 
                 <div className="flex items-center justify-center gap-4">
-                    <div className="flex flex-col items-center gap-2">
-                        <Button
-                            onClick={handleStartRecording}
-                            disabled={isRecording || isTranscribing}
-                            size="lg"
-                            className="relative w-24 h-24 rounded-full"
-                        >
+                     <div className="flex flex-col items-center gap-2">
+                        <div className={cn(
+                            "flex items-center justify-center w-24 h-24 rounded-full",
+                            isRecording ? "bg-red-500 text-white" : "bg-muted"
+                        )}>
                             <Mic className="h-10 w-10" />
-                            <span className="sr-only">녹음</span>
-                        </Button>
+                        </div>
                         <div className="h-6 text-lg font-bold text-center">
-                            {isRecording && <span>{countdown}</span>}
+                            {isRecording ? (
+                                <span className="text-red-500 animate-pulse">{countdown}</span>
+                            ) : (
+                                <span>Press Start to Test</span>
+                            )}
                         </div>
                     </div>
 
