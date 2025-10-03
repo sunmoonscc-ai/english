@@ -72,7 +72,7 @@ const learningCategories: LearningCategory[] = [
     title: "Role-Play",
     description: "Practice real-world conversations with an AI partner.",
     icon: MessageCircle,
-    href: "#", // To be implemented
+    href: "#",
     disabled: false,
   },
 ];
@@ -83,15 +83,6 @@ export default function LearningCategoryPage() {
 
   const handleCardClick = (category: LearningCategory) => {
     if (category.disabled) return;
-    
-    if (category.id === 'writing' && user) {
-      const writingRetakeApproved = user.retakeRequests?.writing?.status === 'approved';
-      if (user.writingTest && !writingRetakeApproved) {
-          router.push(`/learning/tests/writing/report?from=learning`);
-          return;
-      }
-    }
-
     router.push(category.href);
   };
 
